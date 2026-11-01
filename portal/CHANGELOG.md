@@ -1,6 +1,6 @@
 # Changelog
 
-## 6.11.1.002 (in progress, branch `release/6.11.1.002`)
+## 6.11.1.002 (1 November 2026)
 
 **Feedback on 6.11.1.001**
 - **Brand:** the tagline is stacked under the name: Athena-CE / Compliance / Clarity / Confidence, in the header and on the sign-in pages.
@@ -22,6 +22,8 @@
   - **Executive summary**: % achieved with a red / amber / green rating and a plain-English headline, and a **spider chart** of % achieved per area. Risks are grouped High / Medium / Low, in plain words with their cause, plus an area-by-area table with a one-line verdict each. It can be printed.
 - **Demo data:** OurClient's "Cyber Essentials Readiness 2026" workbook, 17 of 22 answered with a realistic mix of results (`clients/12`).
 - **Create workbook** from a collection, full screen. Set the name, start and due dates, sections to include, and controls to exclude with the reason. Excluded controls stay in the workbook answered "Not applicable", so the Statement of Applicability stays complete. Workbooks from charged playbooks wait for card payments, which come in a later release.
+
+- **Show / hide password:** an eye button in every password box (sign-in and password change) shows what you are typing.
 
 **Fixed**
 - The name menu (End persona, Change password, Sign out) did not open. MudBlazor 9 needs custom menu buttons to open the menu themselves.

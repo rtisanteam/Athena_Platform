@@ -189,3 +189,13 @@ html, body {
     body { background: #fff; }
 }
 .ace-inline-link { color: var(--ace-teal); font-weight: 600; cursor: pointer; text-decoration: underline; }
+
+/* show / hide password */
+.acc-pass { position: relative; display: flex; }
+.acc-pass input { flex: 1; padding-right: 44px !important; }
+.acc-reveal { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 34px; border: 0; background: none;
+              cursor: pointer; border-radius: 5px; display: grid; place-items: center; color: var(--ace-muted); }
+.acc-reveal:hover, .acc-reveal:focus-visible { color: var(--ace-navy); background: rgba(31, 58, 95, .07); outline: none; }
+.acc-reveal svg { width: 20px; height: 20px; fill: currentColor; }
+.acc-reveal .acc-eye-off, .acc-reveal.acc-reveal-on .acc-eye { display: none; }
+.acc-reveal.acc-reveal-on .acc-eye-off { display: block; }
