@@ -1,0 +1,53 @@
+@* Spider (radar) chart: one axis per category, the plotted shape is the % achieved (0-100). Plain SVG, so it prints. *@
+<svg viewBox="0 0 @W @H" class="ace-radar" role="img" aria-label="@AriaLabel">
+    @* rings at 25 / 50 / 75 / 100 % *@
+    @foreach (var ring in new[] { 25, 50, 75, 100 })
+    {
+        <polygon points="@Polygon(Enumerable.Repeat((double)ring, N))" class="ace-radar-ring" />
+        @SvgText(Cx + 4, Cy - R * ring / 100.0 + 12, "ace-radar-scale", "start", $"{ring}%")
+    }
+    @* axes and labels *@
+    @for (var i = 0; i < N; i++)
+    {
+        var (x, y) = Point(i, 100);
+        var (lx, ly) = Point(i, 118);
+        <line x1="@F(Cx)" y1="@F(Cy)" x2="@F(x)" y2="@F(y)" class="ace-radar-axis" />
+        @SvgText(lx, ly - 6, "ace-radar-label", Anchor(lx), Axes[i].Label)
+        @SvgText(lx, ly + 9, "ace-radar-value", Anchor(lx), $"{Axes[i].Value:0}%")
+    }
+    @* the achieved shape *@
+    @if (N > 2)
+    {
+        <polygon points="@Polygon(Axes.Select(a => Math.Clamp(a.Value, 0, 100)))" class="ace-radar-shape" />
+        @for (var i = 0; i < N; i++)
+        {
+            var (x, y) = Point(i, Math.Clamp(Axes[i].Value, 0, 100));
+            <circle cx="@F(x)" cy="@F(y)" r="4" class="ace-radar-dot" />
+        }
+    }
+</svg>
+
+@code {
+    [Parameter] public List<(string Label, double Value)> Axes { get; set; } = [];
+
+    // wide enough for long category names either side; R leaves room for the labels at 118%
+    private const double W = 720, H = 470, Cx = W / 2, Cy = H / 2 + 4, R = 150;
+    private int N => Axes.Count;
+    private string AriaLabel => "Achieved by category: " + string.Join(", ", Axes.Select(a => $"{a.Label} {a.Value:0}%"));
+
+    private (double X, double Y) Point(int i, double pct)
+    {
+        var angle = -Math.PI / 2 + 2 * Math.PI * i / Math.Max(1, N);
+        return (Cx + Math.Cos(angle) * R * pct / 100.0, Cy + Math.Sin(angle) * R * pct / 100.0);
+    }
+
+    private string Polygon(IEnumerable<double> values) =>
+        string.Join(" ", values.Select((v, i) => Point(i, v)).Select(p => $"{F(p.X)},{F(p.Y)}"));
+
+    private static string Anchor(double x) => Math.Abs(x - Cx) < 12 ? "middle" : x < Cx ? "end" : "start";
+
+    // SVG <text> clashes with Razor's own <text> tag, so it is written out (encoded) here
+    private static MarkupString SvgText(double x, double y, string css, string anchor, string content) =>
+        new($"<text x=\"{F(x)}\" y=\"{F(y)}\" class=\"{css}\" text-anchor=\"{anchor}\" dominant-baseline=\"middle\">{System.Net.WebUtility.HtmlEncode(content)}</text>");
+    private static string F(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+}

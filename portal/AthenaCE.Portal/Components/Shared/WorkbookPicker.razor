@@ -1,0 +1,29 @@
+@* Choose which workbook a report is about. With no workbook chosen, opens the most recent one in progress. *@
+@inherits AcePage
+
+<MudSelect T="string" Value="WorkbookId" ValueChanged="Changed" Label="Workbook" Variant="Variant.Outlined" Dense="true" Class="ace-picker">
+    @foreach (var w in workbooks)
+    {
+        <MudSelectItem T="string" Value="@w.WorkbooksID">@w.WorkBookName · @w.Standard</MudSelectItem>
+    }
+</MudSelect>
+
+@code {
+    [Parameter] public string? WorkbookId { get; set; }
+    [Parameter] public string BasePath { get; set; } = "/reports/operational";
+
+    private List<WorkbookRow> workbooks = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await TryAsync(async () => workbooks = await Db.QueryAsync<WorkbookRow>("""
+            select * from {S}.Portal_Workbooks
+            order by case WorkbookState when 'Overdue' then 0 when 'In progress' then 1 when 'Scheduled' then 2 else 3 end,
+                     WorkbooksID desc   -- newest first (IDs are generated in time order)
+            """));
+        if (WorkbookId is null && workbooks.FirstOrDefault()?.WorkbooksID is { } first)
+            Nav.NavigateTo($"{BasePath}/{first}", replace: true);
+    }
+
+    private void Changed(string id) => Nav.NavigateTo($"{BasePath}/{id}");
+}

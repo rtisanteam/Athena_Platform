@@ -17,6 +17,9 @@ builder.Services.AddScoped<LayoutState>();
 builder.Services.AddScoped<AceDb>();
 builder.Services.AddScoped<AccountService>();
 
+builder.Services.Configure<DocumentStoreOptions>(builder.Configuration.GetSection("Documents"));
+builder.Services.AddSingleton<IDocumentStore, LocalDocumentStore>();
+
 builder.Services.Configure<WorkerOptions>(builder.Configuration.GetSection("Worker"));
 builder.Services.AddHostedService<TaskQueueWorker>();
 

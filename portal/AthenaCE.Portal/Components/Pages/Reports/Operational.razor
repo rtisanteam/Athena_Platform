@@ -1,0 +1,155 @@
+@page "/reports/operational"
+@page "/reports/operational/{Id}"
+@inherits AcePage
+
+<PageTitle>Operational report · Athena-CE</PageTitle>
+
+<PageHeading Title="Operational report" Subtitle="Progress by group, with failures and missing answers highlighted">
+    <Actions>
+        <WorkbookPicker WorkbookId="@Id" BasePath="/reports/operational" />
+        @if (Id is not null)
+        {
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Summarize" Href="@($"/reports/executive/{Id}")">Executive summary</MudButton>
+        }
+    </Actions>
+</PageHeading>
+
+@if (Id is null)
+{
+    <MudText Class="ace-muted">No workbooks yet.</MudText>
+}
+else if (summary is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudGrid Spacing="3" Class="mb-4">
+        <MudItem xs="6" md="2"><StatCard Label="Answered" Value="@($"{summary.CompletePct:0}%")" Icon="@Icons.Material.Outlined.FactCheck" /></MudItem>
+        <MudItem xs="6" md="2"><StatCard Label="Achieved" Value="@($"{summary.AchievedPct:0}%")" Icon="@Icons.Material.Outlined.Verified" /></MudItem>
+        <MudItem xs="6" md="2"><StatCard Label="Met" Value="@summary.Met.ToString()" Icon="@Icons.Material.Outlined.CheckCircle" /></MudItem>
+        <MudItem xs="6" md="2"><StatCard Label="Not met" Value="@summary.NotMet.ToString()" Icon="@Icons.Material.Outlined.Cancel" Warn="@(summary.NotMet > 0)" /></MudItem>
+        <MudItem xs="6" md="2"><StatCard Label="Not answered" Value="@summary.Missing.ToString()" Icon="@Icons.Material.Outlined.HelpOutline" Warn="@(summary.Missing > 0)" /></MudItem>
+        <MudItem xs="6" md="2"><StatCard Label="High risks" Value="@summary.HighRisks.ToString()" Icon="@Icons.Material.Outlined.Warning" Warn="@(summary.HighRisks > 0)" /></MudItem>
+    </MudGrid>
+
+    <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" Class="ace-tabs" @bind-ActivePanelIndex="tabIndex">
+        <MudTabPanel Text="All groups" Icon="@Icons.Material.Outlined.Groups">
+            <MudPaper Outlined="true">
+                <MudSimpleTable Hover="true" Dense="true" Class="ace-report-table">
+                    <thead>
+                        <tr>
+                            <th>Group</th><th class="num">Questions</th><th class="num">Answered</th><th style="min-width:160px">Progress</th>
+                            <th class="num">Met</th><th class="num">Partly met</th><th class="num">Not met</th><th class="num">Not answered</th>
+                            <th class="num">Achieved</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var (g, i) in groups.Select((g, i) => (g, i)))
+                        {
+                            <tr class="ace-row-link" @onclick="@(() => tabIndex = i + 1)">
+                                <td><strong>@g.GroupName</strong></td>
+                                <td class="num">@g.Questions</td>
+                                <td class="num">@g.Answered</td>
+                                <td><MudProgressLinear Value="@((double)g.CompletePct)" Color="Color.Secondary" Rounded="true" Size="Size.Medium" /></td>
+                                <td class="num">@g.Met</td>
+                                <td class="num">@Cell(g.PartlyMet, "partly")</td>
+                                <td class="num">@Cell(g.NotMet, "notmet")</td>
+                                <td class="num">@Cell(g.Missing, "missing")</td>
+                                <td class="num"><strong>@($"{g.AchievedPct ?? 0:0}%")</strong></td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+            <MudText Typo="Typo.caption" Class="ace-muted mt-2 d-block">
+                Achieved = the score so far across all applicable questions, counting unanswered ones as zero. Select a group to see its questions.
+            </MudText>
+        </MudTabPanel>
+
+        @foreach (var g in groups)
+        {
+            <MudTabPanel Text="@g.GroupName" BadgeData="@(g.NotMet + g.Missing > 0 ? g.NotMet + g.Missing : null)" BadgeColor="Color.Error">
+                <div class="d-flex align-center justify-space-between mb-2 flex-wrap gap-2">
+                    <MudText>
+                        <strong>@g.GroupName</strong>: @g.Answered of @g.Questions answered · @g.NotMet not met · @g.Missing not answered · @($"{g.AchievedPct ?? 0:0}%") achieved
+                    </MudText>
+                    <MudSwitch T="bool" @bind-Value="gapsOnly" Color="Color.Error" Label="Only failures and missing answers" />
+                </div>
+                <MudPaper Outlined="true">
+                    <MudSimpleTable Hover="true" Dense="true" Class="ace-report-table">
+                        <thead><tr><th style="width:120px">Status</th><th style="width:60px">Ref</th><th>Question</th><th>Answer</th><th>Responsible</th></tr></thead>
+                        <tbody>
+                            @foreach (var item in ItemsFor(g.GroupName))
+                            {
+                                <tr class="@($"ace-row-link ace-report-row-{RowCss(item.Status)}")"
+                                    @onclick="@(() => Nav.NavigateTo($"/workbook/{Id}?q={item.Workbooks_AssignmentsID}"))">
+                                    <td><ReportStatus Status="@item.Status" /></td>
+                                    <td><strong>@item.Reference</strong></td>
+                                    <td>
+                                        <div><strong>@item.Title</strong></div>
+                                        <div class="ace-muted">@item.QuestionPlain</div>
+                                        @if (item.Status is "Not met" or "Partly met" or "Missing")
+                                        {
+                                            <div class="ace-risk-line"><MudIcon Icon="@Icons.Material.Outlined.WarningAmber" Size="Size.Small" /> @item.RiskStatement</div>
+                                        }
+                                    </td>
+                                    <td>@AnswerText(item)</td>
+                                    <td>@(item.ResponsibleUsers ?? "—")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                </MudPaper>
+            </MudTabPanel>
+        }
+    </MudTabs>
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+
+    private ReportSummaryRow? summary;
+    private List<GroupProgressRow> groups = [];
+    private List<ReportItemRow> items = [];
+    private int tabIndex;
+    private bool gapsOnly;
+    private string? loadedId;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id is null || Id == loadedId) return;
+        summary = null;
+        tabIndex = 0;
+        await LoadAsync(async () =>
+        {
+            summary = await Db.FirstAsync<ReportSummaryRow>("select * from {S}.Portal_Report_Summary where WorkbooksID = @Id", new { Id });
+            groups = await Db.QueryAsync<GroupProgressRow>("select * from {S}.Portal_Report_Groups where WorkbooksID = @Id order by GroupName", new { Id });
+            items = await Db.QueryAsync<ReportItemRow>("select * from {S}.Portal_Report_Items where WorkbooksID = @Id", new { Id });
+            loadedId = Id;
+        });
+    }
+
+    private IEnumerable<ReportItemRow> ItemsFor(string? group) => items
+        .Where(i => i.GroupName == group)
+        .Where(i => !gapsOnly || i.Status is "Not met" or "Missing")
+        .OrderBy(i => i.StatusOrder).ThenBy(i => i.QuestionOrder);
+
+    private static string AnswerText(ReportItemRow i) => i switch
+    {
+        { Status: "Missing" } => "—",
+        { AnswerType: "Number", AnswerNumber: { } n } => $"{n:0.##} {i.Unit} (target {i.TargetText})",
+        { AnswerType: "Document", AnswerFileName: { } f } => $"{i.Answer}: {f}",
+        _ => i.Answer ?? ""
+    };
+
+    private static string RowCss(string? status) => status switch { "Not met" => "notmet", "Missing" => "missing", "Partly met" => "partly", _ => "ok" };
+
+    private static RenderFragment Cell(int value, string css) => builder =>
+    {
+        builder.OpenElement(0, "span");
+        builder.AddAttribute(1, "class", value > 0 ? $"ace-count ace-count-{css}" : "ace-muted");
+        builder.AddContent(2, value);
+        builder.CloseElement();
+    };
+}

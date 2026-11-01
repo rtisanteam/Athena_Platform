@@ -375,3 +375,111 @@ public sealed class ChoiceKeyword
     public string? Label { get; set; }
     public int? SortOrder { get; set; }
 }
+
+// ---------------------------------------------------------------------------- answer types (script 36)
+
+public sealed class RuleRow
+{
+    public string? Workbooks_AssignmentsID { get; set; }
+    public string? Reference { get; set; }
+    public string AnswerType { get; set; } = "Choice";      // Choice | Number | Document
+    public string? ParentReference { get; set; }
+    public string? Unit { get; set; }
+    public string? Direction { get; set; }
+    public decimal? PassValue { get; set; }
+    public decimal? WarnValue { get; set; }
+    public decimal? MinValue { get; set; }
+    public decimal? MaxValue { get; set; }
+    public string? EvidenceType { get; set; }
+    public string? EvidenceName { get; set; }
+    public string? Impact { get; set; }
+    public string? RiskStatement { get; set; }
+    public string? TargetText { get; set; }
+    public decimal? AnswerNumber { get; set; }
+    public string? AnswerResult { get; set; }
+    public string? AnswerFileName { get; set; }
+}
+
+// ---------------------------------------------------------------------------- reports (script 36)
+
+public sealed class ReportSummaryRow
+{
+    public string? WorkbooksID { get; set; }
+    public string? WorkBookName { get; set; }
+    public string? Organisation { get; set; }
+    public string? Standard { get; set; }
+    public string? CollectionTitle { get; set; }
+    public DateTime? DueDate { get; set; }
+    public int Questions { get; set; }
+    public int Answered { get; set; }
+    public int Missing { get; set; }
+    public int Met { get; set; }
+    public int PartlyMet { get; set; }
+    public int NotMet { get; set; }
+    public int NotApplicable { get; set; }
+    public int HighRisks { get; set; }
+    public int MediumRisks { get; set; }
+    public int LowRisks { get; set; }
+    public decimal CompletePct { get; set; }
+    public decimal AchievedPct { get; set; }
+
+    /// <summary>Red / Amber / Green on the % achieved so far.</summary>
+    public string Rag => AchievedPct >= 80 ? "Green" : AchievedPct >= 50 ? "Amber" : "Red";
+}
+
+public sealed class GroupProgressRow
+{
+    public string? GroupName { get; set; }
+    public int Questions { get; set; }
+    public int Answered { get; set; }
+    public int Missing { get; set; }
+    public int Met { get; set; }
+    public int PartlyMet { get; set; }
+    public int NotMet { get; set; }
+    public int NotApplicable { get; set; }
+    public int HighRisks { get; set; }
+    public decimal CompletePct { get; set; }
+    public decimal? AchievedPct { get; set; }
+}
+
+public sealed class CategoryScoreRow
+{
+    public string? Category { get; set; }
+    public int CategoryOrder { get; set; }
+    public int Questions { get; set; }
+    public int Answered { get; set; }
+    public int Met { get; set; }
+    public int NotMet { get; set; }
+    public int Missing { get; set; }
+    public decimal CompletePct { get; set; }
+    public decimal AchievedPct { get; set; }
+}
+
+public sealed class ReportItemRow
+{
+    public string? Workbooks_AssignmentsID { get; set; }
+    public string? WorkbooksID { get; set; }
+    public int QuestionOrder { get; set; }
+    public string? Reference { get; set; }
+    public string? Section { get; set; }
+    public string? Title { get; set; }
+    public string? QuestionPlain { get; set; }
+    public string? GroupName { get; set; }
+    public string? Category { get; set; }
+    public string? Answer { get; set; }
+    public decimal? Score { get; set; }
+    public string? AnswerComment { get; set; }
+    public string? AnsweredBy { get; set; }
+    public string? ResponsibleUsers { get; set; }
+    public string? AccountableUser { get; set; }
+    public string? Status { get; set; }
+    public int StatusOrder { get; set; }
+    public string? AnswerType { get; set; }
+    public string? Unit { get; set; }
+    public string? TargetText { get; set; }
+    public decimal? AnswerNumber { get; set; }
+    public string? AnswerFileName { get; set; }
+    public string? Impact { get; set; }
+    public string? RiskLevel { get; set; }
+    public string? RiskStatement { get; set; }
+}

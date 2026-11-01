@@ -1,0 +1,182 @@
+@page "/reports/executive"
+@page "/reports/executive/{Id}"
+@inherits AcePage
+@inject IJSRuntime JS
+
+<PageTitle>Executive summary · Athena-CE</PageTitle>
+
+<PageHeading Title="Executive summary" Subtitle="Where you stand, and the risks that need attention, in plain words">
+    <Actions>
+        <WorkbookPicker WorkbookId="@Id" BasePath="/reports/executive" />
+        @if (summary is not null)
+        {
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Print" OnClick="PrintAsync" Class="ace-noprint">Print</MudButton>
+        }
+    </Actions>
+</PageHeading>
+
+@if (Id is null)
+{
+    <MudText Class="ace-muted">No workbooks yet.</MudText>
+}
+else if (summary is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <div class="ace-exec">
+        @* headline *@
+        <MudPaper Outlined="true" Class="pa-6 mb-4 ace-exec-headline">
+            <div class="ace-exec-score">
+                <div class="@($"ace-rag ace-rag-{summary.Rag.ToLowerInvariant()}")">@($"{summary.AchievedPct:0}%")</div>
+                <div class="ace-muted">achieved</div>
+            </div>
+            <div>
+                <div class="ace-record-kind">@summary.Standard · @summary.WorkBookName</div>
+                <p class="ace-exec-lead">@Headline</p>
+                <p class="ace-muted mb-0">@Progress</p>
+            </div>
+        </MudPaper>
+
+        <MudGrid Spacing="4">
+            @* spider chart *@
+            <MudItem xs="12" lg="6">
+                <MudPaper Outlined="true" Class="pa-4 ace-exec-card">
+                    <MudText Typo="Typo.h6" Class="mb-1">Achieved by area</MudText>
+                    <MudText Typo="Typo.body2" Class="ace-muted mb-2">How much of each area is in place so far (100% = everything met).</MudText>
+                    <RadarChart Axes="@categories.Select(c => (c.Category ?? "", (double)c.AchievedPct)).ToList()" />
+                </MudPaper>
+            </MudItem>
+
+            @* risks in plain words *@
+            <MudItem xs="12" lg="6">
+                <MudPaper Outlined="true" Class="pa-4 ace-exec-card">
+                    <MudText Typo="Typo.h6" Class="mb-2">Risks that need attention</MudText>
+                    @if (!risks.Any())
+                    {
+                        <MudAlert Severity="Severity.Success">No gaps found in the answers so far.</MudAlert>
+                    }
+                    @foreach (var level in new[] { "High", "Medium", "Low" })
+                    {
+                        var list = risks.Where(r => r.RiskLevel == level).ToList();
+                        if (list.Count == 0) continue;
+                        <div class="@($"ace-risk-group ace-risk-{level.ToLowerInvariant()}")">
+                            <div class="ace-risk-heading">@level risk <span class="ace-muted">(@list.Count)</span></div>
+                            @foreach (var r in list)
+                            {
+                                <div class="ace-risk">
+                                    <div class="ace-risk-text">@r.RiskStatement</div>
+                                    <div class="ace-risk-meta">
+                                        @r.Title · @RiskCause(r) · @r.GroupName
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </MudPaper>
+            </MudItem>
+
+            @* strengths and areas *@
+            <MudItem xs="12">
+                <MudPaper Outlined="true" Class="pa-4">
+                    <MudText Typo="Typo.h6" Class="mb-2">By area</MudText>
+                    <MudSimpleTable Dense="true" Class="ace-report-table">
+                        <thead><tr><th>Area</th><th class="num">Questions</th><th class="num">Answered</th><th class="num">Met</th><th class="num">Not met</th><th style="min-width:180px">Achieved</th><th>In a sentence</th></tr></thead>
+                        <tbody>
+                            @foreach (var c in categories)
+                            {
+                                <tr>
+                                    <td><strong>@c.Category</strong></td>
+                                    <td class="num">@c.Questions</td>
+                                    <td class="num">@c.Answered</td>
+                                    <td class="num">@c.Met</td>
+                                    <td class="num">@c.NotMet</td>
+                                    <td>
+                                        <div class="d-flex align-center gap-2">
+                                            <MudProgressLinear Value="@((double)c.AchievedPct)" Color="@AreaColor(c.AchievedPct)" Rounded="true" Size="Size.Medium" />
+                                            <span>@($"{c.AchievedPct:0}%")</span>
+                                        </div>
+                                    </td>
+                                    <td>@AreaSentence(c)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+        <MudText Typo="Typo.caption" Class="ace-muted mt-3 d-block">
+            Prepared @DateTime.Now.ToString("d MMMM yyyy") for @summary.Organisation from the answers recorded in Athena-CE. Unanswered questions count as not yet in place.
+        </MudText>
+    </div>
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+
+    private ReportSummaryRow? summary;
+    private List<CategoryScoreRow> categories = [];
+    private List<ReportItemRow> risks = [];
+    private string? loadedId;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id is null || Id == loadedId) return;
+        summary = null;
+        await LoadAsync(async () =>
+        {
+            summary = await Db.FirstAsync<ReportSummaryRow>("select * from {S}.Portal_Report_Summary where WorkbooksID = @Id", new { Id });
+            categories = await Db.QueryAsync<CategoryScoreRow>("select * from {S}.Portal_Report_Categories where WorkbooksID = @Id order by CategoryOrder", new { Id });
+            risks = await Db.QueryAsync<ReportItemRow>("""
+                select * from {S}.Portal_Report_Items
+                where  WorkbooksID = @Id and RiskLevel is not null
+                order  by case RiskLevel when 'High' then 1 when 'Medium' then 2 else 3 end, StatusOrder, QuestionOrder
+                """, new { Id });
+            loadedId = Id;
+        });
+    }
+
+    private string Headline
+    {
+        get
+        {
+            if (summary is null) return "";
+            var weakest = categories.Where(c => c.AchievedPct < 50).OrderBy(c => c.AchievedPct).Take(2).Select(c => c.Category).ToList();
+            var verdict = summary.Rag switch
+            {
+                "Green" => "is in a strong position",
+                "Amber" => "has good foundations but important gaps remain",
+                _ => "has significant gaps that need attention"
+            };
+            var focus = weakest.Count == 0 ? "" : $" The weakest areas are {string.Join(" and ", weakest)}.";
+            var high = summary.HighRisks switch { 0 => "There are no high risks.", 1 => "There is 1 high risk to address first.", var n => $"There are {n} high risks to address first." };
+            return $"{summary.Organisation} {verdict}: {summary.AchievedPct:0}% of the {summary.Standard} is in place so far. {high}{focus}";
+        }
+    }
+
+    private string Progress => summary is null ? "" :
+        $"{summary.Answered} of {summary.Questions} questions answered ({summary.CompletePct:0}%): {summary.Met} met, {summary.PartlyMet} partly met, " +
+        $"{summary.NotMet} not met, {summary.Missing} not yet answered" + (summary.DueDate is { } due ? $". Due {due:d MMMM yyyy}." : ".");
+
+    private static string RiskCause(ReportItemRow r) => r switch
+    {
+        { Status: "Missing" } => "not yet answered",
+        { AnswerType: "Number", AnswerNumber: { } n } => $"{n:0.##} {r.Unit}, target {r.TargetText}",
+        { Status: "Partly met" } => $"partly in place ({r.Answer})",
+        _ => $"not in place ({r.Answer})"
+    };
+
+    private static Color AreaColor(decimal pct) => pct >= 80 ? Color.Success : pct >= 50 ? Color.Warning : Color.Error;
+
+    private static string AreaSentence(CategoryScoreRow c) => c switch
+    {
+        { Answered: 0 } => "Not yet started.",
+        { AchievedPct: >= 80 } => "In good shape.",
+        { NotMet: > 0 } => $"{c.NotMet} control{(c.NotMet == 1 ? " is" : "s are")} not in place.",
+        { Missing: > 0 } => $"{c.Missing} question{(c.Missing == 1 ? "" : "s")} still to answer.",
+        _ => "Partly in place; some work remains."
+    };
+
+    private async Task PrintAsync() => await JS.InvokeVoidAsync("print");
+}

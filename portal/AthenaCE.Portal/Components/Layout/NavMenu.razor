@@ -5,6 +5,11 @@
     <MudNavLink Href="/collections" Icon="@Icons.Material.Outlined.LibraryBooks">Collections</MudNavLink>
     <MudNavLink Href="/store" Icon="@Icons.Material.Outlined.Storefront">Library store</MudNavLink>
 
+    <MudNavGroup Title="Reports" Icon="@Icons.Material.Outlined.Assessment" Expanded="true">
+        <MudNavLink Href="/reports/operational" Icon="@Icons.Material.Outlined.TableChart">Operational</MudNavLink>
+        <MudNavLink Href="/reports/executive" Icon="@Icons.Material.Outlined.Summarize">Executive summary</MudNavLink>
+    </MudNavGroup>
+
     @if (IsAdmin)
     {
         <MudDivider Class="my-2" />

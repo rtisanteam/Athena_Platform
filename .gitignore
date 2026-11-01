@@ -9,6 +9,9 @@ obj/
 sql/logs/
 sql/worker/logs/
 
+# uploaded documents (client data)
+**/App_Data/
+
 # local tool settings
 .claude/
 
