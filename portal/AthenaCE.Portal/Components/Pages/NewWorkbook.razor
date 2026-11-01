@@ -1,0 +1,213 @@
+@page "/collection/{Id}/new-workbook"
+@inherits AcePage
+@implements IDisposable
+@inject LayoutState LayoutState
+@inject IDialogService DialogService
+
+<PageTitle>Create workbook · Athena-CE</PageTitle>
+
+@* full screen: nothing else can be picked until the workbook is created or the form is cancelled *@
+<div class="ace-record">
+    @if (collection is null)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else
+    {
+        <div class="ace-record-bar">
+            <div>
+                <div class="ace-record-kind">New workbook · @collection.DisplayName</div>
+                <h1 class="ace-title">Create workbook</h1>
+                <div class="ace-subtitle">@collection.Standard</div>
+            </div>
+            <div class="d-flex gap-2">
+                <MudButton Variant="Variant.Outlined" OnClick="CancelAsync" Disabled="busy">Cancel</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Check" OnClick="CreateAsync"
+                           Disabled="@(busy || Priced || !Session.CanEdit)">
+                    @(busy ? "Creating…" : "Create workbook")
+                </MudButton>
+            </div>
+        </div>
+
+        @if (Priced)
+        {
+            <MudAlert Severity="Severity.Info" Class="mb-4">
+                Each workbook from this playbook costs £@collection.ChargePerWorkbook?.ToString("0.00"). Card payment arrives in a later release,
+                so charged workbooks cannot be created yet.
+            </MudAlert>
+        }
+
+        <MudPaper Outlined="true" Class="pa-6">
+            <MudForm @ref="form" Model="model">
+                <MudGrid Spacing="4">
+                    <MudItem xs="12">
+                        <MudTextField @bind-Value="model.Name" Label="Workbook name" Variant="Variant.Outlined" Required="true"
+                                      RequiredError="Give the workbook a name." MaxLength="60" Counter="60"
+                                      HelperText="For example: ISO 27001 Assessment 2027 Q2" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudDatePicker @bind-Date="model.Start" Label="Starts" Variant="Variant.Outlined" DateFormat="d MMM yyyy" Required="true" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudDatePicker @bind-Date="model.Due" Label="Due (optional)" Variant="Variant.Outlined" DateFormat="d MMM yyyy" MinDate="model.Start" Clearable="true" />
+                    </MudItem>
+
+                    <MudItem xs="12">
+                        <MudSelect T="string" Label="Sections to include" Variant="Variant.Outlined" MultiSelection="true" Clearable="true"
+                                   @bind-SelectedValues="model.Sections" HelperText="Leave empty to include every section"
+                                   MultiSelectionTextFunc="@(list => list.Count == 0 ? "All sections" : $"{list.Count} section(s)")">
+                            @foreach (var s in sections)
+                            {
+                                <MudSelectItem T="string" Value="@s.Code">@s.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+
+                    <MudItem xs="12">
+                        <MudSelect T="string" Label="Controls to exclude" Variant="Variant.Outlined" MultiSelection="true" Clearable="true"
+                                   @bind-SelectedValues="model.Exclude"
+                                   HelperText="Excluded controls stay in the workbook, answered Not applicable with your reason, so the Statement of Applicability is complete"
+                                   MultiSelectionTextFunc="@(list => list.Count == 0 ? "None" : string.Join(", ", list))">
+                            @foreach (var q in excludable)
+                            {
+                                <MudSelectItem T="string" Value="@q.Reference">@q.Reference · @q.SubSection</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+
+                    @if (model.Exclude.Any())
+                    {
+                        <MudItem xs="12">
+                            <MudTextField @bind-Value="model.Reason" Label="Why these controls are excluded" Variant="Variant.Outlined" Lines="3"
+                                          Required="true" RequiredError="Give the reason for the exclusions (it appears in the Statement of Applicability)." />
+                        </MudItem>
+                    }
+                </MudGrid>
+            </MudForm>
+
+            <MudDivider Class="my-4" />
+            <MudText Typo="Typo.body2">
+                <strong>@QuestionCount</strong> questions will be in this workbook@(model.Exclude.Any() ? $", {model.Exclude.Count()} of them answered Not applicable" : "").
+                @(Priced ? "" : "Free to use.")
+            </MudText>
+        </MudPaper>
+    }
+</div>
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private MudForm? form;
+    private CollectionRow? collection;
+    private List<QuestionRow> questions = [];
+    private List<(string Code, string Name)> sections = [];
+    private List<QuestionRow> excludable = [];
+    private WorkbookForm model = new();
+    private bool busy;
+
+    private bool Priced => collection?.ChargePerWorkbook > 0;
+
+    private int QuestionCount => questions.Count(q => !model.Sections.Any() || model.Sections.Contains(SectionCode(q.Section)));
+
+    protected override Task OnInitializedAsync()
+    {
+        LayoutState.SetFocus(true);
+        return LoadAsync(async () =>
+        {
+            collection = await Db.FirstAsync<CollectionRow>("select * from {S}.Portal_Collections where Playbooks_CollectionID = @Id", new { Id });
+            if (collection is null) { Snackbar.Add("That collection is not in this organisation.", Severity.Warning); Nav.NavigateTo("/collections"); return; }
+            if (collection.Retired is not null) { Snackbar.Add("That collection has been retired.", Severity.Warning); Nav.NavigateTo($"/collection/{Id}"); return; }
+
+            questions = await Db.QueryAsync<QuestionRow>(
+                "select QuestionID = PlayBooks_Collection_QuestionsID, * from {S}.Portal_Collection_Questions where Playbooks_CollectionID = @Id order by QuestionOrder", new { Id });
+            sections = questions.Select(q => (SectionCode(q.Section), q.Section ?? "")).Distinct().ToList();
+            // only controls that have a Not applicable answer can be excluded (mandatory clauses cannot)
+            excludable = await Db.QueryAsync<QuestionRow>("""
+                select QuestionID = q.PlayBooks_Collection_QuestionsID, q.Reference, q.SubSection, q.QuestionOrder
+                from   {S}.Portal_Collection_Questions q
+                where  q.Playbooks_CollectionID = @Id
+                and    exists (select 1 from {S}.Portal_Collection_Question_Responses r
+                               where r.PlayBooks_Collection_QuestionsID = q.PlayBooks_Collection_QuestionsID and r.Answer = 'Not applicable')
+                order  by q.QuestionOrder
+                """, new { Id });
+            model.Start = DateTime.Today;
+        });
+    }
+
+    private static string SectionCode(string? section) => (section ?? "").Split(' ', 2)[0];
+
+    private async Task CreateAsync()
+    {
+        if (form is null) return;
+        await form.ValidateAsync();
+        if (!form.IsValid) return;
+        if (model.Due is not null && model.Start is not null && model.Due < model.Start)
+        {
+            Snackbar.Add("The due date is before the start date.", Severity.Warning);
+            return;
+        }
+
+        busy = true;
+        ExecutionResult? result = null;
+        var ok = await TryAsync(async () =>
+        {
+            var rows = await Db.ProcAsync<ExecutionResult>("Library_Store_Manage", new
+            {
+                inCmd = "EXECUTE",
+                inCollectionID = Id,
+                inWorkbookName = model.Name?.Trim(),
+                inStartDate = model.Start,
+                inDueDate = model.Due,
+                inSections = model.Sections.Any() ? string.Join(",", model.Sections) : null,
+                inExcludeReferences = model.Exclude.Any() ? string.Join(",", model.Exclude) : null,
+                inExclusionReason = model.Exclude.Any() ? model.Reason?.Trim() : null
+            });
+            result = rows.FirstOrDefault();
+        });
+        busy = false;
+
+        if (!ok) return;
+        if (result?.WorkbooksID is { } workbookId)
+        {
+            Snackbar.Add($"Workbook \"{model.Name}\" created.", Severity.Success);
+            model = new();          // nothing left to discard
+            Nav.NavigateTo($"/workbook/{workbookId}");
+        }
+        else
+        {
+            Snackbar.Add($"The workbook request is waiting for payment ({result?.Status}).", Severity.Info);
+            Nav.NavigateTo($"/collection/{Id}");
+        }
+    }
+
+    private async Task CancelAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(model.Name) || model.Sections.Any() || model.Exclude.Any() || model.Due is not null)
+        {
+            var discard = await DialogService.ShowMessageBoxAsync("Discard this workbook?", "The new workbook has not been created.",
+                                                                  yesText: "Discard", cancelText: "Keep editing");
+            if (discard != true) return;
+        }
+        Nav.NavigateTo($"/collection/{Id}");
+    }
+
+    public void Dispose() => LayoutState.SetFocus(false);
+
+    private sealed class WorkbookForm
+    {
+        public string? Name { get; set; }
+        public DateTime? Start { get; set; }
+        public DateTime? Due { get; set; }
+        public IReadOnlyCollection<string> Sections { get; set; } = [];
+        public IReadOnlyCollection<string> Exclude { get; set; } = [];
+        public string? Reason { get; set; }
+    }
+
+    private sealed class ExecutionResult
+    {
+        public long ExecutionID { get; set; }
+        public string? Status { get; set; }
+        public string? WorkbooksID { get; set; }
+        public decimal? Amount { get; set; }
+    }
+}

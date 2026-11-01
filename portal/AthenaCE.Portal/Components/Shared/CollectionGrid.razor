@@ -1,9 +1,8 @@
 <MudDataGrid T="CollectionRow" Items="Items" Dense="true" Hover="true" Loading="Loading" RowClass="ace-row-link"
              RowClick="@(e => Nav.NavigateTo($"/collection/{e.Item.Playbooks_CollectionID}"))">
     <Columns>
-        <PropertyColumn Property="x => x.Title" Title="Collection" />
-        <PropertyColumn Property="x => x.PlaybookName" Title="Playbook" />
-        <PropertyColumn Property="x => x.Version" Title="Version" />
+        <PropertyColumn Property="x => x.DisplayName" Title="Collection" />
+        <PropertyColumn Property="x => x.Standard" Title="Standard" />
         <PropertyColumn Property="x => x.Questions" Title="Questions" />
         <PropertyColumn Property="x => x.Workbooks" Title="Workbooks" />
         <TemplateColumn Title="Per workbook">

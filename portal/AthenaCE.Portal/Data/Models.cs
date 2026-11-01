@@ -111,6 +111,7 @@ public sealed class GroupRow
 
 public sealed class CollectionRow
 {
+    public string? Organisation { get; set; }
     public string? Playbooks_CollectionID { get; set; }
     public string? Title { get; set; }
     public string? PlaybookName { get; set; }
@@ -125,10 +126,16 @@ public sealed class CollectionRow
     public string? RetiredReason { get; set; }
     public decimal? ChargePerWorkbook { get; set; }
     public bool? NewVersionAvailable { get; set; }
+
+    public string DisplayName => CollectionNames.Name(Organisation, Title, PlaybookName);
+    public string Standard => CollectionNames.Standard(PlaybookName, Version);
 }
 
 public sealed class WorkbookRow
 {
+    public string? Organisation { get; set; }
+    public string? PlaybookName { get; set; }
+    public string? PlaybookVersion { get; set; }
     public string? WorkbooksID { get; set; }
     public string? WorkBookName { get; set; }
     public string? PlayBooks_CollectionID { get; set; }
@@ -142,6 +149,9 @@ public sealed class WorkbookRow
     public string? WorkbookState { get; set; }
     public string? ExcludeFilter { get; set; }
     public string? ExclusionReason { get; set; }
+
+    public string CollectionName => CollectionNames.Name(Organisation, CollectionTitle, PlaybookName);
+    public string Standard => CollectionNames.Standard(PlaybookName, PlaybookVersion);
 }
 
 public sealed class EvidenceUploadRow

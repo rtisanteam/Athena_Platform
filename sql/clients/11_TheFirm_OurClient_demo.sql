@@ -90,7 +90,7 @@ IF @LibID IS NULL BEGIN RAISERROR('Library playbook %s v%s not found.', 16, 1, @
 
 SELECT @ColID = Playbooks_CollectionID FROM ACE.Playbooks_Collection WHERE OrganisationsID = @OrgID AND pbName = @pbName AND pbVersion = @Version;
 IF @ColID IS NULL BEGIN
-    INSERT @C8 EXEC ACE.Playbooks_Library_Catalog_Manage 'CopyL2C', @LibID, '/OurClient', @inTitle = 'OurClient ISMS - ISO/IEC 27001:2022 (charity therapy services)';
+    INSERT @C8 EXEC ACE.Playbooks_Library_Catalog_Manage 'CopyL2C', @LibID, '/OurClient', @inTitle = 'charity therapy services';
     SELECT @ColID = Playbooks_CollectionID FROM ACE.Playbooks_Collection WHERE OrganisationsID = @OrgID AND pbName = @pbName AND pbVersion = @Version;
     PRINT 'Copied ISO 27001 into OurClient''s collection ' + @ColID + '.';
 END
@@ -158,10 +158,10 @@ WHILE @i <= @max BEGIN
 END
 PRINT CONCAT('OurClient logins added: ', @LoginsAdded, ' (invited - passwords to be set through the portal).');
 
----------------------------------------------------------------------------------------------- the collection is OurClient's own ISMS
+---------------------------------------------------------------------------------------------- the collection's title is OurClient's own description (shown as "OurClient (charity therapy services)")
 DECLARE @T TABLE (c1 nvarchar(max), c2 nvarchar(max), c3 nvarchar(max), c4 nvarchar(max));
-IF EXISTS (SELECT 1 FROM ACE.Playbooks_Collection WHERE Playbooks_CollectionID = @ColID AND pbTitle = pbName)
-    INSERT @T EXEC ACE.Playbooks_Library_Catalog_Manage 'SETTITLE', @ColID, @inTitle = 'OurClient ISMS - ISO/IEC 27001:2022 (charity therapy services)';
+IF EXISTS (SELECT 1 FROM ACE.Playbooks_Collection WHERE Playbooks_CollectionID = @ColID AND ISNULL(pbTitle, '') <> 'charity therapy services')
+    INSERT @T EXEC ACE.Playbooks_Library_Catalog_Manage 'SETTITLE', @ColID, @inTitle = 'charity therapy services';
 
 ---------------------------------------------------------------------------------------------- tailored workbook for 2027 Q1
 IF NOT EXISTS (SELECT 1 FROM ACE.Workbooks WHERE PlayBooks_CollectionID = @ColID AND WorkBookName = 'ISO 27001 Assessment 2027 Q1') BEGIN

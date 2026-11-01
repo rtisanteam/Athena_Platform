@@ -11,7 +11,7 @@
 else
 {
     <PageHeading Title="@workbook.WorkBookName" Crumbs="crumbs"
-                 Subtitle="@($"{workbook.CollectionTitle} · {workbook.CompletedQuestions} of {workbook.TotalQuestions} answered ({workbook.ProgressPct ?? 0:0}%) · due {workbook.DueDate?.ToString("d MMM yyyy") ?? "not set"}")">
+                 Subtitle="@($"{workbook.CollectionName} · {workbook.Standard} · {workbook.CompletedQuestions} of {workbook.TotalQuestions} answered ({workbook.ProgressPct ?? 0:0}%) · due {workbook.DueDate?.ToString("d MMM yyyy") ?? "not set"}")">
         <Actions><StateChip State="@workbook.WorkbookState" /></Actions>
     </PageHeading>
 

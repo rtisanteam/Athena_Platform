@@ -36,11 +36,10 @@ else
 
             <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Class="ace-identity-menu">
                 <ActivatorContent>
-                    <div class="ace-identity">
-                        @if (header.IsPersona)
-                        {
-                            <span class="ace-identity-label">Viewing as</span>
-                        }
+                    @* a persona shows in red; yourself in the usual blue *@
+                    <div class="@(header.IsPersona ? "ace-identity ace-identity-persona" : "ace-identity")"
+                         title="@(header.IsPersona ? $"You are viewing as {header.ActiveUser}" : null)"
+                         role="button" tabindex="0" @onclick="context.ToggleAsync">
                         <span class="ace-identity-name">@header.ActiveUser</span>
                         <span class="ace-identity-meta">@header.ActiveOrganisation · @RoleName(header.ActiveRole)</span>
                     </div>
@@ -56,10 +55,7 @@ else
                 </ChildContent>
             </MudMenu>
 
-            <div class="ace-brand">
-                <div class="ace-brand-name">@header.ProductName</div>
-                <div class="ace-brand-tag">@header.Tagline</div>
-            </div>
+            <BrandBlock Name="@header.ProductName" Tagline="@header.Tagline" />
         </MudAppBar>
 
         @if (!LayoutState.Focus)
@@ -76,7 +72,7 @@ else
                 </AppErrorBoundary>
             </div>
             <footer class="ace-footer">
-                <span>Signed in: <strong>@header.SignedInUser</strong> · @header.SignedInOrganisation · @RoleName(header.SignedInRole)</span>
+                <span><strong>@header.SignedInUser</strong> · @header.SignedInOrganisation · @RoleName(header.SignedInRole)</span>
                 <span class="ace-footer-version">@header.ProductName @AppInfo.Current.Version</span>
             </footer>
         </MudMainContent>

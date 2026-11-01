@@ -6,7 +6,7 @@
     --ace-muted: #5B6578;
     --ace-line: #DDE3EA;
     --ace-bg: #F5F7FA;
-    --ace-persona: #FFF4E0;
+    --ace-red: #C62828;
 }
 
 html, body {
@@ -17,18 +17,22 @@ html, body {
 
 /* ---------- app bar ---------- */
 .ace-appbar { border-bottom: 1px solid var(--ace-line); }
-.ace-appbar.ace-persona { background: var(--ace-persona) !important; border-bottom: 3px solid #E08A00; }
+.ace-appbar.ace-persona { border-bottom: 2px solid var(--ace-red); }
 .ace-org-logo { height: 36px; width: auto; max-width: 140px; object-fit: contain; margin: 0 10px 0 4px; }
 .ace-org-name { font-weight: 600; font-size: 1.05rem; color: var(--ace-navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ace-showall { margin-right: 12px; }
 .ace-identity { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; padding: 4px 10px; border-radius: 6px; cursor: pointer; }
 .ace-identity:hover { background: rgba(31, 58, 95, .06); }
-.ace-identity-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: #B26A00; font-weight: 700; }
 .ace-identity-name { font-weight: 600; font-size: .92rem; color: var(--ace-navy); }
-.ace-identity-meta { font-size: .76rem; color: var(--ace-muted); }
-.ace-brand { border-left: 1px solid var(--ace-line); margin-left: 8px; padding-left: 14px; line-height: 1.1; text-align: right; }
-.ace-brand-name { font-weight: 700; color: var(--ace-navy); letter-spacing: .01em; }
-.ace-brand-tag { font-size: .7rem; color: var(--ace-teal); white-space: nowrap; }
+.ace-identity-meta { font-size: .76rem; color: var(--ace-navy); opacity: .8; }
+.ace-identity-persona .ace-identity-name,
+.ace-identity-persona .ace-identity-meta { color: var(--ace-red); opacity: 1; }
+.ace-brand { border-left: 1px solid var(--ace-line); margin-left: 8px; padding-left: 14px; line-height: 1.05; text-align: left; }
+.ace-brand-name { font-weight: 700; color: var(--ace-navy); letter-spacing: .01em; font-size: .95rem; }
+.ace-brand-tag { font-size: .7rem; color: var(--ace-teal); white-space: nowrap; letter-spacing: .02em; }
+.acc-brand .ace-brand { border-left: 0; margin-left: 0; padding-left: 0; }
+.acc-brand .ace-brand-name { font-size: 1.35rem; }
+.acc-brand .ace-brand-tag { font-size: .7rem; line-height: 1.25; }
 
 @media (max-width: 760px) {
     .ace-brand, .ace-org-name, .ace-identity-meta { display: none; }
