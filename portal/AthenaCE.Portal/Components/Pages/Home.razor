@@ -45,7 +45,8 @@ else
                             <MudText Typo="Typo.subtitle1"><strong>@w.WorkBookName</strong></MudText>
                             <StateChip State="@w.WorkbookState" />
                         </div>
-                        <MudText Typo="Typo.body2" Class="ace-muted">@w.CollectionTitle</MudText>
+                        <MudText Typo="Typo.body2">@w.CollectionName</MudText>
+                        <MudText Typo="Typo.caption" Class="ace-muted">@w.Standard</MudText>
                         <MudProgressLinear Value="@((double)(w.ProgressPct ?? 0))" Color="Color.Secondary" Rounded="true" Size="Size.Medium" Class="my-3" />
                         <MudText Typo="Typo.caption">@w.CompletedQuestions of @w.TotalQuestions answered · due @(w.DueDate?.ToString("d MMM yyyy") ?? "not set")</MudText>
                     </MudCardContent>

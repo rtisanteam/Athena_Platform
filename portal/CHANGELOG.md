@@ -1,5 +1,36 @@
 # Changelog
 
+## 6.11.1.002 (1 November 2026)
+
+**Feedback on 6.11.1.001**
+- **Brand:** the tagline is stacked under the name: Athena-CE / Compliance / Clarity / Confidence, in the header and on the sign-in pages.
+- **Header:** "Viewing as" is gone. The active name is red during a persona (with a thin red line under the header) and blue otherwise.
+- **Footer:** "Signed in:" is gone; it shows just the name, organisation and role.
+- **Collections wording:** the page now says "Your organisation's collection of playbooks. Select one to create a workbook."
+- **Collection names:** a collection is named after the organisation and its own description, with the standard shown separately, e.g. *OurClient (charity therapy services)* above *ISO/IEC 27001:2022 Information Security v1.0*. This applies to the collection and workbook lists, dashboard cards and headings. The demo collection's title is now just "charity therapy services" (database script 35 and `clients/11`).
+
+**New: demo of the key features**
+- **Cyber Essentials Readiness Check** playbook in the library (free): 22 plain-English questions in 7 areas, owned by Executive, Finance, IT, Security, Security Operations and HR. It is an unofficial readiness check written around the Cyber Essentials themes. Database script 37.
+- **New answer types** (database script 36):
+  - drop-downs: Yes / Partly / No, the implementation scale, and answers written for a single question
+  - **numbers checked against a target**, e.g. "after how many days are unused accounts disabled?" (target 45 or fewer), shown as Meets / Close to / Outside the target
+  - **document uploads** with **key questions attached**, e.g. upload your password policy, then "how often do you require password changes?", "after how many days are unused accounts disabled?" and "what is the minimum password length?"
+
+  Uploads are filed as evidence. They are stored outside the website folder for now, and move to Azure Blob Storage later.
+- **Reports** in the sidebar:
+  - **Operational**: headline figures, then progress by group (Executive, Finance, IT …). A tab per group lists its questions, failures first in red, missing answers in amber, each gap with its risk in plain words, and a "failures and missing answers only" switch.
+  - **Executive summary**: % achieved with a red / amber / green rating and a plain-English headline, and a **spider chart** of % achieved per area. Risks are grouped High / Medium / Low, in plain words with their cause, plus an area-by-area table with a one-line verdict each. It can be printed.
+- **Demo data:** OurClient's "Cyber Essentials Readiness 2026" workbook, 17 of 22 answered with a realistic mix of results (`clients/12`).
+- **Create workbook** from a collection, full screen. Set the name, start and due dates, sections to include, and controls to exclude with the reason. Excluded controls stay in the workbook answered "Not applicable", so the Statement of Applicability stays complete. Workbooks from charged playbooks wait for card payments, which come in a later release.
+
+- **Show / hide password:** an eye button in every password box (sign-in and password change) shows what you are typing.
+
+**Fixed**
+- The name menu (End persona, Change password, Sign out) did not open. MudBlazor 9 needs custom menu buttons to open the menu themselves.
+
+**Security**
+- The password secret word is no longer stored in database script 32. `rebuild.ps1` passes it from the `ACE_PASSWORD_PEPPER` environment variable, and without it the existing hash function is left unchanged.
+
 ## 6.11.1.001 (1 November 2026): first release
 
 **Sign-in**

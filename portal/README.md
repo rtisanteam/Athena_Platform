@@ -40,7 +40,7 @@ In Development:
 
 ## Deploy to Azure
 
-1. **Database:** run `sql/rebuild.ps1` against the Azure SQL server. Create `AppLogin_ACE` there first, and have the admin run `sql/admin/grant_create_schema.sql` once.
+1. **Database:** set `ACE_SQL_PASSWORD` and `ACE_PASSWORD_PEPPER` (the password secret word, which is never kept in a script), then run `sql/rebuild.ps1` against the Azure SQL server. Create `AppLogin_ACE` there first, and have the admin run `sql/admin/grant_create_schema.sql` once.
 2. **App Service:** create a Linux App Service in UK South, the same region as the database, on the .NET 10 runtime. Turn on **Always On** (the task worker needs it) and **Web sockets** (Blazor needs them).
 3. **Secrets:** put both connection strings in **Key Vault**, and reference them from the App Service settings as `ConnectionStrings__Portal` and `ConnectionStrings__Worker`. Use `Encrypt=True`, and leave out TrustServerCertificate on Azure.
 4. **Publish:** run `dotnet publish -c Release`, then deploy (zip deploy, or GitHub Actions).

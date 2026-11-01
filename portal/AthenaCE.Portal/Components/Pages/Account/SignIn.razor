@@ -32,7 +32,7 @@
     </label>
     <label>
         <span>Password</span>
-        <InputText type="password" @bind-Value="Input!.Password" autocomplete="current-password" />
+        <PasswordInput @bind-Value="Input!.Password" autocomplete="current-password" />
         <ValidationMessage For="() => Input!.Password" />
     </label>
     <button type="submit" class="acc-button">Sign in</button>

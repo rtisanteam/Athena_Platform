@@ -2,7 +2,8 @@
              RowClick="@(e => Nav.NavigateTo($"/workbook/{e.Item.WorkbooksID}"))">
     <Columns>
         <PropertyColumn Property="x => x.WorkBookName" Title="Workbook" />
-        <PropertyColumn Property="x => x.CollectionTitle" Title="Collection" />
+        <PropertyColumn Property="x => x.CollectionName" Title="Collection" />
+        <PropertyColumn Property="x => x.Standard" Title="Standard" />
         <PropertyColumn Property="x => x.StartDate" Title="Starts" Format="d MMM yyyy" />
         <PropertyColumn Property="x => x.DueDate" Title="Due" Format="d MMM yyyy" />
         <TemplateColumn Title="Progress">

@@ -51,6 +51,9 @@
     32  passwords hashed in the database (Session_SignIn, Session_SetPassword, Logins_SetPassword); TaskQ_RunAll
     33  library store: publish from a collection, prices, Stripe purchases, charged workbooks, feedback, new-version notices
     34  branding (logo, tagline), view-only persona with show-all, Portal_Header, question views for playbooks / collections
+    35  Workbooks_View gives the playbook (standard) name and version
+    36  answer types (number with target, document with key questions), risk statements, report views
+    37  library playbook: Cyber Essentials Readiness Check (22 questions, every answer type)
     02  load ISO 27001 into the Library as -PlaybookVersion (skipped if that version is already loaded)
     90  demo data for ACEDemo: organisation, collection, workbook, demo team (ACE only, with -IncludeDemo)
     clients\*.sql  client organisations and their demo data, in name order (with -IncludeClients)
@@ -119,7 +122,10 @@ $steps = @(
   '31_ACE_getkeywordid_fix_schema_owner.sql',
   '32_ACE_passwords_taskq_run_audit.sql',
   '33_ACE_library_store.sql',
-  '34_ACE_branding_persona_question_views.sql'
+  '34_ACE_branding_persona_question_views.sql',
+  '35_ACE_workbook_playbook_name.sql',
+  '36_ACE_answer_types_reports.sql',
+  '37_ACE_load_cyber_essentials_playbook.sql'
 )
 $clone = '00_ACE_clone_base.sql'
 $load  = '02_ACE_load_ISO27001_2022_library.sql'

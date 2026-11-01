@@ -2,7 +2,7 @@
 @page "/collection/{Id}/{Tab}"
 @inherits AcePage
 
-<PageTitle>@(collection?.Title ?? "Collection") · Athena-CE</PageTitle>
+<PageTitle>@(collection?.DisplayName ?? "Collection") · Athena-CE</PageTitle>
 
 @if (collection is null)
 {
@@ -10,13 +10,18 @@
 }
 else
 {
-    <PageHeading Title="@collection.Title" Crumbs="crumbs"
-                 Subtitle="@($"{collection.PlaybookName} v{collection.Version} · {collection.Questions} questions · {(collection.ChargePerWorkbook > 0 ? $"£{collection.ChargePerWorkbook:0.00} per workbook" : "free to use")}")">
+    <PageHeading Title="@collection.DisplayName" Crumbs="crumbs"
+                 Subtitle="@($"{collection.Standard} · {collection.Questions} questions · {(collection.ChargePerWorkbook > 0 ? $"£{collection.ChargePerWorkbook:0.00} per workbook" : "free to use")}")">
         <Actions>
             @if (collection.Retired is not null) { <StateChip State="Retired" /> }
             @if (collection.NewVersionAvailable == true && collection.Playbooks_LibraryID is not null)
             {
                 <MudButton Variant="Variant.Outlined" Color="Color.Info" Href="/store">New version available</MudButton>
+            }
+            @if (collection.Retired is null && Session.CanEdit && Session.IsOrgAdmin)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                           Href="@($"/collection/{Id}/new-workbook")">Create workbook</MudButton>
             }
         </Actions>
     </PageHeading>
@@ -57,7 +62,7 @@ else
         {
             collection = await Db.FirstAsync<CollectionRow>("select * from {S}.Portal_Collections where Playbooks_CollectionID = @Id", new { Id });
             if (collection is null) { Snackbar.Add("That collection is not in this organisation.", Severity.Warning); Nav.NavigateTo("/collections"); return; }
-            crumbs = [new("Collections", "/collections"), new(collection.Title ?? "", null, true)];
+            crumbs = [new("Collections", "/collections"), new(collection.DisplayName, null, true)];
             questions = await Db.QueryAsync<QuestionRow>(
                 "select QuestionID = PlayBooks_Collection_QuestionsID, * from {S}.Portal_Collection_Questions where Playbooks_CollectionID = @Id order by QuestionOrder", new { Id });
             responses = await Db.QueryAsync<ResponseRow>(
