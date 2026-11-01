@@ -2,25 +2,29 @@
     <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Dashboard">Dashboard</MudNavLink>
     <MudNavLink Href="/tasks" Icon="@Icons.Material.Outlined.AssignmentInd">My tasks</MudNavLink>
     <MudNavLink Href="/workbooks" Icon="@Icons.Material.Outlined.FactCheck">Workbooks</MudNavLink>
-    <MudNavLink Href="/collections" Icon="@Icons.Material.Outlined.LibraryBooks">Collections</MudNavLink>
-    <MudNavLink Href="/store" Icon="@Icons.Material.Outlined.Storefront">Library store</MudNavLink>
 
     <MudNavGroup Title="Reports" Icon="@Icons.Material.Outlined.Assessment" Expanded="true">
         <MudNavLink Href="/reports/operational" Icon="@Icons.Material.Outlined.TableChart">Operational</MudNavLink>
         <MudNavLink Href="/reports/executive" Icon="@Icons.Material.Outlined.Summarize">Executive summary</MudNavLink>
     </MudNavGroup>
 
+    <MudNavGroup Title="My configurations" Icon="@Icons.Material.Outlined.Tune" Expanded="true">
+        <MudNavLink Href="/collections" Icon="@Icons.Material.Outlined.LibraryBooks">Collections</MudNavLink>
+        @if (IsAdmin)
+        {
+            <MudNavLink Href="/org" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Business">My organisation</MudNavLink>
+        }
+        <MudNavLink Href="/store" Icon="@Icons.Material.Outlined.Storefront">Library store</MudNavLink>
+    </MudNavGroup>
+
     @if (IsAdmin)
     {
-        <MudDivider Class="my-2" />
-        <MudNavLink Href="/org" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Business">My organisation</MudNavLink>
-        <MudNavLink Href="/organisations" Icon="@Icons.Material.Outlined.Domain">Organisations</MudNavLink>
-    }
-
-    @if (Role == "PortalAdmin")
-    {
-        <MudNavGroup Title="Administration" Icon="@Icons.Material.Outlined.AdminPanelSettings" Expanded="false">
-            <MudNavLink Href="/admin/tasks" Icon="@Icons.Material.Outlined.Schedule">Task queue</MudNavLink>
+        <MudNavGroup Title="Admin" Icon="@Icons.Material.Outlined.AdminPanelSettings" Expanded="true">
+            <MudNavLink Href="/organisations" Icon="@Icons.Material.Outlined.Domain">Organisations</MudNavLink>
+            @if (Role == "PortalAdmin")
+            {
+                <MudNavLink Href="/admin/tasks" Icon="@Icons.Material.Outlined.Schedule">Task queue</MudNavLink>
+            }
         </MudNavGroup>
     }
 </MudNavMenu>

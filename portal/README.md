@@ -28,6 +28,14 @@ In Development:
 - The 2FA code is shown on screen, until email sending is built.
 - The task worker is off.
 
+### Start automatically at sign-in (this PC)
+
+```bash
+powershell -ExecutionPolicy Bypass -File portal/tools/publish-local.ps1
+```
+
+This publishes the current code to `%LOCALAPPDATA%\AthenaCE\Portal` and starts it on http://localhost:5222. A shortcut in the Windows Startup folder ("Athena-CE Portal") runs `portal/tools/start-portal.ps1` at every sign-in. Run `publish-local.ps1` again after each release is merged into `main`. To stop it starting automatically, delete the shortcut from the Startup folder (`shell:startup`). Logs are written to `%LOCALAPPDATA%\AthenaCE\Portal\logs`.
+
 ## Configuration
 
 | Setting | Meaning |
