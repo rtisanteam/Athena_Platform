@@ -38,7 +38,9 @@ else
                 <ActivatorContent>
                     @* a persona shows in red; yourself in the usual blue *@
                     <div class="@(header.IsPersona ? "ace-identity ace-identity-persona" : "ace-identity")"
-                         title="@(header.IsPersona ? $"You are viewing as {header.ActiveUser}" : null)"
+                         title="@(header.IsPersona
+                                    ? $"You are viewing as {header.ActiveUser}. Signed in: {header.SignedInUser} · {header.SignedInOrganisation} · {RoleName(header.SignedInRole)}"
+                                    : $"Signed in: {header.SignedInUser} · {header.SignedInOrganisation} · {RoleName(header.SignedInRole)}")"
                          role="button" tabindex="0" @onclick="context.ToggleAsync">
                         <span class="ace-identity-name">@header.ActiveUser</span>
                         <span class="ace-identity-meta">@header.ActiveOrganisation · @RoleName(header.ActiveRole)</span>

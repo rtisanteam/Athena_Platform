@@ -169,7 +169,7 @@ else
                                     @foreach (var c in Choices(selected))
                                     {
                                         <MudRadio T="string" Value="@c.Choice" Color="Color.Primary">
-                                            @c.Label @if (c.Score is not null) { <span class="ace-muted">(@c.Score?.ToString("0"))</span> }
+                                            @c.Label @if (c.Score is not null) { <span class="ace-muted ml-1">(@c.Score?.ToString("0"))</span> }
                                         </MudRadio>
                                     }
                                 </MudRadioGroup>

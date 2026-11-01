@@ -205,4 +205,4 @@ html, body {
 .ace-drawer-body { display: flex; flex-direction: column; height: 100%; }
 .ace-drawer-body .ace-nav { flex: 1; overflow-y: auto; }
 .ace-drawer-version { padding: 10px 16px; font-size: .78rem; line-height: 1.43; color: var(--ace-muted); border-top: 1px solid var(--ace-line); background: #fff; }
-.ace-footer { line-height: 1.43; }
+.ace-footer { line-height: 1.43; position: sticky; bottom: 0; z-index: 5; }   /* always visible, on every screen */
