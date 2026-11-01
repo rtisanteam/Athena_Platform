@@ -61,7 +61,11 @@ else
         @if (!LayoutState.Focus)
         {
             <MudDrawer @bind-Open="drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="0" Variant="@DrawerVariant.Responsive" Class="ace-drawer">
-                <NavMenu Role="@header.ActiveRole" AccessLevel="@header.AccessLevel" />
+                <div class="ace-drawer-body">
+                    <NavMenu Role="@header.ActiveRole" AccessLevel="@header.AccessLevel" />
+                    @* the version sits at the foot of the sidebar, level with the signed-in details in the footer *@
+                    <div class="ace-drawer-version">@header.ProductName @AppInfo.Current.Version</div>
+                </div>
             </MudDrawer>
         }
 
@@ -73,7 +77,10 @@ else
             </div>
             <footer class="ace-footer">
                 <span><strong>@header.SignedInUser</strong> · @header.SignedInOrganisation · @RoleName(header.SignedInRole)</span>
-                <span class="ace-footer-version">@header.ProductName @AppInfo.Current.Version</span>
+                @if (LayoutState.Focus)
+                {
+                    <span class="ace-footer-version">@header.ProductName @AppInfo.Current.Version</span>
+                }
             </footer>
         </MudMainContent>
     </MudLayout>

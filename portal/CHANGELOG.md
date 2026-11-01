@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.11.1.003 (1 November 2026)
+
+- **Sidebar order:** Dashboard, My tasks, Workbooks, Reports (Operational, Executive summary), **My configurations** (Collections, My organisation, Library store), **Admin** (Organisations, and Task queue for Portal Admins). My organisation and Admin appear for administrators only.
+- **Version:** now shown at the foot of the sidebar, on the same line as the signed-in details. When a record is open full screen and the sidebar is hidden, it shows in the footer instead.
+
 ## 6.11.1.002 (1 November 2026)
 
 **Feedback on 6.11.1.001**

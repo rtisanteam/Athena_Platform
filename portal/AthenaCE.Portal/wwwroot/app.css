@@ -199,3 +199,10 @@ html, body {
 .acc-reveal svg { width: 20px; height: 20px; fill: currentColor; }
 .acc-reveal .acc-eye-off, .acc-reveal.acc-reveal-on .acc-eye { display: none; }
 .acc-reveal.acc-reveal-on .acc-eye-off { display: block; }
+
+/* sidebar: menu at the top, version at the foot (same height and line as the footer) */
+.ace-drawer .mud-drawer-content { height: 100%; }
+.ace-drawer-body { display: flex; flex-direction: column; height: 100%; }
+.ace-drawer-body .ace-nav { flex: 1; overflow-y: auto; }
+.ace-drawer-version { padding: 10px 16px; font-size: .78rem; line-height: 1.43; color: var(--ace-muted); border-top: 1px solid var(--ace-line); background: #fff; }
+.ace-footer { line-height: 1.43; }
