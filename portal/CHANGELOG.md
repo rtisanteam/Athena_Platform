@@ -6,6 +6,7 @@
 - **Version:** now shown at the foot of the sidebar, on the same line as the signed-in details. When a record is open full screen and the sidebar is hidden, it shows in the footer instead.
 - **Footer always visible:** the signed-in details are pinned to the bottom of the window on every screen, not only at the end of long pages. Hovering over the active user at the top right also shows who is signed in.
 - **Answer options:** a space before each option's score, e.g. "In place and working (100)".
+- **Starts with Windows:** `portal/tools/publish-local.ps1` publishes the released version to `%LOCALAPPDATA%\AthenaCE\Portal`, and a Startup-folder shortcut runs it at sign-in on http://localhost:5222.
 
 ## 6.11.1.002 (1 November 2026)
 
