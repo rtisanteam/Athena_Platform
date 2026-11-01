@@ -1,0 +1,21 @@
+# build output
+bin/
+obj/
+*.user
+.vs/
+.vscode/
+
+# rebuild logs and rewritten premium copies
+sql/logs/
+sql/worker/logs/
+
+# local tool settings
+.claude/
+
+# not part of AthenaCE
+OutTrac-river-poster.*
+
+# secrets never belong in the repository (use user-secrets / environment variables / Key Vault)
+appsettings.*.local.json
+*.pfx
+.env

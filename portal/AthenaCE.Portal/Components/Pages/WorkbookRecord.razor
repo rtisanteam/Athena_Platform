@@ -1,0 +1,304 @@
+@page "/workbook/{Id}"
+@page "/workbook/{Id}/{Tab}"
+@inherits AcePage
+
+<PageTitle>@(workbook?.WorkBookName ?? "Workbook") · Athena-CE</PageTitle>
+
+@if (workbook is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <PageHeading Title="@workbook.WorkBookName" Crumbs="crumbs"
+                 Subtitle="@($"{workbook.CollectionTitle} · {workbook.CompletedQuestions} of {workbook.TotalQuestions} answered ({workbook.ProgressPct ?? 0:0}%) · due {workbook.DueDate?.ToString("d MMM yyyy") ?? "not set"}")">
+        <Actions><StateChip State="@workbook.WorkbookState" /></Actions>
+    </PageHeading>
+
+    <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" Class="ace-tabs"
+             ActivePanelIndex="tabIndex" ActivePanelIndexChanged="TabChanged">
+
+        <MudTabPanel Text="Questions" BadgeData="@answers.Count(a => a.IsAnswered != true)" BadgeColor="Color.Info" Icon="@Icons.Material.Outlined.Quiz">
+            <div class="ace-split">
+                @* left: the question list *@
+                <MudPaper Outlined="true" Class="ace-split-list">
+                    <div class="pa-2 d-flex flex-column gap-2">
+                        <MudSelect T="string" @bind-Value="section" Label="Section" Dense="true" Variant="Variant.Outlined" Clearable="true">
+                            @foreach (var s in answers.Select(a => a.Section).Distinct())
+                            {
+                                <MudSelectItem T="string" Value="@s">@s</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <div class="d-flex align-center gap-2">
+                            <MudTextField @bind-Value="search" Placeholder="Search" Margin="Margin.Dense" Immediate="true" Clearable="true" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
+                            <MudCheckBox T="bool" @bind-Value="openOnly" Label="To answer" Dense="true" />
+                        </div>
+                    </div>
+                    <MudList T="string" Dense="true" SelectedValue="selected?.Workbooks_AssignmentsID" SelectedValueChanged="Select" Class="ace-qlist">
+                        @foreach (var a in VisibleAnswers)
+                        {
+                            <MudListItem T="string" Value="@a.Workbooks_AssignmentsID">
+                                <div class="d-flex align-center gap-2">
+                                    <MudIcon Size="Size.Small" Icon="@(a.IsAnswered == true ? Icons.Material.Filled.CheckCircle : Icons.Material.Outlined.Circle)"
+                                             Color="@(a.IsAnswered == true ? Color.Success : Color.Default)" />
+                                    <span class="ace-qref">@a.Reference</span>
+                                    <span class="ace-qtitle">@a.Title</span>
+                                </div>
+                            </MudListItem>
+                        }
+                    </MudList>
+                </MudPaper>
+
+                @* right: the selected question *@
+                <MudPaper Outlined="true" Class="ace-split-detail pa-5">
+                    @if (selected is null)
+                    {
+                        <MudText Class="ace-muted">Choose a question.</MudText>
+                    }
+                    else
+                    {
+                        <div class="ace-record-kind">@selected.Section</div>
+                        <h2 class="ace-qheading">@selected.Reference · @selected.Title</h2>
+                        <p class="ace-qplain">@selected.QuestionPlain</p>
+                        <details class="ace-details">
+                            <summary>Standard wording and evidence guidance</summary>
+                            <p>@selected.Question</p>
+                            <p class="ace-muted">@selected.Guidance</p>
+                        </details>
+                        <div class="ace-owners">
+                            <span><strong>Group:</strong> @(selected.AssignedGroup ?? "—")</span>
+                            <span><strong>Responsible:</strong> @(selected.ResponsibleUsers ?? "—")</span>
+                            <span><strong>Accountable:</strong> @(selected.AccountableUser ?? "—")</span>
+                        </div>
+
+                        <MudRadioGroup T="string" @bind-Value="draft.Choice" Class="ace-choices" ReadOnly="!Session.CanEdit">
+                            @foreach (var c in choices.Where(c => c.Workbooks_AssignmentsID == selected.Workbooks_AssignmentsID).OrderBy(c => c.SortOrder))
+                            {
+                                <MudRadio T="string" Value="@c.Choice" Color="Color.Primary">
+                                    @c.Label @if (c.Score is not null) { <span class="ace-muted">(@c.Score?.ToString("0"))</span> }
+                                </MudRadio>
+                            }
+                        </MudRadioGroup>
+
+                        <MudTextField @bind-Value="draft.Comment" Label="@(RequiresDetail ? "Comment (required for this answer)" : "Comment")" Lines="3"
+                                      Variant="Variant.Outlined" ReadOnly="!Session.CanEdit" Class="mt-3" />
+                        <MudTextField @bind-Value="draft.Evidence" Label="Evidence (where it is held)" Lines="2" Variant="Variant.Outlined"
+                                      ReadOnly="!Session.CanEdit" Class="mt-3" HelperText="@selected.EvidenceRequired" />
+
+                        @if (selected.AnsweredBy is not null)
+                        {
+                            <MudText Typo="Typo.caption" Class="ace-muted mt-2">Last answered by @selected.AnsweredBy on @selected.AnsweredDate?.ToString("d MMM yyyy HH:mm")</MudText>
+                        }
+
+                        <div class="d-flex gap-2 mt-4">
+                            @if (Session.CanEdit)
+                            {
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="@(saving || draft.Choice is null || !Changed)">
+                                    @(saving ? "Saving…" : "Save answer")
+                                </MudButton>
+                                <MudButton Variant="Variant.Outlined" OnClick="ResetDraft" Disabled="@(!Changed)">Cancel</MudButton>
+                                @if (selected.IsAnswered == true)
+                                {
+                                    <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="ClearAsync" Disabled="saving">Clear answer</MudButton>
+                                }
+                                <MudSpacer />
+                                <MudButton Variant="Variant.Text" EndIcon="@Icons.Material.Filled.ArrowForward" OnClick="NextAsync">Next</MudButton>
+                            }
+                            else
+                            {
+                                <MudAlert Severity="Severity.Info" Dense="true">View only.</MudAlert>
+                            }
+                        </div>
+                    }
+                </MudPaper>
+            </div>
+        </MudTabPanel>
+
+        <MudTabPanel Text="Sections &amp; score" Icon="@Icons.Material.Outlined.Insights">
+            <MudDataGrid T="SectionScoreRow" Items="sections" Dense="true" Loading="tabLoading">
+                <Columns>
+                    <PropertyColumn Property="x => x.Section" Title="Section" />
+                    <PropertyColumn Property="x => x.Questions" Title="Questions" />
+                    <PropertyColumn Property="x => x.Answered" Title="Answered" />
+                    <PropertyColumn Property="x => x.NotApplicable" Title="Not applicable" />
+                    <TemplateColumn Title="Answered %">
+                        <CellTemplate><MudProgressLinear Value="@((double)(context.Item.AnsweredPct ?? 0))" Color="Color.Secondary" Rounded="true" /></CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn Title="Score"><CellTemplate>@(context.Item.ScorePct is null ? "—" : $"{context.Item.ScorePct:0.0}%")</CellTemplate></TemplateColumn>
+                </Columns>
+            </MudDataGrid>
+        </MudTabPanel>
+
+        <MudTabPanel Text="Statement of Applicability" Icon="@Icons.Material.Outlined.Gavel">
+            <MudDataGrid T="SoARow" Items="soa" Dense="true" Loading="tabLoading" Groupable="false">
+                <Columns>
+                    <PropertyColumn Property="x => x.ControlRef" Title="Control" />
+                    <PropertyColumn Property="x => x.Control" Title="Title" />
+                    <PropertyColumn Property="x => x.Applicable" Title="Applicable" />
+                    <TemplateColumn Title="Justification">
+                        <CellTemplate>@(context.Item.Applicable == "Yes" ? context.Item.InclusionJustification ?? context.Item.InclusionBasis : context.Item.ExclusionJustification)</CellTemplate>
+                    </TemplateColumn>
+                    <PropertyColumn Property="x => x.ImplementationStatus" Title="Implementation" />
+                    <PropertyColumn Property="x => x.OwnerGroup" Title="Owner" />
+                </Columns>
+                <PagerContent><MudDataGridPager T="SoARow" PageSizeOptions="[25, 50, 100]" /></PagerContent>
+            </MudDataGrid>
+        </MudTabPanel>
+
+        <MudTabPanel Text="Evidence" Icon="@Icons.Material.Outlined.UploadFile">
+            <MudDataGrid T="WorkbookEvidenceRow" Items="evidence" Dense="true" Loading="tabLoading">
+                <Columns>
+                    <PropertyColumn Property="x => x.Reference" Title="Ref" />
+                    <PropertyColumn Property="x => x.EvidenceName" Title="Evidence" />
+                    <PropertyColumn Property="x => x.Kind" Title="Kind" />
+                    <TemplateColumn Title="Required"><CellTemplate>@(context.Item.Required == true ? "Yes" : "")</CellTemplate></TemplateColumn>
+                    <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.EvidenceStatus" /></CellTemplate></TemplateColumn>
+                    <PropertyColumn Property="x => x.LatestRisk" Title="Risk /10" />
+                    <PropertyColumn Property="x => x.LatestSummary" Title="Summary" />
+                </Columns>
+                <NoRecordsContent>No evidence is listed for this workbook.</NoRecordsContent>
+            </MudDataGrid>
+        </MudTabPanel>
+    </MudTabs>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    [Parameter] public string? Tab { get; set; }
+    [SupplyParameterFromQuery(Name = "q")] public string? Question { get; set; }
+
+    private static readonly string[] Tabs = ["questions", "score", "soa", "evidence"];
+
+    private WorkbookRow? workbook;
+    private List<BreadcrumbItem> crumbs = [];
+    private List<AnswerRow> answers = [];
+    private List<ChoiceRow> choices = [];
+    private List<SectionScoreRow> sections = [];
+    private List<SoARow> soa = [];
+    private List<WorkbookEvidenceRow> evidence = [];
+    private AnswerRow? selected;
+    private Draft draft = new(), saved = new();
+    private string? section, search, loadedTab;
+    private bool openOnly, saving, tabLoading;
+    private int tabIndex;
+
+    private bool Changed => draft != saved;
+    private bool RequiresDetail => choices.Any(c => c.Workbooks_AssignmentsID == selected?.Workbooks_AssignmentsID && c.Choice == draft.Choice && c.RequiresDetail == true);
+
+    private IEnumerable<AnswerRow> VisibleAnswers => answers
+        .Where(a => section is null || a.Section == section)
+        .Where(a => !openOnly || a.IsAnswered != true || a.Workbooks_AssignmentsID == selected?.Workbooks_AssignmentsID)
+        .Where(a => string.IsNullOrWhiteSpace(search) || $"{a.Reference} {a.Title} {a.QuestionPlain}".Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var tab = Tabs.Contains(Tab?.ToLowerInvariant()) ? Tab!.ToLowerInvariant() : "questions";
+        tabIndex = Array.IndexOf(Tabs, tab);
+        if (workbook is null) await LoadAsync(LoadWorkbookAsync);
+        if (loadedTab != tab && tab != "questions") await LoadTabAsync(tab);
+    }
+
+    private async Task LoadWorkbookAsync()
+    {
+        workbook = await Db.FirstAsync<WorkbookRow>("select * from {S}.Portal_Workbooks where WorkbooksID = @Id", new { Id });
+        if (workbook is null) { Snackbar.Add("That workbook is not in this organisation.", Severity.Warning); Nav.NavigateTo("/workbooks"); return; }
+        crumbs = [new("Workbooks", "/workbooks"), new(workbook.WorkBookName ?? "", null, true)];
+        answers = await Db.QueryAsync<AnswerRow>("select * from {S}.Portal_Workbooks_Answers where WorkbooksID = @Id order by QuestionOrder", new { Id });
+        choices = await Db.QueryAsync<ChoiceRow>("select * from {S}.Portal_Workbooks_Choices where WorkbooksID = @Id", new { Id });
+        Select(answers.FirstOrDefault(a => a.Workbooks_AssignmentsID == Question)?.Workbooks_AssignmentsID
+               ?? answers.FirstOrDefault(a => a.IsAnswered != true)?.Workbooks_AssignmentsID
+               ?? answers.FirstOrDefault()?.Workbooks_AssignmentsID);
+    }
+
+    private void Select(string? assignmentId)
+    {
+        selected = answers.FirstOrDefault(a => a.Workbooks_AssignmentsID == assignmentId);
+        ResetDraft();
+    }
+
+    private void ResetDraft()
+    {
+        saved = new Draft(selected?.IsAnswered == true ? selected.Answer : null, selected?.AnswerComment, selected?.Evidence);
+        draft = saved with { };
+    }
+
+    private async Task SaveAsync()
+    {
+        if (selected is null || draft.Choice is null) return;
+        if (RequiresDetail && string.IsNullOrWhiteSpace(draft.Comment))
+        {
+            Snackbar.Add("This answer needs a comment explaining it.", Severity.Warning);
+            return;
+        }
+        saving = true;
+        await TryAsync(async () =>
+        {
+            await Db.ProcAsync("Workbooks_Answer_Manage", new
+            {
+                inCmd = "ANSWER", inAssignmentID = selected.Workbooks_AssignmentsID, inWorkbookID = Id,
+                inResponse = draft.Choice, inComment = draft.Comment, inEvidence = draft.Evidence
+            });
+            await RefreshAsync();
+        }, "Answer saved.");
+        saving = false;
+    }
+
+    private async Task ClearAsync()
+    {
+        if (selected is null) return;
+        saving = true;
+        await TryAsync(async () =>
+        {
+            await Db.ProcAsync("Workbooks_Answer_Manage", new { inCmd = "CLEAR", inAssignmentID = selected.Workbooks_AssignmentsID, inWorkbookID = Id });
+            await RefreshAsync();
+        }, "Answer cleared.");
+        saving = false;
+    }
+
+    private async Task RefreshAsync()
+    {
+        var current = selected?.Workbooks_AssignmentsID;
+        workbook = await Db.FirstAsync<WorkbookRow>("select * from {S}.Portal_Workbooks where WorkbooksID = @Id", new { Id }) ?? workbook;
+        answers = await Db.QueryAsync<AnswerRow>("select * from {S}.Portal_Workbooks_Answers where WorkbooksID = @Id order by QuestionOrder", new { Id });
+        Select(current);
+        loadedTab = null;   // scores and SoA have changed
+    }
+
+    private Task NextAsync()
+    {
+        var list = VisibleAnswers.ToList();
+        var i = list.FindIndex(a => a.Workbooks_AssignmentsID == selected?.Workbooks_AssignmentsID);
+        if (i >= 0 && i + 1 < list.Count) Select(list[i + 1].Workbooks_AssignmentsID);
+        return Task.CompletedTask;
+    }
+
+    private Task TabChanged(int index)
+    {
+        tabIndex = index;
+        Nav.NavigateTo(index == 0 ? $"/workbook/{Id}" : $"/workbook/{Id}/{Tabs[index]}", replace: true);
+        return Task.CompletedTask;
+    }
+
+    private async Task LoadTabAsync(string tab)
+    {
+        tabLoading = true;
+        await TryAsync(async () =>
+        {
+            switch (tab)
+            {
+                case "score": sections = await Db.QueryAsync<SectionScoreRow>("select * from {S}.Portal_Workbooks_Section_Score where WorkbooksID = @Id order by SectionOrder", new { Id }); break;
+                case "soa": soa = await Db.QueryAsync<SoARow>("select * from {S}.Portal_Workbooks_SoA where WorkbooksID = @Id order by ControlOrder", new { Id }); break;
+                case "evidence": evidence = await Db.QueryAsync<WorkbookEvidenceRow>("select * from {S}.Portal_Workbooks_Evidence where WorkbooksID = @Id order by QuestionOrder", new { Id }); break;
+            }
+            loadedTab = tab;
+        });
+        tabLoading = false;
+    }
+
+    private sealed record Draft(string? Choice = null, string? Comment = null, string? Evidence = null)
+    {
+        public string? Choice { get; set; } = Choice;
+        public string? Comment { get; set; } = Comment;
+        public string? Evidence { get; set; } = Evidence;
+    }
+}

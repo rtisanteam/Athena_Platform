@@ -1,0 +1,121 @@
+4.1|Have you written down what is going on inside and outside your business that could affect how well you protect your information? For example new laws, competitors, growth plans, staff changes or climate risks.
+4.2|Do you know who cares about how you protect information (customers, staff, regulators, suppliers, insurers) and what each of them expects from you?
+4.3|Have you clearly written down which parts of the business your security programme covers - which offices, teams, systems and services - and anything you have left out and why?
+4.4|Have you actually set up a working security programme with clear processes, rather than a set of documents nobody uses, and do you keep improving it?
+5.1|Are the business owners or directors visibly behind information security - giving it time, money and people, and making it part of how the business runs?
+5.2|Do you have a short, signed-off security policy that says what you are trying to achieve and that you will keep meeting your obligations and improving?
+5.3|Is it clear who is in charge of security, who does what, and who reports to the directors on how it is going?
+6.1.1|Have you thought about what could go wrong (and what could go better) with your security programme, and planned what you will do about it?
+6.1.2|Do you have a simple, repeatable way to list your information security risks, score how likely and how serious they are, and decide which ones are acceptable?
+6.1.3|For each risk you are not willing to accept, have you decided what to do about it and which safeguards you will use, and checked them against the standard list of 93 controls?
+6.1.3.d|Do you have a single list (Statement of Applicability) showing which of the 93 standard controls you use, why, whether they are in place yet, and why you skipped any?
+6.2|Have you set a few measurable security goals (for example, "all staff trained by March"), with an owner and a deadline for each?
+6.3|When you change your security programme, do you plan the change properly rather than doing it ad hoc?
+7.1|Have you given the security programme enough budget, people and tools to actually work?
+7.2|Do the people who look after security have the right skills and training, and do you keep proof of it?
+7.3|Does everyone who works for you know the security policy exists, what their part is, and what happens if they ignore it?
+7.4|Have you decided what security messages need to go to whom (staff, customers, suppliers), when, and how?
+7.5.1|Do you have the security documents and records the standard asks for, plus any others you need to run things properly?
+7.5.2|Are your security documents clearly titled, dated, version-numbered and approved by someone before use?
+7.5.3|Are your security documents kept somewhere people can find the current version, protected from unwanted changes, and kept or destroyed on a schedule?
+8.1|Do you actually run your security processes the way you planned, including keeping an eye on anything you have outsourced?
+8.2|Do you redo your risk assessment regularly (at least yearly) and whenever something big changes, and keep the results?
+8.3|Are you actually carrying out the actions you agreed to reduce your risks, and keeping a record of progress?
+9.1|Do you measure how well your security is working (for example, incidents, patching speed, training completion) and review the numbers regularly?
+9.2|Does someone independent check your security programme at least once a year against the standard and your own rules, and report what they find?
+9.3|Do the directors sit down at least once a year to review how security is going and decide what needs to change, and is this written up?
+10.1|Are you making your security a little better over time, using what you learn from incidents, audits and measurements?
+10.2|When something goes wrong or a rule is not followed, do you fix it, find out why it happened, stop it happening again, and check the fix worked?
+A.5.1|Do you have written security rules, approved by management, that staff have read and agreed to, and do you review them regularly?
+A.5.2|Does everyone know which security tasks they are responsible for?
+A.5.3|Do you make sure one person cannot do everything on a sensitive task alone (for example, both raise and approve a payment)?
+A.5.4|Do managers expect and make sure their teams follow the security rules?
+A.5.5|Do you know who to contact at the police, regulators or the ICO if something goes wrong, and when you must tell them?
+A.5.6|Do you belong to or follow security groups and alert services (for example, the NCSC) to keep up with what is happening?
+A.5.7|Do you keep track of the cyber threats that could affect businesses like yours and use that to decide what to protect?
+A.5.8|When you run a project (new system, new office, new product), do you consider security from the start?
+A.5.9|Do you have an up-to-date list of your important information, devices, software and online services, and who owns each one?
+A.5.10|Have you told staff what they can and cannot do with company devices, data and systems?
+A.5.11|When someone leaves, do you get back all company laptops, phones, passes and data?
+A.5.12|Do you label information by how sensitive it is (for example, Public, Internal, Confidential) so people know how to treat it?
+A.5.13|Do you actually mark documents, emails and files with their sensitivity label?
+A.5.14|Do you have rules for sending information safely, for example by email, file sharing or USB, inside and outside the business?
+A.5.15|Do you have clear rules on who can get into which systems, rooms and data, giving people only what they need for their job?
+A.5.16|Does every person have their own login, and are accounts created, changed and removed promptly as people join, move and leave?
+A.5.17|Are passwords and other login details handed out securely, and do staff know how to keep them safe (for example, a password manager)?
+A.5.18|Is access approved before it is given, checked regularly, and removed when no longer needed?
+A.5.19|Do you check the security of suppliers before you use them and manage the risks they bring?
+A.5.20|Do your contracts with suppliers say what security they must provide and what they must tell you if something goes wrong?
+A.5.21|Do you make sure the companies that supply your IT products and services (and their suppliers) also look after security?
+A.5.22|Do you regularly check that suppliers are still keeping their security promises, and review changes they make?
+A.5.23|Do you have rules for choosing, setting up, managing and leaving cloud services such as Microsoft 365, Google Workspace or AWS?
+A.5.24|Do you have a plan for what to do if you are hacked or lose data, including who does what?
+A.5.25|When something suspicious happens, do you have a way to decide quickly whether it is a real security incident?
+A.5.26|When a real incident happens, do you follow your plan to contain it, fix it and tell the right people?
+A.5.27|After an incident, do you review what happened and improve your defences so it does not happen again?
+A.5.28|If you might need evidence (for example, for the police, insurers or a tribunal), do you know how to collect and keep it so it can be relied on?
+A.5.29|If there is a major disruption (fire, outage, cyber attack), will your information still be protected while you recover?
+A.5.30|Can your IT systems be recovered within the time the business needs, and have you tested this?
+A.5.31|Do you know which laws, regulations and contracts affect how you handle information, and do you keep that list up to date?
+A.5.32|Do you make sure you have licences for the software you use and respect other people's copyrights?
+A.5.33|Are important business records kept safe from loss, tampering and unauthorised access for as long as you need them?
+A.5.34|Do you handle personal data in line with data protection law (UK GDPR) and your customer contracts?
+A.5.35|Does someone independent check your security set-up from time to time, or after big changes?
+A.5.36|Do you regularly check that people and systems are actually following your security rules?
+A.5.37|Are routine IT tasks (backups, updates, start-up, shutdown) written down so others can follow them?
+A.6.1|Do you do appropriate background checks (identity, right to work, references) before hiring, especially for sensitive roles?
+A.6.2|Do employment contracts include security and confidentiality responsibilities?
+A.6.3|Do all staff get regular, relevant security training, such as spotting phishing emails?
+A.6.4|Is there a clear, communicated disciplinary process for people who break the security rules?
+A.6.5|Do people know that confidentiality and other security duties continue after they leave or change role?
+A.6.6|Do staff, contractors and partners sign confidentiality agreements where needed, and are these kept up to date?
+A.6.7|Is working from home or on the move done securely, for example with secure connections and protected devices?
+A.6.8|Do staff know how and where to report anything suspicious, and do they do it quickly?
+A.7.1|Have you defined which areas of your premises need protecting and put physical barriers around them?
+A.7.2|Are entrances to secure areas controlled (locks, key cards, visitor sign-in)?
+A.7.3|Are offices and rooms with sensitive information or equipment kept secure?
+A.7.4|Are your premises monitored for intruders, for example with alarms or CCTV?
+A.7.5|Are you protected against fire, flood, power cuts and other physical threats?
+A.7.6|Are there rules for working in secure areas, such as server rooms?
+A.7.7|Do staff clear sensitive papers off desks and lock their screens when they walk away?
+A.7.8|Is equipment placed and protected so it cannot easily be damaged, stolen or overlooked?
+A.7.9|Are laptops and other devices protected when taken out of the office?
+A.7.10|Are USB sticks, external drives and other storage handled securely and wiped or destroyed when no longer needed?
+A.7.11|Are your key systems protected against power and air-conditioning failures?
+A.7.12|Are power and network cables protected from damage or tapping?
+A.7.13|Is equipment properly serviced and maintained by authorised people?
+A.7.14|Before you throw away, sell or reuse a device, do you make sure all data has been securely wiped?
+A.8.1|Are laptops, phones and tablets secured (encryption, screen lock, updates, remote wipe)?
+A.8.2|Are admin (super-user) accounts limited to the people who really need them and closely controlled?
+A.8.3|Can people only see the files and systems they need for their job?
+A.8.4|If you write software, is access to the source code controlled?
+A.8.5|Do you use strong sign-in methods such as multi-factor authentication (MFA)?
+A.8.6|Do you monitor whether your systems have enough capacity (storage, processing) and plan ahead?
+A.8.7|Are all devices protected against viruses and malware, and do staff know how to avoid it?
+A.8.8|Do you find and fix security weaknesses, including installing updates and patches promptly?
+A.8.9|Are your systems set up securely using standard settings, and do you check they stay that way?
+A.8.10|Do you delete information when you no longer need it?
+A.8.11|Do you hide or disguise sensitive data (for example, showing only the last four digits) where people do not need to see it in full?
+A.8.12|Do you have measures to stop sensitive data being leaked or sent out by mistake?
+A.8.13|Do you back up your important data and systems regularly, and test that you can restore them?
+A.8.14|Do critical systems have backups or spare capacity so they keep running if one part fails?
+A.8.15|Do your systems keep logs of important activity, and are the logs protected and checked?
+A.8.16|Do you watch your systems and network for unusual activity that could signal an attack?
+A.8.17|Are all your systems' clocks set to the same correct time (important for investigating incidents)?
+A.8.18|Are powerful system tools that can bypass security restricted to the people who need them?
+A.8.19|Do you control who can install software on company systems?
+A.8.20|Is your network (firewalls, routers, Wi-Fi) set up and managed securely?
+A.8.21|Do your internet and network providers give you the security and service levels you need?
+A.8.22|Is your network split up so that, for example, guest Wi-Fi cannot reach business systems?
+A.8.23|Do you block access to dangerous or inappropriate websites?
+A.8.24|Do you use encryption properly to protect sensitive data, and manage the keys safely?
+A.8.25|If you build software, do you follow secure development practices throughout?
+A.8.26|When you build or buy an application, do you define its security requirements up front?
+A.8.27|Are your systems designed with security built in from the start?
+A.8.28|Do your developers follow secure coding guidelines?
+A.8.29|Is software tested for security before it goes live?
+A.8.30|If you outsource software development, do you set and check security requirements?
+A.8.31|Are development, testing and live systems kept separate?
+A.8.32|Are changes to IT systems planned, tested and approved before they are made?
+A.8.33|Is test data handled carefully, especially if it is real customer data?
+A.8.34|When auditors or testers check your live systems, is this planned and agreed so it does not disrupt the business?

@@ -1,0 +1,48 @@
+@page "/tasks"
+@inherits AcePage
+
+<PageTitle>My tasks · Athena-CE</PageTitle>
+
+<PageHeading Title="My tasks" Subtitle="Questions assigned to you through your groups" />
+
+<MudPaper Outlined="true" Class="pa-2">
+    <MudDataGrid T="TaskRow" Items="@Visible" Loading="Loading" Dense="true" Hover="true" Filterable="false"
+                 RowClick="@(e => Nav.NavigateTo($"/workbook/{e.Item.WorkbooksID}?q={e.Item.Workbooks_AssignmentsID}"))" RowClass="ace-row-link">
+        <ToolBarContent>
+            <MudChipSet T="string" @bind-SelectedValue="show" SelectionMode="SelectionMode.SingleSelection" CheckMark="true">
+                <MudChip T="string" Value="@("open")" Default="true">To answer</MudChip>
+                <MudChip T="string" Value="@("all")">All</MudChip>
+            </MudChipSet>
+            <MudSpacer />
+            <MudTextField @bind-Value="search" Placeholder="Search" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Clearable="true" Class="ace-search" />
+        </ToolBarContent>
+        <Columns>
+            <PropertyColumn Property="x => x.WorkBookName" Title="Workbook" />
+            <PropertyColumn Property="x => x.Reference" Title="Ref" />
+            <PropertyColumn Property="x => x.Title" Title="Control" />
+            <PropertyColumn Property="x => x.RACIRole" Title="Your role" />
+            <PropertyColumn Property="x => x.GroupName" Title="Group" />
+            <PropertyColumn Property="x => x.DueDate" Title="Due" Format="d MMM yyyy" />
+            <TemplateColumn Title="Answer">
+                <CellTemplate>@(context.Item.IsAnswered == true ? context.Item.Answer : "—")</CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <NoRecordsContent>Nothing to do.</NoRecordsContent>
+        <PagerContent><MudDataGridPager T="TaskRow" PageSizeOptions="[25, 50, 100]" /></PagerContent>
+    </MudDataGrid>
+</MudPaper>
+
+@code {
+    private List<TaskRow> tasks = [];
+    private string? show = "open";
+    private string? search;
+
+    private IEnumerable<TaskRow> Visible => tasks
+        .Where(t => show != "open" || t.IsAnswered != true)
+        .Where(t => string.IsNullOrWhiteSpace(search)
+                    || $"{t.WorkBookName} {t.Reference} {t.Title} {t.GroupName}".Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    protected override Task OnInitializedAsync() => LoadAsync(async () =>
+        tasks = await Db.QueryAsync<TaskRow>(
+            "select * from {S}.Portal_My_Tasks order by DueDate, WorkBookName, QuestionOrder, RACI"));
+}

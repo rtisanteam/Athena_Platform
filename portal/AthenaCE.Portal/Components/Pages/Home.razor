@@ -1,0 +1,71 @@
+﻿@page "/"
+@inherits AcePage
+
+<PageTitle>Dashboard · Athena-CE</PageTitle>
+
+<PageHeading Title="Dashboard" Subtitle="@($"Welcome, {firstName}")" />
+
+@if (Loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    @foreach (var n in notifications)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-3" Dense="true" ContentAlignment="HorizontalAlignment.Left">
+            @n.Message <MudLink Href="@($"/store/{n.Playbooks_LibraryID}")" Class="ml-2">See version @n.NewVersion</MudLink>
+        </MudAlert>
+    }
+
+    <MudGrid Spacing="3" Class="mb-4">
+        <MudItem xs="12" sm="4">
+            <StatCard Label="My open tasks" Value="@openTasks.ToString()" Icon="@Icons.Material.Outlined.AssignmentInd" Href="/tasks" />
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <StatCard Label="Workbooks in progress" Value="@workbooks.Count(w => w.WorkbookState is "In progress" or "Overdue").ToString()" Icon="@Icons.Material.Outlined.FactCheck" Href="/workbooks" />
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <StatCard Label="Overdue" Value="@workbooks.Count(w => w.WorkbookState == "Overdue").ToString()" Icon="@Icons.Material.Outlined.Alarm" Href="/workbooks" Warn="@workbooks.Any(w => w.WorkbookState == "Overdue")" />
+        </MudItem>
+    </MudGrid>
+
+    <MudText Typo="Typo.h6" Class="mb-2">Workbooks</MudText>
+    @if (workbooks.Count == 0)
+    {
+        <MudText Class="ace-muted">No workbooks yet.</MudText>
+    }
+    <MudGrid Spacing="3">
+        @foreach (var w in workbooks)
+        {
+            <MudItem xs="12" md="6" lg="4">
+                <MudCard Elevation="0" Outlined="true" Class="ace-card-link" @onclick="@(() => Nav.NavigateTo($"/workbook/{w.WorkbooksID}"))">
+                    <MudCardContent>
+                        <div class="d-flex justify-space-between align-center">
+                            <MudText Typo="Typo.subtitle1"><strong>@w.WorkBookName</strong></MudText>
+                            <StateChip State="@w.WorkbookState" />
+                        </div>
+                        <MudText Typo="Typo.body2" Class="ace-muted">@w.CollectionTitle</MudText>
+                        <MudProgressLinear Value="@((double)(w.ProgressPct ?? 0))" Color="Color.Secondary" Rounded="true" Size="Size.Medium" Class="my-3" />
+                        <MudText Typo="Typo.caption">@w.CompletedQuestions of @w.TotalQuestions answered · due @(w.DueDate?.ToString("d MMM yyyy") ?? "not set")</MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    private List<WorkbookRow> workbooks = [];
+    private List<NotificationRow> notifications = [];
+    private int openTasks;
+    private string? firstName;
+
+    protected override Task OnInitializedAsync() => LoadAsync(async () =>
+    {
+        firstName = (await Db.HeaderAsync())?.ActiveUser?.Split(' ')[0];
+        workbooks = await Db.QueryAsync<WorkbookRow>("select * from {S}.Portal_Workbooks order by case WorkbookState when 'Overdue' then 0 when 'In progress' then 1 when 'Scheduled' then 2 else 3 end, DueDate");
+        openTasks = await Db.CountAsync("select count(distinct Workbooks_AssignmentsID) from {S}.Portal_My_Tasks where IsAnswered = 0 and RACI = 'R'");
+        notifications = await Db.QueryAsync<NotificationRow>("select * from {S}.Portal_Library_Notifications where Status = 'New' order by Created desc");
+    });
+}

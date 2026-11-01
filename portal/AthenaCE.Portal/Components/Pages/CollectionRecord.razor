@@ -1,0 +1,75 @@
+@page "/collection/{Id}"
+@page "/collection/{Id}/{Tab}"
+@inherits AcePage
+
+<PageTitle>@(collection?.Title ?? "Collection") · Athena-CE</PageTitle>
+
+@if (collection is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <PageHeading Title="@collection.Title" Crumbs="crumbs"
+                 Subtitle="@($"{collection.PlaybookName} v{collection.Version} · {collection.Questions} questions · {(collection.ChargePerWorkbook > 0 ? $"£{collection.ChargePerWorkbook:0.00} per workbook" : "free to use")}")">
+        <Actions>
+            @if (collection.Retired is not null) { <StateChip State="Retired" /> }
+            @if (collection.NewVersionAvailable == true && collection.Playbooks_LibraryID is not null)
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Info" Href="/store">New version available</MudButton>
+            }
+        </Actions>
+    </PageHeading>
+
+    @if (collection.Retired is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-3">@collection.RetiredReason. New workbooks must be started from the replacement collection.</MudAlert>
+    }
+
+    <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" Class="ace-tabs"
+             ActivePanelIndex="tabIndex" ActivePanelIndexChanged="TabChanged">
+        <MudTabPanel Text="Questions" BadgeData="@questions.Count" Icon="@Icons.Material.Outlined.Quiz">
+            <QuestionBrowser Questions="questions" Responses="responses" />
+        </MudTabPanel>
+        <MudTabPanel Text="Workbooks" BadgeData="@workbooks.Count" Icon="@Icons.Material.Outlined.FactCheck">
+            <WorkbookGrid Items="workbooks" />
+        </MudTabPanel>
+    </MudTabs>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    [Parameter] public string? Tab { get; set; }
+
+    private static readonly string[] Tabs = ["questions", "workbooks"];
+
+    private CollectionRow? collection;
+    private List<BreadcrumbItem> crumbs = [];
+    private List<QuestionRow> questions = [];
+    private List<ResponseRow> responses = [];
+    private List<WorkbookRow> workbooks = [];
+    private int tabIndex;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        tabIndex = Math.Max(0, Array.IndexOf(Tabs, Tab?.ToLowerInvariant()));
+        if (collection is null) await LoadAsync(async () =>
+        {
+            collection = await Db.FirstAsync<CollectionRow>("select * from {S}.Portal_Collections where Playbooks_CollectionID = @Id", new { Id });
+            if (collection is null) { Snackbar.Add("That collection is not in this organisation.", Severity.Warning); Nav.NavigateTo("/collections"); return; }
+            crumbs = [new("Collections", "/collections"), new(collection.Title ?? "", null, true)];
+            questions = await Db.QueryAsync<QuestionRow>(
+                "select QuestionID = PlayBooks_Collection_QuestionsID, * from {S}.Portal_Collection_Questions where Playbooks_CollectionID = @Id order by QuestionOrder", new { Id });
+            responses = await Db.QueryAsync<ResponseRow>(
+                "select QuestionID = PlayBooks_Collection_QuestionsID, * from {S}.Portal_Collection_Question_Responses where Playbooks_CollectionID = @Id", new { Id });
+            workbooks = await Db.QueryAsync<WorkbookRow>("select * from {S}.Portal_Workbooks where PlayBooks_CollectionID = @Id order by StartDate desc", new { Id });
+        });
+    }
+
+    private Task TabChanged(int index)
+    {
+        tabIndex = index;
+        Nav.NavigateTo(index == 0 ? $"/collection/{Id}" : $"/collection/{Id}/{Tabs[index]}", replace: true);
+        return Task.CompletedTask;
+    }
+}

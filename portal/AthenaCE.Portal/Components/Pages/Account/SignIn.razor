@@ -1,0 +1,76 @@
+@page "/account/signin"
+@layout AccountLayout
+@attribute [ExcludeFromInteractiveRouting]
+@using System.ComponentModel.DataAnnotations
+@inject AccountService Accounts
+@inject NavigationManager Nav
+
+<PageTitle>Sign in · Athena-CE</PageTitle>
+
+<h1 class="acc-title">Sign in</h1>
+
+@if (Expired == 1 && message is null)
+{
+    <div class="acc-note">Your session has ended. Please sign in again.</div>
+}
+@if (message is not null)
+{
+    <div class="acc-error" role="alert">@message</div>
+}
+
+<EditForm Model="Input" FormName="signin" OnValidSubmit="SignInAsync" method="post" class="acc-form">
+    <DataAnnotationsValidator />
+    <label>
+        <span>Company code</span>
+        <InputText @bind-Value="Input!.CompanyCode" autocomplete="organization" autocapitalize="characters" spellcheck="false" />
+        <ValidationMessage For="() => Input!.CompanyCode" />
+    </label>
+    <label>
+        <span>User ID</span>
+        <InputText @bind-Value="Input!.UserId" autocomplete="username" autocapitalize="none" spellcheck="false" />
+        <ValidationMessage For="() => Input!.UserId" />
+    </label>
+    <label>
+        <span>Password</span>
+        <InputText type="password" @bind-Value="Input!.Password" autocomplete="current-password" />
+        <ValidationMessage For="() => Input!.Password" />
+    </label>
+    <button type="submit" class="acc-button">Sign in</button>
+</EditForm>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+    [SupplyParameterFromForm] private SignInModel? Input { get; set; }
+    [SupplyParameterFromQuery] private int? Expired { get; set; }
+
+    private string? message;
+
+    protected override void OnInitialized() => Input ??= new();
+
+    private async Task SignInAsync()
+    {
+        if (Input is null) return;
+        try
+        {
+            // step 0: the company code decides the schema (standard clients ACE, premium clients their own)
+            var schema = await Accounts.ResolveSchemaAsync(Input.CompanyCode) ?? throw new AceUserException("Sign-in failed.");
+            var clientInfo = $"{HttpContext.Connection.RemoteIpAddress}; {HttpContext.Request.Headers.UserAgent}";
+            var result = await Accounts.SignInAsync(schema, Input.CompanyCode, Input.UserId, Input.Password, clientInfo[..Math.Min(200, clientInfo.Length)]);
+            if (result?.SessionToken is null) throw new AceUserException("Sign-in failed.");
+
+            SessionCookies.Write(HttpContext, result.SessionToken, schema);
+            Nav.NavigateTo(AccountService.PageFor(result.Stage), forceLoad: true);
+        }
+        catch (AceUserException e)
+        {
+            message = e.Message;
+        }
+    }
+
+    private sealed class SignInModel
+    {
+        [Required(ErrorMessage = "Enter your company code.")] public string CompanyCode { get; set; } = "";
+        [Required(ErrorMessage = "Enter your user ID.")] public string UserId { get; set; } = "";
+        [Required(ErrorMessage = "Enter your password.")] public string Password { get; set; } = "";
+    }
+}

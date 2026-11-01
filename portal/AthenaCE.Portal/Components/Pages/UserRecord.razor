@@ -1,0 +1,159 @@
+@page "/org/{Code}/users/{UsersId}"
+@inherits AcePage
+@implements IDisposable
+@inject LayoutState LayoutState
+
+<PageTitle>@(user?.FullName ?? "User") · Athena-CE</PageTitle>
+
+@* A record opens full screen: nothing else can be picked until you go Back (view) or Save / Cancel (edit). *@
+<div class="ace-record">
+    @if (user is null)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else
+    {
+        <div class="ace-record-bar">
+            <div>
+                <div class="ace-record-kind">User · @Code</div>
+                <h1 class="ace-title">@user.FullName</h1>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                @if (!editing)
+                {
+                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack" OnClick="Back">Back</MudButton>
+                    @if (canPersona)
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Visibility" OnClick="ViewAsAsync">View as this user</MudButton>
+                    }
+                    @if (canEdit)
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit" OnClick="StartEdit">Edit</MudButton>
+                    }
+                }
+                else
+                {
+                    <MudButton Variant="Variant.Outlined" OnClick="CancelAsync" Disabled="saving">Cancel</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" OnClick="SaveAsync" Disabled="@(saving || !Dirty)">
+                        @(saving ? "Saving…" : "Save")
+                    </MudButton>
+                }
+            </div>
+        </div>
+
+        <MudPaper Outlined="true" Class="pa-6">
+            <MudGrid Spacing="4">
+                <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.FirstName" Label="First name" ReadOnly="!editing" Variant="Variant.Outlined" Required="true" /></MudItem>
+                <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.MiddleName" Label="Middle name" ReadOnly="!editing" Variant="Variant.Outlined" /></MudItem>
+                <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.LastName" Label="Last name" ReadOnly="!editing" Variant="Variant.Outlined" Required="true" /></MudItem>
+                <MudItem xs="12" sm="6"><MudTextField @bind-Value="form.Email" Label="Email" ReadOnly="!editing" Variant="Variant.Outlined" InputType="InputType.Email" /></MudItem>
+                <MudItem xs="12" sm="6"><MudTextField @bind-Value="form.JobTitle" Label="Job title" ReadOnly="!editing" Variant="Variant.Outlined" /></MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudSelect T="string" @bind-Value="form.Role" Label="Role" ReadOnly="!editing" Variant="Variant.Outlined">
+                        @foreach (var r in roles)
+                        {
+                            <MudSelectItem T="string" Value="@r.Value">@r.Label</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6"><MudTextField Value="@user.UserID" Label="User ID" ReadOnly="true" Variant="Variant.Outlined" HelperText="Set automatically; used to sign in" /></MudItem>
+                <MudItem xs="12" sm="6"><MudTextField Value="@user.Groups" Label="Groups" ReadOnly="true" Variant="Variant.Outlined" /></MudItem>
+                <MudItem xs="12" sm="6"><MudTextField Value="@user.Status" Label="Status" ReadOnly="true" Variant="Variant.Outlined" /></MudItem>
+            </MudGrid>
+            @if (editing && Session.Current?.IsPersona == true)
+            {
+                <MudAlert Severity="Severity.Warning" Class="mt-4">You are viewing as another user, so changes cannot be saved.</MudAlert>
+            }
+        </MudPaper>
+    }
+</div>
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+    [Parameter] public string UsersId { get; set; } = "";
+
+    private UserRow? user;
+    private UserForm form = new(), original = new();
+    private List<ChoiceKeyword> roles = [];
+    private bool editing, saving, canEdit, canPersona;
+
+    private bool Dirty => form != original;
+
+    protected override Task OnInitializedAsync()
+    {
+        LayoutState.SetFocus(true);     // full screen: no sidebar while the record is open
+        return LoadAsync(LoadUserAsync);
+    }
+
+    public void Dispose() => LayoutState.SetFocus(false);
+
+    private async Task LoadUserAsync()
+    {
+        user = await Db.FirstAsync<UserRow>("select * from {S}.Portal_Users where UsersID = @id", new { id = UsersId });
+        if (user is null) { Snackbar.Add("That user is not in this organisation.", Severity.Warning); Back(); return; }
+        roles = await Db.QueryAsync<ChoiceKeyword>("select * from {S}.Portal_Choices where Category = 'UserRole' order by SortOrder");
+        if (roles.Count == 0) roles = [new() { Value = "User", Label = "User" }, new() { Value = "OrgAdmin", Label = "Org Admin" }];
+        original = UserForm.From(user);
+        form = original with { };
+
+        var me = Session.Current;
+        canEdit = Session.CanEdit && Session.IsOrgAdmin;
+        canPersona = me is { IsPersona: false } && !me.PersonaAvailable && Session.IsOrgAdmin && user.UserID != me.UserID && user.Status == "Active";
+    }
+
+    private void StartEdit() => editing = true;
+
+    private async Task CancelAsync()
+    {
+        if (Dirty)
+        {
+            var ok = await DialogService.ShowMessageBoxAsync("Discard changes?", "Your changes to this user have not been saved.", yesText: "Discard", cancelText: "Keep editing");
+            if (ok != true) return;
+        }
+        form = original with { };
+        editing = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        saving = true;
+        var saved = await TryAsync(async () =>
+        {
+            await Db.ProcAsync("Users_Manage", new
+            {
+                inCmd = "UPDATE", inOrg = Code, inUser = UsersId,
+                inFirstName = form.FirstName, inMiddleName = form.MiddleName ?? "", inLastName = form.LastName,
+                inEmail = form.Email, inJobTitle = form.JobTitle ?? "", inRole = form.Role
+            });
+            await LoadUserAsync();
+        }, "Saved.");
+        saving = false;
+        if (saved) editing = false;
+    }
+
+    private async Task ViewAsAsync()
+    {
+        if (await TryAsync(() => Db.ProcAsync("Session_StartPersona", new { inToken = Session.Token, inOrg = Code, inUserID = user!.UserID })))
+            Nav.NavigateTo("/", forceLoad: true);   // reload everything as the persona
+    }
+
+    private void Back() => Nav.NavigateTo($"/org/{Code}/users");
+
+    [Inject] private IDialogService DialogService { get; set; } = default!;
+
+    private sealed record UserForm
+    {
+        public string? FirstName { get; set; }
+        public string? MiddleName { get; set; }
+        public string? LastName { get; set; }
+        public string? Email { get; set; }
+        public string? JobTitle { get; set; }
+        public string? Role { get; set; }
+
+        public static UserForm From(UserRow u) => new()
+        {
+            FirstName = u.uFirstName, MiddleName = u.uMiddleName, LastName = u.uLastName,
+            Email = u.Email, JobTitle = u.JobTitle, Role = u.Role
+        };
+    }
+}

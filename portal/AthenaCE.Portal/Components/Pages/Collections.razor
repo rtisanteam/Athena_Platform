@@ -1,0 +1,17 @@
+@page "/collections"
+@inherits AcePage
+
+<PageTitle>Collections · Athena-CE</PageTitle>
+
+<PageHeading Title="Collections" Subtitle="Your organisation's own copies of playbooks, tailored before workbooks are started from them" />
+
+<MudPaper Outlined="true" Class="pa-2">
+    <CollectionGrid Items="collections" Loading="Loading" />
+</MudPaper>
+
+@code {
+    private List<CollectionRow> collections = [];
+
+    protected override Task OnInitializedAsync() => LoadAsync(async () =>
+        collections = await Db.QueryAsync<CollectionRow>("select * from {S}.Portal_Collections order by Retired, Title"));
+}

@@ -1,0 +1,367 @@
+namespace AthenaCE.Portal.Data;
+
+// Rows from the database. Property names match the column names of the Portal_ views and procedures, so Dapper maps
+// them directly; columns a screen does not need are simply left out.
+
+public sealed class ResumeResult
+{
+    public string? UsersID { get; set; }
+    public string? UserID { get; set; }
+    public string? Role { get; set; }
+    public string? OrganisationsID { get; set; }
+    public string? Organisation { get; set; }
+    public string? AccessLevel { get; set; }
+    public DateTime? SessionExpires { get; set; }
+    public bool IsPersona { get; set; }
+    public bool ShowAll { get; set; }
+    public string? SignedInUserID { get; set; }
+    public string? SignedInRole { get; set; }
+    public bool PersonaAvailable { get; set; }
+}
+
+public sealed class PortalHeader
+{
+    public string? ProductName { get; set; }
+    public string? Tagline { get; set; }
+    public string? LogoPath { get; set; }
+    public string? ActiveUser { get; set; }
+    public string? ActiveUserID { get; set; }
+    public string? ActiveOrganisation { get; set; }
+    public string? ActiveRole { get; set; }
+    public string? AccessLevel { get; set; }
+    public string? SignedInUser { get; set; }
+    public string? SignedInUserID { get; set; }
+    public string? SignedInOrganisation { get; set; }
+    public string? SignedInRole { get; set; }
+    public bool IsPersona { get; set; }
+    public bool ShowAll { get; set; }
+}
+
+public sealed class OrgAccess
+{
+    public string? OrganisationsID { get; set; }
+    public string? Organisation { get; set; }
+    public string? LoginCode { get; set; }
+    public string? AccessLevel { get; set; }
+    public string? Via { get; set; }
+}
+
+public sealed class OrganisationRow
+{
+    public string? OrganisationsID { get; set; }
+    public string? Organisation { get; set; }
+    public string? OrgType { get; set; }
+    public string? ParentOrganisation { get; set; }
+    public string? Status { get; set; }
+    public string? oAddress1 { get; set; }
+    public string? oPostCode { get; set; }
+    public string? oCountry { get; set; }
+    public string? oEmail { get; set; }
+    public string? oWebsite { get; set; }
+    public int? Users { get; set; }
+    public string? Admins { get; set; }
+    public int? Groups { get; set; }
+    public int? Clients { get; set; }
+    public string? LoginCode { get; set; }
+}
+
+public sealed class UserRow
+{
+    public string? UsersID { get; set; }
+    public string? FullName { get; set; }
+    public string? uFirstName { get; set; }
+    public string? uMiddleName { get; set; }
+    public string? uLastName { get; set; }
+    public string? JobTitle { get; set; }
+    public string? Email { get; set; }
+    public string? Status { get; set; }
+    public string? Groups { get; set; }
+    public string? Role { get; set; }
+    public string? UserID { get; set; }
+}
+
+public sealed class LoginRow
+{
+    public string? LoginsID { get; set; }
+    public string? LoginAccount { get; set; }
+    public string? UsersID { get; set; }
+    public string? UserName { get; set; }
+    public string? Email { get; set; }
+    public string? Role { get; set; }
+    public bool? IsActive { get; set; }
+    public bool? HasPassword { get; set; }
+    public bool? IsLocked { get; set; }
+    public DateTime? LastLogin { get; set; }
+    public DateTime? PasswordExpiresOn { get; set; }
+    public bool? PasswordExpired { get; set; }
+    public bool? TwoFactorRequired { get; set; }
+}
+
+public sealed class GroupRow
+{
+    public string? GroupsID { get; set; }
+    public string? GroupName { get; set; }
+    public string? Description { get; set; }
+    public int? Members { get; set; }
+    public string? Responsible { get; set; }
+    public string? Accountable { get; set; }
+    public int? CollectionQuestions { get; set; }
+    public int? OpenWorkbookQuestions { get; set; }
+}
+
+public sealed class CollectionRow
+{
+    public string? Playbooks_CollectionID { get; set; }
+    public string? Title { get; set; }
+    public string? PlaybookName { get; set; }
+    public string? Version { get; set; }
+    public string? Playbooks_LibraryID { get; set; }
+    public string? Description { get; set; }
+    public int? Questions { get; set; }
+    public int? UnassignedQuestions { get; set; }
+    public int? Workbooks { get; set; }
+    public DateTime? Created { get; set; }
+    public DateTime? Retired { get; set; }
+    public string? RetiredReason { get; set; }
+    public decimal? ChargePerWorkbook { get; set; }
+    public bool? NewVersionAvailable { get; set; }
+}
+
+public sealed class WorkbookRow
+{
+    public string? WorkbooksID { get; set; }
+    public string? WorkBookName { get; set; }
+    public string? PlayBooks_CollectionID { get; set; }
+    public string? CollectionTitle { get; set; }
+    public DateTime? StartDate { get; set; }
+    public DateTime? DueDate { get; set; }
+    public DateTime? CompletionDate { get; set; }
+    public int? TotalQuestions { get; set; }
+    public int? CompletedQuestions { get; set; }
+    public decimal? ProgressPct { get; set; }
+    public string? WorkbookState { get; set; }
+    public string? ExcludeFilter { get; set; }
+    public string? ExclusionReason { get; set; }
+}
+
+public sealed class EvidenceUploadRow
+{
+    public long EvidenceUploadID { get; set; }
+    public string? WorkBookName { get; set; }
+    public string? QuestionRef { get; set; }
+    public string? EvidenceName { get; set; }
+    public string? FileName { get; set; }
+    public string? Status { get; set; }
+    public string? Summary { get; set; }
+    public decimal? OverallRisk { get; set; }
+    public string? SubmittedBy { get; set; }
+    public DateTime? Submitted { get; set; }
+}
+
+public sealed class PartnerAccessRow
+{
+    public string? Partner { get; set; }
+    public string? Client { get; set; }
+    public string? PersonName { get; set; }
+    public string? UserID { get; set; }
+    public string? AccessLevel { get; set; }
+    public DateTime? Expires { get; set; }
+    public string? GrantStatus { get; set; }
+    public string? GrantedBy { get; set; }
+    public DateTime? GrantedDate { get; set; }
+}
+
+public sealed class TaskRow
+{
+    public string? MemberName { get; set; }
+    public string? RACI { get; set; }
+    public string? RACIRole { get; set; }
+    public string? GroupName { get; set; }
+    public string? WorkbooksID { get; set; }
+    public string? WorkBookName { get; set; }
+    public DateTime? DueDate { get; set; }
+    public string? Workbooks_AssignmentsID { get; set; }
+    public int? QuestionOrder { get; set; }
+    public string? Reference { get; set; }
+    public string? Section { get; set; }
+    public string? Title { get; set; }
+    public string? QuestionPlain { get; set; }
+    public string? Answer { get; set; }
+    public bool? IsAnswered { get; set; }
+}
+
+public sealed class AnswerRow
+{
+    public string? WorkbooksID { get; set; }
+    public string? Workbooks_AssignmentsID { get; set; }
+    public int? QuestionOrder { get; set; }
+    public string? Reference { get; set; }
+    public string? Section { get; set; }
+    public string? Title { get; set; }
+    public string? Question { get; set; }
+    public string? QuestionPlain { get; set; }
+    public string? Guidance { get; set; }
+    public string? Answer { get; set; }
+    public decimal? Score { get; set; }
+    public string? EvidenceRequired { get; set; }
+    public string? AnswerComment { get; set; }
+    public string? Evidence { get; set; }
+    public string? AnsweredBy { get; set; }
+    public DateTime? AnsweredDate { get; set; }
+    public bool? IsAnswered { get; set; }
+    public string? AssignedGroup { get; set; }
+    public string? ResponsibleUsers { get; set; }
+    public string? AccountableUser { get; set; }
+}
+
+public sealed class ChoiceRow
+{
+    public string? Workbooks_AssignmentsID { get; set; }
+    public string? Choice { get; set; }
+    public string? Label { get; set; }
+    public int? SortOrder { get; set; }
+    public decimal? Score { get; set; }
+    public bool? RequiresDetail { get; set; }
+    public bool? IsCurrentAnswer { get; set; }
+}
+
+public sealed class SectionScoreRow
+{
+    public string? Section { get; set; }
+    public string? SectionCode { get; set; }
+    public int? SectionOrder { get; set; }
+    public int? Questions { get; set; }
+    public int? Answered { get; set; }
+    public int? NotApplicable { get; set; }
+    public decimal? ScorePct { get; set; }
+    public decimal? AnsweredPct { get; set; }
+}
+
+public sealed class SoARow
+{
+    public int? ControlOrder { get; set; }
+    public string? ControlRef { get; set; }
+    public string? Control { get; set; }
+    public string? Theme { get; set; }
+    public string? Applicable { get; set; }
+    public string? InclusionBasis { get; set; }
+    public string? InclusionJustification { get; set; }
+    public string? ExclusionJustification { get; set; }
+    public string? ImplementationStatus { get; set; }
+    public string? OwnerGroup { get; set; }
+    public string? Responsible { get; set; }
+}
+
+public sealed class WorkbookEvidenceRow
+{
+    public string? Reference { get; set; }
+    public string? Title { get; set; }
+    public string? EvidenceName { get; set; }
+    public string? Kind { get; set; }
+    public bool? Required { get; set; }
+    public int? Submissions { get; set; }
+    public string? EvidenceStatus { get; set; }
+    public decimal? LatestRisk { get; set; }
+    public string? LatestSummary { get; set; }
+}
+
+public sealed class QuestionRow
+{
+    // collection and library questions share this shape
+    public string? QuestionID { get; set; }
+    public string? Section { get; set; }
+    public string? SubSection { get; set; }
+    public int? QuestionOrder { get; set; }
+    public string? Reference { get; set; }
+    public string? Question { get; set; }
+    public string? QuestionPlain { get; set; }
+    public string? Guidance { get; set; }
+    public string? GroupName { get; set; }
+    public string? Categories { get; set; }
+    public string? Responsible { get; set; }
+    public string? Accountable { get; set; }
+    public string? Communicated { get; set; }
+    public string? Informed { get; set; }
+    public int? Answers { get; set; }
+    public string? InclusionBasis { get; set; }
+    public string? InclusionJustification { get; set; }
+}
+
+public sealed class ResponseRow
+{
+    public string? QuestionID { get; set; }
+    public int? AnswerOrder { get; set; }
+    public string? Answer { get; set; }
+    public string? Label { get; set; }
+    public decimal? Score { get; set; }
+    public bool? RequiresDetail { get; set; }
+    public string? ResponseSet { get; set; }
+}
+
+public sealed class StoreRow
+{
+    public string? Playbooks_LibraryID { get; set; }
+    public string? Publisher { get; set; }
+    public string? Name { get; set; }
+    public string? Version { get; set; }
+    public string? ListingStatus { get; set; }
+    public bool? IsLatestVersion { get; set; }
+    public string? Summary { get; set; }
+    public string? Listing { get; set; }
+    public decimal? DownloadPrice { get; set; }
+    public decimal? ExecutionPrice { get; set; }
+    public decimal? UpgradePrice { get; set; }
+    public string? Currency { get; set; }
+    public DateTime? Published { get; set; }
+    public int? Questions { get; set; }
+    public decimal? AverageRating { get; set; }
+    public int? Ratings { get; set; }
+    public int? Recommends { get; set; }
+    public bool? IsMine { get; set; }
+    public bool? YouHaveIt { get; set; }
+    public bool? YouHaveOlderVersion { get; set; }
+    public int? Downloads { get; set; }
+    public int? Executions { get; set; }
+    public decimal? Revenue { get; set; }
+}
+
+public sealed class ReviewRow
+{
+    public byte? Rating { get; set; }
+    public bool? WouldRecommend { get; set; }
+    public string? Comment { get; set; }
+    public DateTime? Given { get; set; }
+    public string? Reviewer { get; set; }
+}
+
+public sealed class NotificationRow
+{
+    public long NotificationID { get; set; }
+    public string? Playbook { get; set; }
+    public string? NewVersion { get; set; }
+    public string? Playbooks_LibraryID { get; set; }
+    public string? Message { get; set; }
+    public string? Status { get; set; }
+    public DateTime? Created { get; set; }
+}
+
+public sealed class TaskQRow
+{
+    public long TaskQID { get; set; }
+    public string? TaskType { get; set; }
+    public string? Description { get; set; }
+    public string? Status { get; set; }
+    public DateTime? Requested { get; set; }
+    public DateTime? Finished { get; set; }
+    public int? Attempts { get; set; }
+    public string? Worker { get; set; }
+    public string? LastError { get; set; }
+}
+
+public sealed class ChoiceKeyword
+{
+    public string? Category { get; set; }
+    public string? Value { get; set; }
+    public string? Label { get; set; }
+    public int? SortOrder { get; set; }
+}

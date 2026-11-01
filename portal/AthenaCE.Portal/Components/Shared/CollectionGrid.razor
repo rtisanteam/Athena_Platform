@@ -1,0 +1,26 @@
+<MudDataGrid T="CollectionRow" Items="Items" Dense="true" Hover="true" Loading="Loading" RowClass="ace-row-link"
+             RowClick="@(e => Nav.NavigateTo($"/collection/{e.Item.Playbooks_CollectionID}"))">
+    <Columns>
+        <PropertyColumn Property="x => x.Title" Title="Collection" />
+        <PropertyColumn Property="x => x.PlaybookName" Title="Playbook" />
+        <PropertyColumn Property="x => x.Version" Title="Version" />
+        <PropertyColumn Property="x => x.Questions" Title="Questions" />
+        <PropertyColumn Property="x => x.Workbooks" Title="Workbooks" />
+        <TemplateColumn Title="Per workbook">
+            <CellTemplate>@(context.Item.ChargePerWorkbook > 0 ? $"£{context.Item.ChargePerWorkbook:0.00}" : "Free")</CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="">
+            <CellTemplate>
+                @if (context.Item.Retired is not null) { <StateChip State="Retired" /> }
+                else if (context.Item.NewVersionAvailable == true) { <MudChip T="string" Size="Size.Small" Color="Color.Info">New version</MudChip> }
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+    <NoRecordsContent>No collections yet.</NoRecordsContent>
+</MudDataGrid>
+
+@code {
+    [Inject] private NavigationManager Nav { get; set; } = default!;
+    [Parameter] public IEnumerable<CollectionRow>? Items { get; set; }
+    [Parameter] public bool Loading { get; set; }
+}

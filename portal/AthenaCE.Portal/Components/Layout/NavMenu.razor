@@ -1,0 +1,29 @@
+<MudNavMenu Class="ace-nav" Color="Color.Primary" Bordered="true">
+    <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Dashboard">Dashboard</MudNavLink>
+    <MudNavLink Href="/tasks" Icon="@Icons.Material.Outlined.AssignmentInd">My tasks</MudNavLink>
+    <MudNavLink Href="/workbooks" Icon="@Icons.Material.Outlined.FactCheck">Workbooks</MudNavLink>
+    <MudNavLink Href="/collections" Icon="@Icons.Material.Outlined.LibraryBooks">Collections</MudNavLink>
+    <MudNavLink Href="/store" Icon="@Icons.Material.Outlined.Storefront">Library store</MudNavLink>
+
+    @if (IsAdmin)
+    {
+        <MudDivider Class="my-2" />
+        <MudNavLink Href="/org" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Business">My organisation</MudNavLink>
+        <MudNavLink Href="/organisations" Icon="@Icons.Material.Outlined.Domain">Organisations</MudNavLink>
+    }
+
+    @if (Role == "PortalAdmin")
+    {
+        <MudNavGroup Title="Administration" Icon="@Icons.Material.Outlined.AdminPanelSettings" Expanded="false">
+            <MudNavLink Href="/admin/tasks" Icon="@Icons.Material.Outlined.Schedule">Task queue</MudNavLink>
+        </MudNavGroup>
+    }
+</MudNavMenu>
+
+@code {
+    /// <summary>The ACTIVE role (a persona's role while one is on), so the menu matches what that person would see.</summary>
+    [Parameter] public string? Role { get; set; }
+    [Parameter] public string? AccessLevel { get; set; }
+
+    private bool IsAdmin => Role is "OrgAdmin" or "PortalAdmin" || AccessLevel == "Full";
+}

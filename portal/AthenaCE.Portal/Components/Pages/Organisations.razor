@@ -1,0 +1,36 @@
+@page "/organisations"
+@inherits AcePage
+
+<PageTitle>Organisations · Athena-CE</PageTitle>
+
+<PageHeading Title="Organisations" Subtitle="Organisations you can work in. Choosing one switches your session to it." />
+
+<MudPaper Outlined="true" Class="pa-2">
+    <MudDataGrid T="OrgAccess" Items="@Visible" Loading="Loading" Dense="true" Hover="true" RowClick="@(e => OpenAsync(e.Item))" RowClass="ace-row-link">
+        <ToolBarContent>
+            <MudSpacer />
+            <MudTextField @bind-Value="search" Placeholder="Search" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Clearable="true" Class="ace-search" />
+        </ToolBarContent>
+        <Columns>
+            <PropertyColumn Property="x => x.Organisation" Title="Organisation" />
+            <PropertyColumn Property="x => x.LoginCode" Title="Company code" />
+            <PropertyColumn Property="x => x.AccessLevel" Title="Your access" />
+            <PropertyColumn Property="x => x.Via" Title="Through" />
+        </Columns>
+        <PagerContent><MudDataGridPager T="OrgAccess" PageSizeOptions="[25, 50, 100]" /></PagerContent>
+    </MudDataGrid>
+</MudPaper>
+
+@code {
+    private List<OrgAccess> orgs = [];
+    private string? search;
+
+    private IEnumerable<OrgAccess> Visible => orgs.Where(o => string.IsNullOrWhiteSpace(search)
+        || $"{o.Organisation} {o.LoginCode}".Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    protected override Task OnInitializedAsync() => LoadAsync(async () =>
+        orgs = (await Db.ProcAsync<OrgAccess>("Session_ListOrganisations", new { inToken = Session.Token }))
+               .OrderBy(o => o.Organisation).ToList());
+
+    private void OpenAsync(OrgAccess org) => Nav.NavigateTo($"/org/{org.LoginCode}");
+}

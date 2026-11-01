@@ -1,0 +1,20 @@
+<MudCard Elevation="0" Outlined="true" Class="@($"ace-stat {(Href is null ? "" : "ace-card-link")}")" @onclick="Go">
+    <MudCardContent Class="d-flex align-center gap-3">
+        <MudIcon Icon="@Icon" Color="@(Warn ? Color.Warning : Color.Secondary)" Size="Size.Large" />
+        <div>
+            <div class="ace-stat-value">@Value</div>
+            <div class="ace-stat-label">@Label</div>
+        </div>
+    </MudCardContent>
+</MudCard>
+
+@code {
+    [Inject] private NavigationManager Nav { get; set; } = default!;
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public string Icon { get; set; } = Icons.Material.Outlined.Info;
+    [Parameter] public string? Href { get; set; }
+    [Parameter] public bool Warn { get; set; }
+
+    private void Go() { if (Href is not null) Nav.NavigateTo(Href); }
+}
