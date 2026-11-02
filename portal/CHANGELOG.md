@@ -6,6 +6,16 @@
 - **AthenaCE** holds the super admins (Portal Admins) only: Rab Bassi (`rbassi`) and **Sunil Samra (`ssamra`, new)**.
 - **ACE-DemoClient** (formerly ACEDemo, company code ACED): Rtisan's demo client for prospects. Its earlier demo team and empty workbook were removed, and it is now an exact copy of the TF-DemoClient demo (people, groups, collections, workbooks, answers and evidence), made by the new `ACE.Demo_CopyOrganisation` (database script 38, `clients/13`).
 - **TF-DemoClient** (formerly OurClient, company code now **TFDE**): The Firm Ltd's demo client.
+- **Organisations form trees** (database script 39). Each organisation can report into one parent, to any depth: a company, its clients, their divisions, and divisions of divisions. Today:
+  - AthenaCE (Admin) › ACE-DemoClient
+  - The Firm Ltd (Customer, no longer a Partner) › TF-DemoClient
+
+  The organisation at the top of a tree is the **account** (an AthenaCE client); everything below it is that client's client or a division. Safeguards stop an organisation reporting into itself or into one of its own divisions.
+- **Access follows the tree.** An Org Admin can see and work in every organisation below their own, e.g. Gavin in TF-DemoClient. Other people see only their own organisation.
+- **Screens:**
+  - **Admin › Organisations** shows the trees indented, with what each reports into, its account and your access.
+  - An organisation's page has a new **Reports in** tab: the organisations below it, plus a roll-up of every workbook in it and below (answered, achieved, high risks), each linking to its executive summary.
+  - The header now refreshes when you switch organisation.
 - **Demo people named after their roles**, in both demo clients: Tony Org-Admin (`torgadmin`), Rishi IT-Manager (`ritmanager`), Grace Ops-Director (`gopsdirector`), Amara Office-Manager (`aofficemanager`), Kwame Finance-Manager (`kfinancemanager`), Mei Compliance-Officer (`mcomplianceofficer`) and Liam IT-Support (`litsupport`). Their answers, group roles and evidence moved with them.
 
 ## 6.11.1.003 (1 November 2026)

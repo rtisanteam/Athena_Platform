@@ -7,6 +7,12 @@ public sealed class LayoutState
     public bool Focus { get; private set; }
     public event Action? Changed;
 
+    /// <summary>Raised when the session's organisation or identity changed (e.g. switching organisation), so the
+    /// header reloads.</summary>
+    public event Func<Task>? HeaderStale;
+
+    public Task RefreshHeaderAsync() => HeaderStale?.Invoke() ?? Task.CompletedTask;
+
     public void SetFocus(bool focus)
     {
         if (Focus == focus) return;

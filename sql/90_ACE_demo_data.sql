@@ -33,6 +33,10 @@ IF @DemoID IS NULL BEGIN
     PRINT 'Created ACE-DemoClient.';
 END
 
+-- reports into AthenaCE (release 6.11.2.001)
+UPDATE ACE.Organisations SET ParentOrganisationsID = ACE.GETOrganisationID('GETID', '/AthenaCE'), Modified = GETDATE(), ModifiedBy = 'Demo'
+WHERE  OrganisationsID = @DemoID AND ISNULL(ParentOrganisationsID, '') <> ACE.GETOrganisationID('GETID', '/AthenaCE');
+
 INSERT INTO ACE.Groups (StatusID, OrganisationsID, gName, gDescription, Created, CreatedBy)
 SELECT k.StatusID, @DemoID, k.kName, k.kDescription, GETDATE(), 'Demo'
 FROM   ACE.Keywords k
