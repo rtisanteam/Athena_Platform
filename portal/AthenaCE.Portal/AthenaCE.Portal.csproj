@@ -7,9 +7,9 @@
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
     <UserSecretsId>athenace-portal-6c33</UserSecretsId>
 
-    <!-- release numbering: year.month.day.release-of-the-day (2026-11-01, release 003) -->
-    <Version>6.11.1.3</Version>
-    <InformationalVersion>6.11.1.003</InformationalVersion>
+    <!-- release numbering: year.month.day.release-of-the-day (2026-11-02, release 001) -->
+    <Version>6.11.2.1</Version>
+    <InformationalVersion>6.11.2.001</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Athena-CE Portal</Product>
     <Company>Rtisan Ltd</Company>

@@ -1,7 +1,7 @@
 namespace AthenaCE.Portal.Data;
 
 /// <summary>How a collection is named on screen: the organisation and its own description of the collection,
-/// e.g. "OurClient (charity therapy services)", with the standard it is based on shown separately,
+/// e.g. "TF-DemoClient (charity therapy services)", with the standard it is based on shown separately,
 /// e.g. "ISO/IEC 27001:2022 Information Security v1.0".</summary>
 public static class CollectionNames
 {

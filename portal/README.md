@@ -22,7 +22,7 @@ dotnet user-secrets set "ConnectionStrings:Worker" "Server=localhost\SQLEXPRESS;
 dotnet run --launch-profile http
 ```
 
-Then open http://localhost:5222 and sign in with company code, user ID and password, e.g. `OURC` / `amorgan`.
+Then open http://localhost:5222 and sign in with company code, user ID and password, e.g. `TFDE` / `torgadmin` (TF-DemoClient) or `ACED` / `torgadmin` (ACE-DemoClient).
 
 In Development:
 - The 2FA code is shown on screen, until email sending is built.

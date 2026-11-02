@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.11.2.001 (2 November 2026)
+
+**Organisations reconfigured** (data and build scripts; no screen changes)
+- **AthenaCE** holds the super admins (Portal Admins) only: Rab Bassi (`rbassi`) and **Sunil Samra (`ssamra`, new)**.
+- **ACE-DemoClient** (formerly ACEDemo, company code ACED): Rtisan's demo client for prospects. Its earlier demo team and empty workbook were removed, and it is now an exact copy of the TF-DemoClient demo (people, groups, collections, workbooks, answers and evidence), made by the new `ACE.Demo_CopyOrganisation` (database script 38, `clients/13`).
+- **TF-DemoClient** (formerly OurClient, company code now **TFDE**): The Firm Ltd's demo client.
+- **Demo people named after their roles**, in both demo clients: Tony Org-Admin (`torgadmin`), Rishi IT-Manager (`ritmanager`), Grace Ops-Director (`gopsdirector`), Amara Office-Manager (`aofficemanager`), Kwame Finance-Manager (`kfinancemanager`), Mei Compliance-Officer (`mcomplianceofficer`) and Liam IT-Support (`litsupport`). Their answers, group roles and evidence moved with them.
+
 ## 6.11.1.003 (1 November 2026)
 
 - **Sidebar order:** Dashboard, My tasks, Workbooks, Reports (Operational, Executive summary), **My configurations** (Collections, My organisation, Library store), **Admin** (Organisations, and Task queue for Portal Admins). My organisation and Admin appear for administrators only.

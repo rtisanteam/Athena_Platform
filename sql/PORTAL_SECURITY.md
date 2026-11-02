@@ -10,18 +10,18 @@ Security is enforced by the database procedures, using settings held in tables. 
 ## Sign-in
 
 ```
-COMPANY CODE + USER ID + PASSWORD      e.g. OURC / amorgan / ********
+COMPANY CODE + USER ID + PASSWORD      e.g. TFDE / torgadmin / ********
 ```
 
 | Step | Call | Notes |
 |---|---|---|
-| 0 | `ACE.Directory_Resolve 'OURC'` | Returns the **schema** that holds the organisation (`ACE` for standard clients, e.g. `ACE_RVER` for premium). Make every call that follows against that schema. No row means an unknown company code. See `PREMIUM_SCHEMAS.md`. |
-| 1 | `ACE.Session_SignIn 'OURC', 'amorgan', @inPassword = N'<as typed>', @inClientInfo = '<ip, browser>'` | The database checks the password against its stored hash, records the attempt and handles the lockout. On success it returns a **SessionToken** (keep it in a secure, HTTP-only cookie) and a **Stage**. Any failure says only "Sign-in failed." The error "no password yet" means an invited user: go to set-up instead. The portal never sees or stores a password hash (`Logins_Manage 'GETCREDENTIAL'` is denied from the portal). |
-| 2a | `ACE.Session_BeginSetup 'OURC', 'kfoster'` | Invited user's first sign-in. Returns a token at Stage `TwoFactor`. |
+| 0 | `ACE.Directory_Resolve 'TFDE'` | Returns the **schema** that holds the organisation (`ACE` for standard clients, e.g. `ACE_RVER` for premium). Make every call that follows against that schema. No row means an unknown company code. See `PREMIUM_SCHEMAS.md`. |
+| 1 | `ACE.Session_SignIn 'TFDE', 'torgadmin', @inPassword = N'<as typed>', @inClientInfo = '<ip, browser>'` | The database checks the password against its stored hash, records the attempt and handles the lockout. On success it returns a **SessionToken** (keep it in a secure, HTTP-only cookie) and a **Stage**. Any failure says only "Sign-in failed." The error "no password yet" means an invited user: go to set-up instead. The portal never sees or stores a password hash (`Logins_Manage 'GETCREDENTIAL'` is denied from the portal). |
+| 2a | `ACE.Session_BeginSetup 'TFDE', 'aofficemanager'` | Invited user's first sign-in. Returns a token at Stage `TwoFactor`. |
 | 3 | Stage `TwoFactor`: `ACE.Session_Start2FA @token` (returns the email address and code for the portal to send), then `ACE.Session_Verify2FA @token, @code` | Codes last 10 minutes and allow 5 tries. |
 | 3 | Stage `ChangePassword`: `ACE.Session_SetPassword @token, @inNewPassword = N'...'` | Also used for self-service changes once signed in, when `@inCurrentPassword` is required. Minimum length is `Security / PasswordMinLength` (10). |
 
-Administrators set or reset a password with `ACE.Logins_SetPassword 'OURC', 'amorgan', @inPassword = N'...', @inMustChange = 1` (Org Admin or above).
+Administrators set or reset a password with `ACE.Logins_SetPassword 'TFDE', 'torgadmin', @inPassword = N'...', @inMustChange = 1` (Org Admin or above).
 
 **Password storage:** each password is stored as `S1$<random salt>$<SHA2-512 of secret word + salt + password>` (`ACE.Password_Hash` / `ACE.Password_Verify`). The secret word is held only inside `ACE.Password_Hash`. Changing it invalidates every password, so leave it fixed until it moves to Azure Key Vault. Connect to the database over an encrypted connection (`Encrypt=True`), because the password now travels to it.
 | 4 | Stage `Active`: the session is usable | Each step returns the next stage. The order is enforced by the database. |
@@ -45,7 +45,7 @@ The logo is the active organisation's `oLogoPath`, or `Branding / DefaultLogo` i
 
 **Persona**: an Org Admin (for their own organisation, or with Full partner access) or a Portal Admin can see the portal as one of their users:
 ```sql
-EXEC ACE.Session_StartPersona @token, 'OURC', 'ctaylor';   -- refused for yourself or a higher role; logged
+EXEC ACE.Session_StartPersona @token, 'TFDE', 'litsupport';   -- refused for yourself or a higher role; logged
 EXEC ACE.Session_Resume @token;                           -- every request: the persona's view (IsPersona = 1)
 EXEC ACE.Session_Resume @token, @inShowAll = 1;           -- the "Show all" toggle on a screen: the admin's own, unfiltered view
 EXEC ACE.Session_EndPersona @token;                       -- logged
@@ -56,7 +56,7 @@ A persona is **view-only**: every procedure refuses changes while it is on. With
 
 ```sql
 EXEC ACE.Session_ListOrganisations  @token;          -- own organisation + partner grants (all organisations for a Portal Admin)
-EXEC ACE.Session_SwitchOrganisation @token, 'OURC';  -- checked with ACE.GetAccessLevel; logged
+EXEC ACE.Session_SwitchOrganisation @token, 'TFDE';  -- checked with ACE.GetAccessLevel; logged
 EXEC ACE.Session_End @token;                         -- sign out
 ```
 
