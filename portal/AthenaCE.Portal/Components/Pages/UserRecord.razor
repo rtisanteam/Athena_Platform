@@ -3,20 +3,24 @@
 @implements IDisposable
 @inject LayoutState LayoutState
 
-<PageTitle>@(user?.FullName ?? "User") · Athena-CE</PageTitle>
+<PageTitle>@(IsNew ? "Add person" : user?.FullName ?? "User") · Athena-CE</PageTitle>
 
 @* A record opens full screen: nothing else can be picked until you go Back (view) or Save / Cancel (edit). *@
 <div class="ace-record">
-    @if (user is null)
+    @if (Loading)
     {
         <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
     }
-    else
+    else if (IsNew || user is not null)
     {
         <div class="ace-record-bar">
             <div>
-                <div class="ace-record-kind">User · @Code</div>
-                <h1 class="ace-title">@user.FullName</h1>
+                <div class="ace-record-kind">@(IsNew ? "New person" : "Person") · @Code</div>
+                <h1 class="ace-title">@(IsNew ? "Add a person" : user!.FullName)</h1>
+                @if (!IsNew && user!.Status != "Active")
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Default" Class="mt-1">Inactive</MudChip>
+                }
             </div>
             <div class="d-flex gap-2 flex-wrap">
                 @if (!editing)
@@ -35,54 +39,204 @@
                 {
                     <MudButton Variant="Variant.Outlined" OnClick="CancelAsync" Disabled="saving">Cancel</MudButton>
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" OnClick="SaveAsync" Disabled="@(saving || !Dirty)">
-                        @(saving ? "Saving…" : "Save")
+                        @(saving ? "Saving…" : IsNew ? "Add person" : "Save")
                     </MudButton>
                 }
             </div>
         </div>
 
-        <MudPaper Outlined="true" Class="pa-6">
-            <MudGrid Spacing="4">
-                <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.FirstName" Label="First name" ReadOnly="!editing" Variant="Variant.Outlined" Required="true" /></MudItem>
-                <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.MiddleName" Label="Middle name" ReadOnly="!editing" Variant="Variant.Outlined" /></MudItem>
-                <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.LastName" Label="Last name" ReadOnly="!editing" Variant="Variant.Outlined" Required="true" /></MudItem>
-                <MudItem xs="12" sm="6"><MudTextField @bind-Value="form.Email" Label="Email" ReadOnly="!editing" Variant="Variant.Outlined" InputType="InputType.Email" /></MudItem>
-                <MudItem xs="12" sm="6"><MudTextField @bind-Value="form.JobTitle" Label="Job title" ReadOnly="!editing" Variant="Variant.Outlined" /></MudItem>
-                <MudItem xs="12" sm="6">
-                    <MudSelect T="string" @bind-Value="form.Role" Label="Role" ReadOnly="!editing" Variant="Variant.Outlined">
-                        @foreach (var r in roles)
-                        {
-                            <MudSelectItem T="string" Value="@r.Value">@r.Label</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="12" sm="6"><MudTextField Value="@user.UserID" Label="User ID" ReadOnly="true" Variant="Variant.Outlined" HelperText="Set automatically; used to sign in" /></MudItem>
-                <MudItem xs="12" sm="6"><MudTextField Value="@user.Groups" Label="Groups" ReadOnly="true" Variant="Variant.Outlined" /></MudItem>
-                <MudItem xs="12" sm="6"><MudTextField Value="@user.Status" Label="Status" ReadOnly="true" Variant="Variant.Outlined" /></MudItem>
-            </MudGrid>
+        @* ---- details ---- *@
+        <MudPaper Outlined="true" Class="pa-6 mb-4">
+            <MudForm @ref="formRef">
+                <MudGrid Spacing="4">
+                    <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.FirstName" Immediate="true" Label="First name" ReadOnly="!editing" Variant="Variant.Outlined" Required="true" RequiredError="Enter a first name." MaxLength="30" /></MudItem>
+                    <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.MiddleName" Immediate="true" Label="Middle name" ReadOnly="!editing" Variant="Variant.Outlined" MaxLength="30" /></MudItem>
+                    <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.LastName" Immediate="true" Label="Last name" ReadOnly="!editing" Variant="Variant.Outlined" Required="true" RequiredError="Enter a last name." MaxLength="30" /></MudItem>
+                    <MudItem xs="12" sm="6"><MudTextField @bind-Value="form.Email" Immediate="true" Label="Email" ReadOnly="!editing" Variant="Variant.Outlined" InputType="InputType.Email" Required="true" RequiredError="Enter an email address." MaxLength="60" /></MudItem>
+                    <MudItem xs="12" sm="6"><MudTextField @bind-Value="form.JobTitle" Immediate="true" Label="Job title" ReadOnly="!editing" Variant="Variant.Outlined" MaxLength="100" /></MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudSelect T="string" @bind-Value="form.Role" Label="Role" ReadOnly="!editing" Variant="Variant.Outlined">
+                            @foreach (var r in roles)
+                            {
+                                <MudSelectItem T="string" Value="@r.Value">@RoleName(r.Value) · @r.Label</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    @if (!IsNew)
+                    {
+                        <MudItem xs="12" sm="6"><MudTextField Value="@user!.UserID" Label="User ID" ReadOnly="true" Variant="Variant.Outlined" HelperText="Set automatically; used to sign in" /></MudItem>
+                    }
+                </MudGrid>
+
+                @if (IsNew)
+                {
+                    <MudDivider Class="my-5" />
+                    <MudSwitch T="bool" @bind-Value="giveSignIn" Color="Color.Primary" Label="Give them a sign-in now" />
+                    @if (giveSignIn)
+                    {
+                        <MudGrid Spacing="4" Class="mt-1">
+                            <MudItem xs="12" sm="6">
+                                <PasswordField @bind-Value="newPassword" Label="Temporary password" Required="true"
+                                               HelperText="At least 10 characters; they choose their own at first sign-in. Give it to them privately."
+                                               Validation="@(new Func<string?, string?>(v => (v?.Length ?? 0) >= 10 ? null : "Use at least 10 characters."))" />
+                            </MudItem>
+                        </MudGrid>
+                    }
+                }
+            </MudForm>
             @if (editing && Session.Current?.IsPersona == true)
             {
                 <MudAlert Severity="Severity.Warning" Class="mt-4">You are viewing as another user, so changes cannot be saved.</MudAlert>
             }
         </MudPaper>
+
+        @if (!IsNew && !editing)
+        {
+            <MudGrid Spacing="4">
+                @* ---- sign-in ---- *@
+                <MudItem xs="12" md="6">
+                    <MudPaper Outlined="true" Class="pa-5 ace-panel">
+                        <MudText Typo="Typo.subtitle1" Class="mb-3"><strong>Sign-in</strong></MudText>
+                        @if (signIn is null)
+                        {
+                            <MudText Class="ace-muted mb-3">@user!.FullName cannot sign in yet.</MudText>
+                            @if (canEdit && user!.Status == "Active")
+                            {
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Key" OnClick="CreateSignInAsync">Give them a sign-in</MudButton>
+                            }
+                        }
+                        else
+                        {
+                            <MudSimpleTable Dense="true" Elevation="0" Class="ace-facts">
+                                <tbody>
+                                    <tr><th>Company code / user ID</th><td><strong>@Code / @signIn.LoginAccount</strong></td></tr>
+                                    <tr><th>Password</th><td>@PasswordState</td></tr>
+                                    <tr><th>Last signed in</th><td>@(signIn.LastLogin?.ToString("d MMM yyyy HH:mm") ?? "Never")</td></tr>
+                                    <tr><th>Two-factor check</th><td>@(signIn.Force2FA == true ? "Every sign-in" : signIn.TwoFactorDueOn is { } due ? $"Next due {due:d MMM yyyy}" : "At next sign-in")</td></tr>
+                                    @if (signIn.IsLocked == true)
+                                    {
+                                        <tr><th>Locked</th><td class="ace-text-red">Until @signIn.LoginLockedUntil?.ToString("HH:mm") after @signIn.LoginFailedAttempts failed attempts</td></tr>
+                                    }
+                                </tbody>
+                            </MudSimpleTable>
+                            @if (canEdit)
+                            {
+                                <div class="d-flex gap-2 flex-wrap mt-3">
+                                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Password" OnClick="ResetPasswordAsync" Disabled="saving">Reset password</MudButton>
+                                    @if (signIn.IsLocked == true)
+                                    {
+                                        <MudButton Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@Icons.Material.Filled.LockOpen" OnClick="UnlockAsync" Disabled="saving">Unlock</MudButton>
+                                    }
+                                    <MudSwitch T="bool" Value="@(signIn.Force2FA == true)" ValueChanged="SetForce2FAAsync" Color="Color.Primary" Label="Two-factor check at every sign-in" Disabled="saving" />
+                                </div>
+                            }
+                        }
+                    </MudPaper>
+                </MudItem>
+
+                @* ---- groups ---- *@
+                <MudItem xs="12" md="6">
+                    <MudPaper Outlined="true" Class="pa-5 ace-panel">
+                        <MudText Typo="Typo.subtitle1" Class="mb-3"><strong>Groups and RACI roles</strong></MudText>
+                        @if (memberships.Count == 0)
+                        {
+                            <MudText Class="ace-muted mb-2">Not in any group yet.</MudText>
+                        }
+                        @foreach (var m in memberships.OrderBy(m => m.GroupName))
+                        {
+                            @if (canEdit)
+                            {
+                                <MudChip T="string" Color="Color.Secondary" Variant="Variant.Outlined" Class="ma-1" OnClose="@(_ => RemoveMemberAsync(m))">@m.GroupName · @m.RACIRole</MudChip>
+                            }
+                            else
+                            {
+                                <MudChip T="string" Color="Color.Secondary" Variant="Variant.Outlined" Class="ma-1">@m.GroupName · @m.RACIRole</MudChip>
+                            }
+                        }
+                        @if (canEdit && user!.Status == "Active")
+                        {
+                            <div class="d-flex gap-2 align-center flex-wrap mt-3">
+                                <MudSelect T="string" @bind-Value="addGroup" Label="Group" Dense="true" Variant="Variant.Outlined" Class="ace-select-sm">
+                                    @foreach (var g in groups.Where(g => !memberships.Any(m => m.GroupsID == g.GroupsID)))
+                                    {
+                                        <MudSelectItem T="string" Value="@g.GroupName">@g.GroupName</MudSelectItem>
+                                    }
+                                </MudSelect>
+                                <MudSelect T="string" @bind-Value="addRaci" Label="Role" Dense="true" Variant="Variant.Outlined" Class="ace-select-sm">
+                                    <MudSelectItem T="string" Value="@("R")">Responsible</MudSelectItem>
+                                    <MudSelectItem T="string" Value="@("A")">Accountable</MudSelectItem>
+                                    <MudSelectItem T="string" Value="@("C")">Consulted</MudSelectItem>
+                                    <MudSelectItem T="string" Value="@("I")">Informed</MudSelectItem>
+                                </MudSelect>
+                                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="AddMemberAsync" Disabled="@(saving || addGroup is null)">Add</MudButton>
+                            </div>
+                        }
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+
+            @if (canEdit && user!.UserID != Session.Current?.SignedInUserID)
+            {
+                <div class="mt-4">
+                    @if (user.Status == "Active")
+                    {
+                        <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Filled.PersonOff" OnClick="DeactivateAsync" Disabled="saving">Deactivate @user.FullName</MudButton>
+                    }
+                    else
+                    {
+                        <MudButton Variant="Variant.Text" Color="Color.Success" StartIcon="@Icons.Material.Filled.Person" OnClick="ActivateAsync" Disabled="saving">Reactivate @user.FullName</MudButton>
+                    }
+                </div>
+            }
+        }
     }
 </div>
 
 @code {
     [Parameter] public string Code { get; set; } = "";
     [Parameter] public string UsersId { get; set; } = "";
+    [Inject] private IDialogService DialogService { get; set; } = default!;
 
+    private MudForm? formRef;
     private UserRow? user;
+    private SignInRow? signIn;
+    private List<MemberRow> memberships = [];
+    private List<GroupRow> groups = [];
     private UserForm form = new(), original = new();
     private List<ChoiceKeyword> roles = [];
-    private bool editing, saving, canEdit, canPersona;
+    private bool editing, saving, canEdit, canPersona, giveSignIn = true;
+    private string? newPassword, addGroup, addRaci = "R";
 
-    private bool Dirty => form != original;
+    private bool IsNew => UsersId == "new";
+    private bool Dirty => IsNew || form != original;
+
+    private string PasswordState => signIn switch
+    {
+        { HasPassword: not true } => "Not set yet",
+        { MustChangePassword: true } => "Temporary: they choose their own at next sign-in",
+        { PasswordExpired: true } => "Expired: they must change it",
+        _ => $"Set; expires {signIn?.PasswordExpiresOn:d MMM yyyy}"
+    };
 
     protected override Task OnInitializedAsync()
     {
         LayoutState.SetFocus(true);     // full screen: no sidebar while the record is open
-        return LoadAsync(LoadUserAsync);
+        return LoadAsync(async () =>
+        {
+            roles = await Db.QueryAsync<ChoiceKeyword>("select * from {S}.Portal_Choices where Category = 'UserRole' order by SortOrder");
+            if (!Session.IsPortalAdmin) roles = roles.Where(r => r.Value != "PortalAdmin").ToList();
+            if (roles.Count == 0) roles = [new() { Value = "User", Label = "completes assigned work" }, new() { Value = "OrgAdmin", Label = "manages the organisation" }];
+            canEdit = Session.CanEdit && Session.IsOrgAdmin;
+            if (IsNew)
+            {
+                if (!canEdit) { Snackbar.Add("Only an Org Admin can add people.", Severity.Warning); Back(); return; }
+                original = new UserForm { Role = "User" };
+                form = original with { };
+                editing = true;
+                return;
+            }
+            await LoadUserAsync();
+        });
     }
 
     public void Dispose() => LayoutState.SetFocus(false);
@@ -90,14 +244,14 @@
     private async Task LoadUserAsync()
     {
         user = await Db.FirstAsync<UserRow>("select * from {S}.Portal_Users where UsersID = @id", new { id = UsersId });
-        if (user is null) { Snackbar.Add("That user is not in this organisation.", Severity.Warning); Back(); return; }
-        roles = await Db.QueryAsync<ChoiceKeyword>("select * from {S}.Portal_Choices where Category = 'UserRole' order by SortOrder");
-        if (roles.Count == 0) roles = [new() { Value = "User", Label = "User" }, new() { Value = "OrgAdmin", Label = "Org Admin" }];
+        if (user is null) { Snackbar.Add("That person is not in this organisation.", Severity.Warning); Back(); return; }
+        signIn = await Db.FirstAsync<SignInRow>("select * from {S}.Portal_Logins where UsersID = @id", new { id = UsersId });
+        memberships = await Db.QueryAsync<MemberRow>("select * from {S}.Portal_Groups_Members where UsersID = @id", new { id = UsersId });
+        groups = await Db.QueryAsync<GroupRow>("select * from {S}.Portal_Groups order by GroupName");
         original = UserForm.From(user);
         form = original with { };
 
         var me = Session.Current;
-        canEdit = Session.CanEdit && Session.IsOrgAdmin;
         canPersona = me is { IsPersona: false } && !me.PersonaAvailable && Session.IsOrgAdmin && user.UserID != me.UserID && user.Status == "Active";
     }
 
@@ -105,30 +259,166 @@
 
     private async Task CancelAsync()
     {
-        if (Dirty)
+        if (Dirty && (!IsNew || !string.IsNullOrWhiteSpace(form.FirstName) || !string.IsNullOrWhiteSpace(form.Email)))
         {
-            var ok = await DialogService.ShowMessageBoxAsync("Discard changes?", "Your changes to this user have not been saved.", yesText: "Discard", cancelText: "Keep editing");
+            var ok = await DialogService.ShowMessageBoxAsync("Discard changes?", IsNew ? "This person has not been added." : "Your changes have not been saved.",
+                                                             yesText: "Discard", cancelText: "Keep editing");
             if (ok != true) return;
         }
+        if (IsNew) { Back(); return; }
         form = original with { };
         editing = false;
     }
 
     private async Task SaveAsync()
     {
+        if (formRef is null) return;
+        await formRef.ValidateAsync();
+        if (!formRef.IsValid) return;
         saving = true;
-        var saved = await TryAsync(async () =>
+        if (IsNew) await AddAsync();
+        else
         {
-            await Db.ProcAsync("Users_Manage", new
+            var saved = await TryAsync(async () =>
             {
-                inCmd = "UPDATE", inOrg = Code, inUser = UsersId,
-                inFirstName = form.FirstName, inMiddleName = form.MiddleName ?? "", inLastName = form.LastName,
-                inEmail = form.Email, inJobTitle = form.JobTitle ?? "", inRole = form.Role
-            });
-            await LoadUserAsync();
-        }, "Saved.");
+                await Db.ProcAsync("Users_Manage", new
+                {
+                    inCmd = "UPDATE", inOrg = Code, inUser = UsersId,
+                    inFirstName = form.FirstName, inMiddleName = form.MiddleName ?? "", inLastName = form.LastName,
+                    inEmail = form.Email, inJobTitle = form.JobTitle ?? "", inRole = form.Role
+                });
+                await LoadUserAsync();
+            }, "Saved.");
+            if (saved) editing = false;
+        }
         saving = false;
-        if (saved) editing = false;
+    }
+
+    // a new person, and (optionally) their sign-in with a temporary password they must change
+    private async Task AddAsync()
+    {
+        string? newId = null;
+        var ok = await TryAsync(async () =>
+        {
+            var added = await Db.ProcAsync<UserRow>("Users_Manage", new
+            {
+                inCmd = "ADD", inOrg = Code, inFirstName = form.FirstName, inMiddleName = form.MiddleName, inLastName = form.LastName,
+                inEmail = form.Email, inJobTitle = form.JobTitle, inRole = form.Role
+            });
+            newId = added.FirstOrDefault()?.UsersID;
+            if (newId is not null && giveSignIn)
+            {
+                var login = await Db.ProcAsync<SignInRow>("Logins_Manage", new { inCmd = "CREATE", inOrg = Code, inUser = newId });
+                await Db.ProcAsync("Logins_SetPassword", new { inOrg = Code, inLoginAccount = login.FirstOrDefault()?.LoginAccount, inPassword = newPassword, inMustChange = true });
+            }
+        }, giveSignIn ? "Person added, with a sign-in." : "Person added.");
+        if (ok && newId is not null) Nav.NavigateTo($"/org/{Code}/users/{newId}", forceLoad: false, replace: true);
+        if (ok && newId is not null) { UsersId = newId; editing = false; await LoadUserAsync(); }
+    }
+
+    private async Task CreateSignInAsync()
+    {
+        var result = await AskPasswordAsync("Give them a sign-in", "Create a sign-in with a temporary password.", "Create sign-in");
+        if (result is null) return;
+        saving = true;
+        await TryAsync(async () =>
+        {
+            var login = await Db.ProcAsync<SignInRow>("Logins_Manage", new { inCmd = "CREATE", inOrg = Code, inUser = UsersId });
+            await Db.ProcAsync("Logins_SetPassword", new { inOrg = Code, inLoginAccount = login.FirstOrDefault()?.LoginAccount, inPassword = result.Password, inMustChange = result.MustChange });
+            await LoadUserAsync();
+        }, "Sign-in created.");
+        saving = false;
+    }
+
+    private async Task ResetPasswordAsync()
+    {
+        var result = await AskPasswordAsync("Reset password", $"Set a new password for {user!.FullName} ({signIn!.LoginAccount}). Their current password stops working.", "Reset password");
+        if (result is null) return;
+        saving = true;
+        await TryAsync(async () =>
+        {
+            await Db.ProcAsync("Logins_SetPassword", new { inOrg = Code, inLoginAccount = signIn.LoginAccount, inPassword = result.Password, inMustChange = result.MustChange });
+            await LoadUserAsync();
+        }, "Password reset.");
+        saving = false;
+    }
+
+    private async Task<SetPasswordDialog.Result?> AskPasswordAsync(string title, string explanation, string okText)
+    {
+        var dialog = await DialogService.ShowAsync<SetPasswordDialog>(title, new DialogParameters<SetPasswordDialog>
+        {
+            { d => d.Title, title }, { d => d.Explanation, explanation }, { d => d.OkText, okText }
+        }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        var result = await dialog.Result;
+        return result is { Canceled: false, Data: SetPasswordDialog.Result r } ? r : null;
+    }
+
+    private async Task UnlockAsync()
+    {
+        saving = true;
+        await TryAsync(async () =>
+        {
+            await Db.ProcAsync("Logins_Manage", new { inCmd = "UNLOCK", inOrg = Code, inLoginAccount = signIn!.LoginAccount });
+            await LoadUserAsync();
+        }, "Sign-in unlocked.");
+        saving = false;
+    }
+
+    private async Task SetForce2FAAsync(bool on)
+    {
+        saving = true;
+        await TryAsync(async () =>
+        {
+            await Db.ProcAsync("Logins_Manage", new { inCmd = "SETFORCE2FA", inOrg = Code, inLoginAccount = signIn!.LoginAccount, inFlag = on });
+            await LoadUserAsync();
+        }, on ? "Two-factor check at every sign-in." : "Two-factor check back to the organisation's schedule.");
+        saving = false;
+    }
+
+    private async Task AddMemberAsync()
+    {
+        saving = true;
+        await TryAsync(async () =>
+        {
+            await Db.ProcAsync("Groups_Manage", new { inCmd = "ADDMEMBER", inOrg = Code, inGroup = addGroup, inUser = UsersId, inRACI = addRaci });
+            addGroup = null;
+            await LoadUserAsync();
+        }, "Added to the group.");
+        saving = false;
+    }
+
+    private async Task RemoveMemberAsync(MemberRow m)
+    {
+        saving = true;
+        await TryAsync(async () =>
+        {
+            await Db.ProcAsync("Groups_Manage", new { inCmd = "REMOVEMEMBER", inOrg = Code, inGroup = m.GroupsID, inUser = UsersId });
+            await LoadUserAsync();
+        }, $"Removed from {m.GroupName}.");
+        saving = false;
+        StateHasChanged();
+    }
+
+    private async Task DeactivateAsync()
+    {
+        var ok = await DialogService.ShowMessageBoxAsync($"Deactivate {user!.FullName}?",
+            "They will no longer be able to sign in. Their answers and history are kept, and you can reactivate them later.",
+            yesText: "Deactivate", cancelText: "Cancel");
+        if (ok != true) return;
+        await SetActiveAsync("DEACTIVATE", "Deactivated.");
+    }
+
+    private Task ActivateAsync() => SetActiveAsync("ACTIVATE", "Reactivated.");
+
+    private async Task SetActiveAsync(string cmd, string message)
+    {
+        saving = true;
+        await TryAsync(async () =>
+        {
+            await Db.ProcAsync("Users_Manage", new { inCmd = cmd, inOrg = Code, inUser = UsersId });
+            await LoadUserAsync();
+        }, message);
+        saving = false;
     }
 
     private async Task ViewAsAsync()
@@ -139,7 +429,7 @@
 
     private void Back() => Nav.NavigateTo($"/org/{Code}/users");
 
-    [Inject] private IDialogService DialogService { get; set; } = default!;
+    private static string RoleName(string? role) => MainLayout.RoleName(role);
 
     private sealed record UserForm
     {

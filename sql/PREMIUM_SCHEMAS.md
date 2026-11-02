@@ -15,7 +15,7 @@ Standard clients share the `ACE` schema and are kept apart by `OrganisationsID`.
    .\rebuild.ps1 -Schema ACE_RVER -PremiumOrgName 'Resolvers Ltd' -PremiumOrgCode RVER
    ```
    - `00_ACE_clone_base.sql` copies the base from `ACE`: every table's structure (no data), the System organisation and settings, the CodeStore templates, the base functions and the MasterTriggers.
-   - Scripts 01–39 then run into `ACE_RVER`, followed by the ISO 27001 library load (02). Each one is rewritten on the fly: `ACE.x` becomes `ACE_RVER.x` and `'ACE'` becomes `'ACE_RVER'`. The rewritten copies are kept in `logs\ACE_RVER\`.
+   - Scripts 01–40 then run into `ACE_RVER`, followed by the ISO 27001 library load (02). Each one is rewritten on the fly: `ACE.x` becomes `ACE_RVER.x` and `'ACE'` becomes `'ACE_RVER'`. The rewritten copies are kept in `logs\ACE_RVER\`.
    - The client organisation is created in `ACE_RVER` with company code `RVER`, along with its default groups. It's then registered in `ACE` with `ACE.Directory_Register`.
 
 3. **Client-specific scripts** (users, logins, demo data) go in `clients\ACE_RVER\`. They run with `-IncludeClients` and are rewritten in the same way.
