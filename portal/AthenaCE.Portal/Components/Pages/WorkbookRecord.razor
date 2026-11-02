@@ -255,6 +255,9 @@ else
                 <NoRecordsContent>No evidence is listed for this workbook.</NoRecordsContent>
             </MudDataGrid>
         </MudTabPanel>
+        <MudTabPanel Text="Notes" Icon="@Icons.Material.Outlined.StickyNote2">
+            <NotesPanel RecordType="Workbook" RecordId="@Id" Editable="Session.CanEdit" ShowSave="true" />
+        </MudTabPanel>
     </MudTabs>
 }
 
@@ -263,7 +266,7 @@ else
     [Parameter] public string? Tab { get; set; }
     [SupplyParameterFromQuery(Name = "q")] public string? Question { get; set; }
 
-    private static readonly string[] Tabs = ["questions", "score", "soa", "evidence"];
+    private static readonly string[] Tabs = ["questions", "score", "soa", "evidence", "notes"];
 
     private WorkbookRow? workbook;
     private List<BreadcrumbItem> crumbs = [];

@@ -19,6 +19,7 @@ builder.Services.AddScoped<AccountService>();
 
 builder.Services.Configure<DocumentStoreOptions>(builder.Configuration.GetSection("Documents"));
 builder.Services.AddSingleton<IDocumentStore, LocalDocumentStore>();
+builder.Services.AddSingleton<LogoStore>();
 
 builder.Services.Configure<WorkerOptions>(builder.Configuration.GetSection("Worker"));
 builder.Services.AddHostedService<TaskQueueWorker>();
@@ -36,6 +37,9 @@ app.UseHttpsRedirection();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
+// organisation logos (shown in the header, so not secret); only names LogoStore made are served
+app.MapGet(LogoStore.UrlPrefix + "{name}", (string name, LogoStore logos) =>
+    logos.Find(name) is { } logo ? Results.File(logo.Path, logo.ContentType) : Results.NotFound());
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

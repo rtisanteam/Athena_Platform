@@ -1,0 +1,57 @@
+@* Adds an organisation: below ParentCode (an Org Admin, Organisations_Edit ADDCHILD) or, with no ParentCode,
+   a new top-level customer (Portal Admins only, Organisations_Manage ADD). Returns the new organisation as an OrgTreeRow. *@
+@inject AceDb Db
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent><MudText Typo="Typo.h6">@(ParentCode is null ? "Add a customer" : "Add an organisation")</MudText></TitleContent>
+    <DialogContent>
+        <MudText Class="mb-3 ace-muted">@Explanation</MudText>
+        <MudForm @ref="form">
+            <MudGrid Spacing="3">
+                <MudItem xs="12"><MudTextField @bind-Value="name" Label="Organisation name" Variant="Variant.Outlined" Required="true" RequiredError="Give the organisation a name." MaxLength="80" AutoFocus="true" /></MudItem>
+                @if (ParentCode is not null)
+                {
+                    <MudItem xs="12" sm="6"><MudTextField @bind-Value="town" Label="Town" Variant="Variant.Outlined" MaxLength="150" /></MudItem>
+                }
+                <MudItem xs="12" sm="6"><MudTextField @bind-Value="postCode" Label="Post code" Variant="Variant.Outlined" MaxLength="50" /></MudItem>
+                <MudItem xs="12"><MudTextField @bind-Value="email" Label="Contact email" Variant="Variant.Outlined" InputType="InputType.Email" MaxLength="100" /></MudItem>
+            </MudGrid>
+        </MudForm>
+        <MudText Typo="Typo.caption" Class="ace-muted mt-3 d-block">You can add the rest of the address, website and logo in its settings afterwards.</MudText>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()" Disabled="saving">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="AddAsync" Disabled="saving">@(saving ? "Adding…" : "Add")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter] public string? ParentCode { get; set; }
+    [Parameter] public string Explanation { get; set; } = "";
+
+    private MudForm? form;
+    private string? name, town, postCode, email;
+    private bool saving;
+
+    private async Task AddAsync()
+    {
+        if (form is null) return;
+        await form.ValidateAsync();
+        if (!form.IsValid) return;
+        saving = true;
+        try
+        {
+            var added = ParentCode is null
+                ? await Db.ProcAsync<OrgTreeRow>("Organisations_Manage", new { inCmd = "ADD", inName = name, inType = "Customer", inPostCode = string.IsNullOrWhiteSpace(postCode) ? "TBC" : postCode, inEmail = email })
+                : await Db.ProcAsync<OrgTreeRow>("Organisations_Edit", new { inCmd = "ADDCHILD", inOrg = ParentCode, inName = name, inTown = town, inPostCode = postCode, inEmail = email });
+            Dialog.Close(DialogResult.Ok(added.FirstOrDefault()));
+        }
+        catch (AceUserException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        saving = false;
+    }
+}

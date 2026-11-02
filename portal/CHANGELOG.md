@@ -1,5 +1,33 @@
 # Changelog
 
+## 6.11.2.002 (2 November 2026)
+
+**Admin screens.** Org Admins can now look after their own people and organisation from the portal. Everything is checked by the database (`ACE.Security_Permissions`), so the buttons only work where the signed-in person is allowed.
+
+- **People** (an organisation's page › **Add person**, or select anyone on the Users or Logins tab):
+  - **Add a person**: name, email, job title and role, and optionally a sign-in straight away with a temporary password they must change at their first sign-in.
+  - **Edit** their details and role. The Portal Admin role is offered only to Portal Admins.
+  - **Sign-in panel**: give someone a sign-in, **reset their password** (typed twice, with "must change at next sign-in"), **unlock** after too many failed attempts, and turn on a **two-factor check at every sign-in** for that person.
+  - **Groups and RACI roles**: add them to a group as Responsible, Accountable, Consulted or Informed; remove them with the chip's ×.
+  - **Deactivate / reactivate**: they can no longer sign in, and their answers and history are kept.
+- **Organisation settings** (an organisation's page › **Organisation settings**):
+  - Name, address, contact email, website and notes.
+  - **Logo**: upload a PNG, JPG or WebP (up to 1 MB); it appears at the top of every screen for people working in that organisation. **Remove** goes back to the Athena-CE logo. Logos are kept in `App_Data/logos` and served from `/org-logo/…`. SVG is not accepted because it can carry script.
+  - **Sign-in policy**: password expiry days, how often the two-factor code is asked for, or every sign-in. Organisations below keep their own policy.
+- **Add organisation below** (an organisation's page): an Org Admin adds a Customer that reports into their organisation, with its own company code and the standard groups, then opens it.
+- **Add customer** (Admin › Organisations, Portal Admins only): a new customer at the top of its own tree.
+- **Notes with a history on every record**: organisations, people, groups, collections, workbooks and library listings.
+  - Each record has a **Notes** box and a **History** below it.
+  - When a new or changed note is saved, it is copied to the top of the history under a line saying who added it and when, followed by a separator line. An unchanged note adds nothing.
+  - On the person record and Organisation settings, the note is saved with the record's own **Save**. Collections, workbooks and library listings have a **Notes** tab with a **Save note** button.
+  - Who can write notes: Org Admins on organisations, people, groups and library listings; anyone who can work in the organisation on its collections and workbooks.
+  - Groups have the notes in the database; they will appear on screen when groups get their own record page.
+  - Database script 41 (`41_ACE_record_notes.sql`): the `Notes` / `Notes_History` columns (Organisations keeps `oNotes` and gains `oNotes_History`), `ACE.Notes_Save` and `ACE.Portal_Record_Notes`.
+- **Database script 40** (`40_ACE_organisation_admin.sql`, now in the rebuild):
+  - `ACE.Organisations_Edit` with ADDCHILD and UPDATE (Org Admin).
+  - `ACE.Portal_Organisation_Settings`.
+
+
 ## 6.11.2.001 (2 November 2026)
 
 **Organisations reconfigured** (data and build scripts; no screen changes)

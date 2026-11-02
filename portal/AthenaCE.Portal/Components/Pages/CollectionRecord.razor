@@ -39,6 +39,9 @@ else
         <MudTabPanel Text="Workbooks" BadgeData="@workbooks.Count" Icon="@Icons.Material.Outlined.FactCheck">
             <WorkbookGrid Items="workbooks" />
         </MudTabPanel>
+        <MudTabPanel Text="Notes" Icon="@Icons.Material.Outlined.StickyNote2">
+            <NotesPanel RecordType="Collection" RecordId="@Id" Editable="Session.CanEdit" ShowSave="true" />
+        </MudTabPanel>
     </MudTabs>
 }
 
@@ -46,7 +49,7 @@ else
     [Parameter] public string Id { get; set; } = "";
     [Parameter] public string? Tab { get; set; }
 
-    private static readonly string[] Tabs = ["questions", "workbooks"];
+    private static readonly string[] Tabs = ["questions", "workbooks", "notes"];
 
     private CollectionRow? collection;
     private List<BreadcrumbItem> crumbs = [];

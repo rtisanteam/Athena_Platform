@@ -517,3 +517,66 @@ public sealed class RollupRow
     public decimal CompletePct { get; set; }
     public decimal AchievedPct { get; set; }
 }
+
+// ---------------------------------------------------------------------------- admin screens (6.11.2.002)
+
+public sealed class MemberRow
+{
+    public string? GroupsID { get; set; }
+    public string? GroupName { get; set; }
+    public string? UsersID { get; set; }
+    public string? RACI { get; set; }
+    public string? RACIRole { get; set; }
+}
+
+public sealed class SignInRow
+{
+    public string? LoginsID { get; set; }
+    public string? LoginAccount { get; set; }
+    public string? UsersID { get; set; }
+    public bool? IsActive { get; set; }
+    public bool? HasPassword { get; set; }
+    public bool? IsLocked { get; set; }
+    public DateTime? LoginLockedUntil { get; set; }
+    public int? LoginFailedAttempts { get; set; }
+    public DateTime? LastLogin { get; set; }
+    public DateTime? PasswordChanged { get; set; }
+    public DateTime? PasswordExpiresOn { get; set; }
+    public bool? PasswordExpired { get; set; }
+    public bool? MustChangePassword { get; set; }
+    public DateTime? Last2FA { get; set; }
+    public DateTime? TwoFactorDueOn { get; set; }
+    public bool? Force2FA { get; set; }
+}
+
+public sealed class OrgSettingsRow
+{
+    public string? OrganisationsID { get; set; }
+    public string? Organisation { get; set; }
+    public string? LoginCode { get; set; }
+    public string? OrgType { get; set; }
+    public string? ReportsInto { get; set; }
+    public string? Address1 { get; set; }
+    public string? Address2 { get; set; }
+    public string? Town { get; set; }
+    public string? County { get; set; }
+    public string? PostCode { get; set; }
+    public string? Country { get; set; }
+    public string? Email { get; set; }
+    public string? Website { get; set; }
+    public string? Notes { get; set; }
+    public string? LogoPath { get; set; }
+    public int PasswordExpiryDays { get; set; }
+    public int TwoFactorDays { get; set; }
+    public bool Force2FA { get; set; }
+}
+
+// ---------------------------------------------------------------------------- record notes (script 41)
+
+public sealed class RecordNotesRow
+{
+    public string? RecordType { get; set; }
+    public string? RecordID { get; set; }
+    public string? Notes { get; set; }
+    public string? Notes_History { get; set; }
+}

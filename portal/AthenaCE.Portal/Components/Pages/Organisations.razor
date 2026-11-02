@@ -6,7 +6,11 @@
 <PageHeading Title="Organisations" Subtitle="The organisations you can work in, shown by who they report into. Choosing one switches your session to it." />
 
 <MudPaper Outlined="true" Class="pa-2">
-    <div class="d-flex pa-2">
+    <div class="d-flex pa-2 gap-2 align-center">
+        @if (Session.IsPortalAdmin && Session.CanEdit)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Outlined.AddBusiness" OnClick="AddCustomerAsync">Add customer</MudButton>
+        }
         <MudSpacer />
         <MudTextField @bind-Value="search" Placeholder="Search" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Clearable="true" Class="ace-search" />
     </div>
@@ -55,6 +59,22 @@
         : orgs.Where(o => orgs.Any(m => $"{m.Organisation} {m.LoginCode}".Contains(search, StringComparison.OrdinalIgnoreCase)
                                         && (m.Path == o.Path || (m.Path ?? "").StartsWith(o.Path + " > "))));
 
+    [Inject] private IDialogService DialogService { get; set; } = default!;
+
     protected override Task OnInitializedAsync() => LoadAsync(async () =>
         orgs = await Db.QueryAsync<OrgTreeRow>("select * from {S}.Portal_Organisations_Tree order by Path"));
+
+    // Portal Admins only: a new customer at the top of its own tree (its people are added from its own page)
+    private async Task AddCustomerAsync()
+    {
+        var dialog = await DialogService.ShowAsync<AddOrganisationDialog>("Add customer", new DialogParameters<AddOrganisationDialog>
+        {
+            { d => d.Explanation, "A new customer account, at the top of its own tree. It gets the standard groups and its own company code; add its Org Admin next." }
+        }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        if (await dialog.Result is { Canceled: false, Data: OrgTreeRow added })
+        {
+            Snackbar.Add($"{added.Organisation} added, company code {added.LoginCode}.", Severity.Success);
+            Nav.NavigateTo($"/org/{added.LoginCode}");
+        }
+    }
 }

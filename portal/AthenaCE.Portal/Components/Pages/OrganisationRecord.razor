@@ -18,6 +18,16 @@ else
     {
         <div class="ace-path mb-3"><MudIcon Icon="@Icons.Material.Outlined.AccountTree" Size="Size.Small" /> @path</div>
     }
+    @if (canAdmin)
+    {
+        <div class="d-flex gap-2 flex-wrap mb-3">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.PersonAdd"
+                       Href="@($"/org/{org.LoginCode}/users/new")">Add person</MudButton>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.Settings"
+                       Href="@($"/org/{org.LoginCode}/settings")">Organisation settings</MudButton>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.AddBusiness" OnClick="AddBelowAsync">Add organisation below</MudButton>
+        </div>
+    }
 
     <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" Class="ace-tabs"
              ActivePanelIndex="tabIndex" ActivePanelIndexChanged="TabChanged">
@@ -177,7 +187,8 @@ else
     private OrgCounts counts = new();
     private List<BreadcrumbItem> crumbs = [];
     private int tabIndex;
-    private bool tabLoading;
+    private bool tabLoading, canAdmin;
+    [Inject] private IDialogService DialogService { get; set; } = default!;
     private string? loadedTab;
 
     private List<UserRow> users = [];
@@ -224,6 +235,22 @@ else
             """) ?? new();
         crumbs = [new("Organisations", "/organisations"), new(org.Organisation ?? "", null, true)];
         tree = await Db.FirstAsync<OrgTreeRow>("select * from {S}.Portal_Organisations_Tree where OrganisationsID = @id", new { id = org.OrganisationsID });
+        canAdmin = Session.CanEdit && Session.IsOrgAdmin;
+    }
+
+    // a new Customer organisation reporting into this one; then open it
+    private async Task AddBelowAsync()
+    {
+        var dialog = await DialogService.ShowAsync<AddOrganisationDialog>("Add organisation", new DialogParameters<AddOrganisationDialog>
+        {
+            { d => d.Explanation, $"The new organisation reports into {org!.Organisation}. Your Org Admins can manage it; it gets the standard groups and its own company code." },
+            { d => d.ParentCode, org.LoginCode }
+        }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        if (await dialog.Result is { Canceled: false, Data: OrgTreeRow added })
+        {
+            Snackbar.Add($"{added.Organisation} added, company code {added.LoginCode}.", Severity.Success);
+            Nav.NavigateTo($"/org/{added.LoginCode}");
+        }
     }
 
     private async Task TabChanged(int index)
