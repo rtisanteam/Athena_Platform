@@ -54,8 +54,10 @@
     35  Workbooks_View gives the playbook (standard) name and version
     36  answer types (number with target, document with key questions), risk statements, report views
     37  library playbook: Cyber Essentials Readiness Check (22 questions, every answer type)
+    38  ACE.Demo_CopyOrganisation: copy one organisation's demo content into another
+    39  organisation hierarchy: tree view, loop guard, Org Admins reach everything below their organisation, roll-up
     02  load ISO 27001 into the Library as -PlaybookVersion (skipped if that version is already loaded)
-    90  demo data for ACEDemo: organisation, collection, workbook, demo team (ACE only, with -IncludeDemo)
+    90  ACE-DemoClient organisation (ACE only, with -IncludeDemo); its demo content is copied from TF-DemoClient by clients\13
     clients\*.sql  client organisations and their demo data, in name order (with -IncludeClients)
 
   The password is taken from -Password, then the ACE_SQL_PASSWORD environment variable, otherwise prompted for.
@@ -125,7 +127,9 @@ $steps = @(
   '34_ACE_branding_persona_question_views.sql',
   '35_ACE_workbook_playbook_name.sql',
   '36_ACE_answer_types_reports.sql',
-  '37_ACE_load_cyber_essentials_playbook.sql'
+  '37_ACE_load_cyber_essentials_playbook.sql',
+  '38_ACE_demo_copy_organisation.sql',
+  '39_ACE_organisation_hierarchy.sql'
 )
 $clone = '00_ACE_clone_base.sql'
 $load  = '02_ACE_load_ISO27001_2022_library.sql'

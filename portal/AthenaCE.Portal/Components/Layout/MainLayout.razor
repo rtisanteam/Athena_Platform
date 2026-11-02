@@ -97,6 +97,7 @@ else
     {
         Nav.LocationChanged += OnLocationChanged;
         LayoutState.Changed += OnLayoutChanged;
+        LayoutState.HeaderStale += OnHeaderStale;
         await LoadHeaderAsync();
     }
 
@@ -156,9 +157,16 @@ else
 
     private void OnLayoutChanged() => InvokeAsync(StateHasChanged);
 
+    private async Task OnHeaderStale()
+    {
+        await LoadHeaderAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
     public void Dispose()
     {
         Nav.LocationChanged -= OnLocationChanged;
         LayoutState.Changed -= OnLayoutChanged;
+        LayoutState.HeaderStale -= OnHeaderStale;
     }
 }

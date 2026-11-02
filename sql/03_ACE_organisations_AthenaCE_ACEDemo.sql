@@ -1,7 +1,7 @@
-/*  AthenaCE - create the AthenaCE organisation (library publisher) and move ownership of the
+﻿/*  AthenaCE - create the AthenaCE organisation (library publisher) and move ownership of the
     ISO/IEC 27001:2022 v1.0 library playbook from /System to /AthenaCE.
     Runs in every schema (premium schemas have their own library, published by AthenaCE).
-    The ACEDemo organisation is created by the demo step (90_ACE_demo_data.sql), so it only exists in ACE.
+    The demo client ACE-DemoClient (formerly ACEDemo) is created by the demo step (90_ACE_demo_data.sql), so it only exists in ACE.
     Address and postcode are placeholders ('TBC') - they are NOT NULL and part of the primary key.
     oTypeID holds the OrgType KeywordsID (Admin / Customer). Safe to re-run.
 */

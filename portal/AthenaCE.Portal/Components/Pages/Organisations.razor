@@ -3,34 +3,58 @@
 
 <PageTitle>Organisations · Athena-CE</PageTitle>
 
-<PageHeading Title="Organisations" Subtitle="Organisations you can work in. Choosing one switches your session to it." />
+<PageHeading Title="Organisations" Subtitle="The organisations you can work in, shown by who they report into. Choosing one switches your session to it." />
 
 <MudPaper Outlined="true" Class="pa-2">
-    <MudDataGrid T="OrgAccess" Items="@Visible" Loading="Loading" Dense="true" Hover="true" RowClick="@(e => OpenAsync(e.Item))" RowClass="ace-row-link">
-        <ToolBarContent>
-            <MudSpacer />
-            <MudTextField @bind-Value="search" Placeholder="Search" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Clearable="true" Class="ace-search" />
-        </ToolBarContent>
-        <Columns>
-            <PropertyColumn Property="x => x.Organisation" Title="Organisation" />
-            <PropertyColumn Property="x => x.LoginCode" Title="Company code" />
-            <PropertyColumn Property="x => x.AccessLevel" Title="Your access" />
-            <PropertyColumn Property="x => x.Via" Title="Through" />
-        </Columns>
-        <PagerContent><MudDataGridPager T="OrgAccess" PageSizeOptions="[25, 50, 100]" /></PagerContent>
-    </MudDataGrid>
+    <div class="d-flex pa-2">
+        <MudSpacer />
+        <MudTextField @bind-Value="search" Placeholder="Search" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Clearable="true" Class="ace-search" />
+    </div>
+    @if (Loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else
+    {
+        <MudSimpleTable Hover="true" Dense="true" Class="ace-report-table">
+            <thead>
+                <tr><th>Organisation</th><th>Type</th><th>Reports into</th><th>Account</th><th>Code</th><th class="num">Users</th><th class="num">Below it</th><th>Your access</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var o in Visible)
+                {
+                    <tr class="ace-row-link" @onclick="@(() => Nav.NavigateTo($"/org/{o.LoginCode}"))">
+                        <td>
+                            <span class="ace-tree" style="@($"padding-left:{Math.Max(0, o.Level - MinLevel) * 22}px")">
+                                @if (o.Level > MinLevel) { <span class="ace-tree-branch">└</span> }
+                                <strong>@o.Organisation</strong>
+                            </span>
+                        </td>
+                        <td>@o.OrgType</td>
+                        <td>@(o.ReportsInto ?? "—")</td>
+                        <td>@(o.Account ?? "—")</td>
+                        <td>@o.LoginCode</td>
+                        <td class="num">@o.Users</td>
+                        <td class="num">@(o.Descendants > 0 ? o.Descendants.ToString() : "")</td>
+                        <td title="@o.Via">@o.AccessLevel</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
 </MudPaper>
 
 @code {
-    private List<OrgAccess> orgs = [];
+    private List<OrgTreeRow> orgs = [];
     private string? search;
 
-    private IEnumerable<OrgAccess> Visible => orgs.Where(o => string.IsNullOrWhiteSpace(search)
-        || $"{o.Organisation} {o.LoginCode}".Contains(search, StringComparison.OrdinalIgnoreCase));
+    private int MinLevel => orgs.Count == 0 ? 0 : orgs.Min(o => o.Level);
+
+    // a search keeps the matches with the organisations above them, so the tree still reads correctly
+    private IEnumerable<OrgTreeRow> Visible => string.IsNullOrWhiteSpace(search) ? orgs
+        : orgs.Where(o => orgs.Any(m => $"{m.Organisation} {m.LoginCode}".Contains(search, StringComparison.OrdinalIgnoreCase)
+                                        && (m.Path == o.Path || (m.Path ?? "").StartsWith(o.Path + " > "))));
 
     protected override Task OnInitializedAsync() => LoadAsync(async () =>
-        orgs = (await Db.ProcAsync<OrgAccess>("Session_ListOrganisations", new { inToken = Session.Token }))
-               .OrderBy(o => o.Organisation).ToList());
-
-    private void OpenAsync(OrgAccess org) => Nav.NavigateTo($"/org/{org.LoginCode}");
+        orgs = await Db.QueryAsync<OrgTreeRow>("select * from {S}.Portal_Organisations_Tree order by Path"));
 }

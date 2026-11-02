@@ -2,6 +2,7 @@
 @page "/org/{Code}"
 @page "/org/{Code}/{Tab}"
 @inherits AcePage
+@inject LayoutState LayoutState
 
 <PageTitle>@(org?.Organisation ?? "Organisation") · Athena-CE</PageTitle>
 
@@ -12,7 +13,11 @@
 else
 {
     <PageHeading Title="@org.Organisation" Crumbs="crumbs"
-                 Subtitle="@($"{org.OrgType}{(org.ParentOrganisation is null ? "" : $" of {org.ParentOrganisation}")} · company code {org.LoginCode}")" />
+                 Subtitle="@($"{org.OrgType}{(tree?.ReportsInto is { } up ? $" · reports into {up}" : "")}{(tree?.Account is { } acc && acc != org.Organisation ? $" · account {acc}" : "")} · company code {org.LoginCode}")" />
+    @if (tree?.Path is { } path && tree.Level > 0)
+    {
+        <div class="ace-path mb-3"><MudIcon Icon="@Icons.Material.Outlined.AccountTree" Size="Size.Small" /> @path</div>
+    }
 
     <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" Class="ace-tabs"
              ActivePanelIndex="tabIndex" ActivePanelIndexChanged="TabChanged">
@@ -101,6 +106,61 @@ else
                 <NoRecordsContent>No partner access has been granted.</NoRecordsContent>
             </MudDataGrid>
         </MudTabPanel>
+
+        <MudTabPanel Text="Reports in" BadgeData="@(tree?.Descendants > 0 ? tree.Descendants : null)" Icon="@Icons.Material.Outlined.AccountTree">
+            @if (tabLoading)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            }
+            else if (below.Count == 0)
+            {
+                <MudText Class="ace-muted">No organisations report into @org.Organisation.</MudText>
+            }
+            else
+            {
+                <MudText Typo="Typo.subtitle2" Class="mb-1">Organisations that report into @org.Organisation</MudText>
+                <MudPaper Outlined="true" Class="mb-4">
+                    <MudSimpleTable Hover="true" Dense="true" Class="ace-report-table">
+                        <thead><tr><th>Organisation</th><th>Type</th><th>Code</th><th class="num">Users</th><th class="num">Below it</th><th>Your access</th></tr></thead>
+                        <tbody>
+                            @foreach (var o in below)
+                            {
+                                <tr class="ace-row-link" @onclick="@(() => Nav.NavigateTo($"/org/{o.LoginCode}"))">
+                                    <td><span class="ace-tree" style="@($"padding-left:{(o.Level - tree!.Level - 1) * 22}px")">
+                                        @if (o.Level > tree.Level + 1) { <span class="ace-tree-branch">└</span> } <strong>@o.Organisation</strong></span></td>
+                                    <td>@o.OrgType</td>
+                                    <td>@o.LoginCode</td>
+                                    <td class="num">@o.Users</td>
+                                    <td class="num">@(o.Descendants > 0 ? o.Descendants.ToString() : "")</td>
+                                    <td>@o.AccessLevel</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                </MudPaper>
+
+                <MudText Typo="Typo.subtitle2" Class="mb-1">Roll-up: every workbook in @org.Organisation and below</MudText>
+                <MudPaper Outlined="true">
+                    <MudSimpleTable Hover="true" Dense="true" Class="ace-report-table">
+                        <thead><tr><th>Organisation</th><th>Workbook</th><th>Standard</th><th style="min-width:150px">Answered</th><th class="num">Achieved</th><th class="num">High risks</th></tr></thead>
+                        <tbody>
+                            @foreach (var r in rollup)
+                            {
+                                <tr class="ace-row-link" @onclick="@(() => Nav.NavigateTo($"/reports/executive/{r.WorkbooksID}"))">
+                                    <td>@r.Organisation</td>
+                                    <td><strong>@r.WorkBookName</strong></td>
+                                    <td>@r.Standard</td>
+                                    <td><div class="d-flex align-center gap-2"><MudProgressLinear Value="@((double)r.CompletePct)" Color="Color.Secondary" Rounded="true" /><span>@($"{r.CompletePct:0}%")</span></div></td>
+                                    <td class="num"><strong>@($"{r.AchievedPct:0}%")</strong></td>
+                                    <td class="num">@(r.HighRisks > 0 ? r.HighRisks.ToString() : "")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                </MudPaper>
+                <MudText Typo="Typo.caption" Class="ace-muted mt-2 d-block">Select a workbook to open its executive summary; select an organisation to switch to it.</MudText>
+            }
+        </MudTabPanel>
     </MudTabs>
 }
 
@@ -108,9 +168,12 @@ else
     [Parameter] public string? Code { get; set; }
     [Parameter] public string? Tab { get; set; }
 
-    private static readonly string[] Tabs = ["users", "logins", "groups", "collections", "workbooks", "evidence", "partners"];
+    private static readonly string[] Tabs = ["users", "logins", "groups", "collections", "workbooks", "evidence", "partners", "below"];
 
     private OrganisationRow? org;
+    private OrgTreeRow? tree;
+    private List<OrgTreeRow> below = [];
+    private List<RollupRow> rollup = [];
     private OrgCounts counts = new();
     private List<BreadcrumbItem> crumbs = [];
     private int tabIndex;
@@ -145,6 +208,7 @@ else
         if (Code is not null && !string.Equals(org?.LoginCode, Code, StringComparison.OrdinalIgnoreCase))
         {
             await Db.ProcAsync("Session_SwitchOrganisation", new { inToken = Session.Token, inOrg = Code });
+            await LayoutState.RefreshHeaderAsync();     // logo, organisation name and role follow the switch
             org = await Db.FirstAsync<OrganisationRow>("select * from {S}.Portal_Organisations");
         }
         if (org is null) return;
@@ -159,6 +223,7 @@ else
                    Partners    = (select count(*) from {S}.Portal_Partner_Access)
             """) ?? new();
         crumbs = [new("Organisations", "/organisations"), new(org.Organisation ?? "", null, true)];
+        tree = await Db.FirstAsync<OrgTreeRow>("select * from {S}.Portal_Organisations_Tree where OrganisationsID = @id", new { id = org.OrganisationsID });
     }
 
     private async Task TabChanged(int index)
@@ -182,6 +247,12 @@ else
                 case "workbooks": workbooks = await Db.QueryAsync<WorkbookRow>("select * from {S}.Portal_Workbooks order by StartDate desc"); break;
                 case "evidence": evidence = await Db.QueryAsync<EvidenceUploadRow>("select * from {S}.Portal_Evidence_Uploads order by Submitted desc"); break;
                 case "partners": partners = await Db.QueryAsync<PartnerAccessRow>("select * from {S}.Portal_Partner_Access order by GrantedDate desc"); break;
+                case "below":
+                    var path = tree?.Path ?? org?.Organisation ?? "";
+                    below = await Db.QueryAsync<OrgTreeRow>(
+                        "select * from {S}.Portal_Organisations_Tree where Path like @p order by Path", new { p = path.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]") + " > %" });
+                    rollup = await Db.QueryAsync<RollupRow>("select * from {S}.Portal_Org_Rollup order by Path, WorkBookName");
+                    break;
             }
             loadedTab = tab;
         });

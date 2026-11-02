@@ -483,3 +483,37 @@ public sealed class ReportItemRow
     public string? RiskLevel { get; set; }
     public string? RiskStatement { get; set; }
 }
+
+// ---------------------------------------------------------------------------- organisation tree (script 39)
+
+public sealed class OrgTreeRow
+{
+    public string? OrganisationsID { get; set; }
+    public string? Organisation { get; set; }
+    public string? LoginCode { get; set; }
+    public string? OrgType { get; set; }
+    public string? ReportsInto { get; set; }
+    public int Level { get; set; }
+    public string? Account { get; set; }
+    public string? Path { get; set; }
+    public int Children { get; set; }
+    public int Descendants { get; set; }
+    public int Users { get; set; }
+    public string? AccessLevel { get; set; }
+    public string? Via { get; set; }
+}
+
+public sealed class RollupRow
+{
+    public int Level { get; set; }
+    public string? Path { get; set; }
+    public string? Organisation { get; set; }
+    public string? WorkbooksID { get; set; }
+    public string? WorkBookName { get; set; }
+    public string? Standard { get; set; }
+    public int Questions { get; set; }
+    public int Answered { get; set; }
+    public int HighRisks { get; set; }
+    public decimal CompletePct { get; set; }
+    public decimal AchievedPct { get; set; }
+}

@@ -1,7 +1,8 @@
-﻿/*  Client: The Firm Ltd  (real client - Partner: uses AthenaCE to manage compliance for its own clients)
+﻿/*  Client: The Firm Ltd  (real client - a Customer of AthenaCE that manages compliance for its own clients)
 
-    Creates the organisation (with the default ISO groups) and its administrator, Gavin Whatrup (OrgAdmin of
-    The Firm Ltd only - he has no role in The Firm's client organisations).
+    Creates the organisation (with the default ISO groups), at the top of its own tree, and its administrator,
+    Gavin Whatrup (OrgAdmin of The Firm Ltd; as an Org Admin he can also work in the organisations that report into
+    The Firm, such as TF-DemoClient).
     Address: 69 High Street, Rainham, Kent ME8 7HS. Gavin's job title: CISO.
     Safe to re-run: skips anything that already exists.
 */
@@ -14,11 +15,22 @@ DECLARE @U TABLE (c1 nvarchar(max), c2 nvarchar(max), c3 nvarchar(max), c4 nvarc
                   c8 nvarchar(max), c9 nvarchar(max), c10 nvarchar(max), c11 nvarchar(max), c12 nvarchar(max), c13 nvarchar(max), c14 nvarchar(max));                                   -- Users_View
 
 IF NOT EXISTS (SELECT 1 FROM ACE.Organisations WHERE oName = 'The Firm Ltd') BEGIN
-    INSERT @O EXEC ACE.Organisations_Manage 'ADD', @inName = 'The Firm Ltd', @inType = 'Partner',
-                   @inNotes = 'Partner: manages ISO compliance for its own clients through AthenaCE.', @inBy = 'Setup';
-    PRINT 'Created organisation The Firm Ltd (Partner).';
+    INSERT @O EXEC ACE.Organisations_Manage 'ADD', @inName = 'The Firm Ltd', @inType = 'Customer',
+                   @inNotes = 'Customer of AthenaCE: manages ISO compliance for its own clients through AthenaCE.', @inBy = 'Setup';
+    PRINT 'Created organisation The Firm Ltd (Customer).';
 END
 ELSE PRINT 'The Firm Ltd already exists.';
+
+-- release 6.11.2.001: a Customer at the top of its own tree (was a Partner); its clients report into it
+UPDATE ACE.Organisations
+SET    oTypeID = ACE.GETKeywordID('GETID', '/System', 'OrgType', 'Customer'),
+       oNotes  = 'Customer of AthenaCE: manages ISO compliance for its own clients through AthenaCE.',
+       Modified = GETDATE(), ModifiedBy = 'Setup'
+WHERE  oName = 'The Firm Ltd' AND oTypeID <> ACE.GETKeywordID('GETID', '/System', 'OrgType', 'Customer');
+IF EXISTS (SELECT 1 FROM ACE.Organisations WHERE oName = 'The Firm Ltd' AND ParentOrganisationsID IS NOT NULL) BEGIN
+    INSERT @O EXEC ACE.Organisations_Manage 'SETPARENT', @inOrg = '/The Firm Ltd', @inParent = '', @inBy = 'Setup';
+    PRINT 'The Firm Ltd is at the top of its own tree.';
+END
 
 IF NOT EXISTS (SELECT 1 FROM ACE.Users WHERE OrganisationsID = ACE.GETOrganisationID('GETID', '/The Firm Ltd')
                AND uFirstName = 'Gavin' AND uLastName = 'Whatrup') BEGIN
