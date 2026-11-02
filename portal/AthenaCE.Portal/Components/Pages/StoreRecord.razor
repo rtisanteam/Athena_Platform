@@ -80,6 +80,10 @@ else
                 </MudPaper>
             }
         </MudTabPanel>
+        <MudTabPanel Text="Notes" Icon="@Icons.Material.Outlined.StickyNote2">
+            <NotesPanel RecordType="Library" RecordId="@Id" Editable="@(Session.CanEdit && Session.IsOrgAdmin)" ShowSave="true"
+                        EmptyText="Notes on a playbook are kept by the organisation that publishes it." />
+        </MudTabPanel>
     </MudTabs>
 }
 
@@ -87,7 +91,7 @@ else
     [Parameter] public string Id { get; set; } = "";
     [Parameter] public string? Tab { get; set; }
 
-    private static readonly string[] Tabs = ["about", "questions", "reviews"];
+    private static readonly string[] Tabs = ["about", "questions", "reviews", "notes"];
 
     private StoreRow? listing;
     private List<BreadcrumbItem> crumbs = [];

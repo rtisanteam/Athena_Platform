@@ -32,7 +32,7 @@
                 else
                 {
                     <MudButton Variant="Variant.Outlined" OnClick="CancelAsync" Disabled="saving">Cancel</MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" OnClick="SaveAsync" Disabled="@(saving || form == original)">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" OnClick="SaveAsync" Disabled="@(saving || !Dirty)">
                         @(saving ? "Saving…" : "Save")
                     </MudButton>
                 }
@@ -54,7 +54,6 @@
                             <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.Country" Immediate="true" Label="Country" ReadOnly="!editing" Variant="Variant.Outlined" MaxLength="100" /></MudItem>
                             <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.Email" Immediate="true" Label="Contact email" ReadOnly="!editing" Variant="Variant.Outlined" InputType="InputType.Email" MaxLength="100" /></MudItem>
                             <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.Website" Immediate="true" Label="Website" ReadOnly="!editing" Variant="Variant.Outlined" MaxLength="100" /></MudItem>
-                            <MudItem xs="12"><MudTextField @bind-Value="form.Notes" Immediate="true" Label="Notes" ReadOnly="!editing" Variant="Variant.Outlined" Lines="3" MaxLength="2000" /></MudItem>
                         </MudGrid>
 
                         <MudDivider Class="my-5" />
@@ -110,6 +109,9 @@
                 </MudPaper>
             </MudItem>
         </MudGrid>
+        <div class="mt-4">
+            <NotesPanel @ref="notesRef" RecordType="Organisation" RecordId="@settings.OrganisationsID" Editable="editing" Changed="StateHasChanged" />
+        </div>
     }
 </div>
 
@@ -121,6 +123,9 @@
     private OrgSettingsRow? settings;
     private SettingsForm form = new(), original = new();
     private bool editing, saving, canEdit;
+    private NotesPanel? notesRef;
+    private bool Dirty => form != original || notesRef?.Dirty == true;
+    private bool DetailsChanged => form with { PasswordExpiryDays = 0, TwoFactorDays = 0, Force2FA = false } != original with { PasswordExpiryDays = 0, TwoFactorDays = 0, Force2FA = false };
 
     protected override Task OnInitializedAsync()
     {
@@ -151,12 +156,13 @@
 
     private async Task CancelAsync()
     {
-        if (form != original)
+        if (Dirty)
         {
             var ok = await DialogService.ShowMessageBoxAsync("Discard changes?", "Your changes have not been saved.", yesText: "Discard", cancelText: "Keep editing");
             if (ok != true) return;
         }
         form = original with { };
+        notesRef?.Reset();
         editing = false;
     }
 
@@ -168,14 +174,16 @@
         saving = true;
         var saved = await TryAsync(async () =>
         {
-            await Db.ProcAsync("Organisations_Edit", new
-            {
-                inCmd = "UPDATE", inOrg = settings!.OrganisationsID, inName = form.Name,
-                inAddress1 = form.Address1 ?? "", inAddress2 = form.Address2 ?? "", inTown = form.Town ?? "", inCounty = form.County ?? "",
-                inPostCode = form.PostCode ?? "", inCountry = form.Country ?? "", inEmail = form.Email ?? "", inWebsite = form.Website ?? "", inNotes = form.Notes ?? ""
-            });
+            if (DetailsChanged)
+                await Db.ProcAsync("Organisations_Edit", new
+                {
+                    inCmd = "UPDATE", inOrg = settings!.OrganisationsID, inName = form.Name,
+                    inAddress1 = form.Address1 ?? "", inAddress2 = form.Address2 ?? "", inTown = form.Town ?? "", inCounty = form.County ?? "",
+                    inPostCode = form.PostCode ?? "", inCountry = form.Country ?? "", inEmail = form.Email ?? "", inWebsite = form.Website ?? ""
+                });
             if (form.PasswordExpiryDays != original.PasswordExpiryDays || form.TwoFactorDays != original.TwoFactorDays || form.Force2FA != original.Force2FA)
-                await Db.ProcAsync("Logins_Manage", new { inCmd = "ORGSETTINGS", inOrg = settings.OrganisationsID, inPwdDays = form.PasswordExpiryDays, in2FADays = form.TwoFactorDays, inFlag = form.Force2FA });
+                await Db.ProcAsync("Logins_Manage", new { inCmd = "ORGSETTINGS", inOrg = settings!.OrganisationsID, inPwdDays = form.PasswordExpiryDays, in2FADays = form.TwoFactorDays, inFlag = form.Force2FA });
+            if (notesRef is not null) await notesRef.SaveAsync();
             if (form.Name != original.Name) await LayoutState.RefreshHeaderAsync();
             await LoadSettingsAsync();
         }, "Settings saved.");
@@ -224,7 +232,6 @@
         public string? Country { get; set; }
         public string? Email { get; set; }
         public string? Website { get; set; }
-        public string? Notes { get; set; }
         public int PasswordExpiryDays { get; set; }
         public int TwoFactorDays { get; set; }
         public bool Force2FA { get; set; }
@@ -232,7 +239,7 @@
         public static SettingsForm From(OrgSettingsRow s) => new()
         {
             Name = s.Organisation, Address1 = s.Address1, Address2 = s.Address2, Town = s.Town, County = s.County, PostCode = s.PostCode,
-            Country = s.Country, Email = s.Email, Website = s.Website, Notes = s.Notes,
+            Country = s.Country, Email = s.Email, Website = s.Website,
             PasswordExpiryDays = s.PasswordExpiryDays, TwoFactorDays = s.TwoFactorDays, Force2FA = s.Force2FA
         };
     }

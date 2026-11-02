@@ -90,6 +90,13 @@
             }
         </MudPaper>
 
+        @if (!IsNew)
+        {
+            <div class="mb-4">
+                <NotesPanel @ref="notesRef" RecordType="User" RecordId="@UsersId" Editable="editing" Changed="StateHasChanged" />
+            </div>
+        }
+
         @if (!IsNew && !editing)
         {
             <MudGrid Spacing="4">
@@ -208,7 +215,8 @@
     private string? newPassword, addGroup, addRaci = "R";
 
     private bool IsNew => UsersId == "new";
-    private bool Dirty => IsNew || form != original;
+    private bool Dirty => IsNew || form != original || notesRef?.Dirty == true;
+    private NotesPanel? notesRef;
 
     private string PasswordState => signIn switch
     {
@@ -267,6 +275,7 @@
         }
         if (IsNew) { Back(); return; }
         form = original with { };
+        notesRef?.Reset();
         editing = false;
     }
 
@@ -281,12 +290,14 @@
         {
             var saved = await TryAsync(async () =>
             {
-                await Db.ProcAsync("Users_Manage", new
-                {
-                    inCmd = "UPDATE", inOrg = Code, inUser = UsersId,
-                    inFirstName = form.FirstName, inMiddleName = form.MiddleName ?? "", inLastName = form.LastName,
-                    inEmail = form.Email, inJobTitle = form.JobTitle ?? "", inRole = form.Role
-                });
+                if (form != original)
+                    await Db.ProcAsync("Users_Manage", new
+                    {
+                        inCmd = "UPDATE", inOrg = Code, inUser = UsersId,
+                        inFirstName = form.FirstName, inMiddleName = form.MiddleName ?? "", inLastName = form.LastName,
+                        inEmail = form.Email, inJobTitle = form.JobTitle ?? "", inRole = form.Role
+                    });
+                if (notesRef is not null) await notesRef.SaveAsync();
                 await LoadUserAsync();
             }, "Saved.");
             if (saved) editing = false;

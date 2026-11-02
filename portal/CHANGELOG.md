@@ -16,6 +16,13 @@
   - **Sign-in policy**: password expiry days, how often the two-factor code is asked for, or every sign-in. Organisations below keep their own policy.
 - **Add organisation below** (an organisation's page): an Org Admin adds a Customer that reports into their organisation, with its own company code and the standard groups, then opens it.
 - **Add customer** (Admin › Organisations, Portal Admins only): a new customer at the top of its own tree.
+- **Notes with a history on every record**: organisations, people, groups, collections, workbooks and library listings.
+  - Each record has a **Notes** box and a **History** below it.
+  - When a new or changed note is saved, it is copied to the top of the history under a line saying who added it and when, followed by a separator line. An unchanged note adds nothing.
+  - On the person record and Organisation settings, the note is saved with the record's own **Save**. Collections, workbooks and library listings have a **Notes** tab with a **Save note** button.
+  - Who can write notes: Org Admins on organisations, people, groups and library listings; anyone who can work in the organisation on its collections and workbooks.
+  - Groups have the notes in the database; they will appear on screen when groups get their own record page.
+  - Database script 41 (`41_ACE_record_notes.sql`): the `Notes` / `Notes_History` columns (Organisations keeps `oNotes` and gains `oNotes_History`), `ACE.Notes_Save` and `ACE.Portal_Record_Notes`.
 - **Database script 40** (`40_ACE_organisation_admin.sql`, now in the rebuild):
   - `ACE.Organisations_Edit` with ADDCHILD and UPDATE (Org Admin).
   - `ACE.Portal_Organisation_Settings`.

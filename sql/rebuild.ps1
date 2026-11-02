@@ -130,7 +130,8 @@ $steps = @(
   '37_ACE_load_cyber_essentials_playbook.sql',
   '38_ACE_demo_copy_organisation.sql',
   '39_ACE_organisation_hierarchy.sql',
-  '40_ACE_organisation_admin.sql'
+  '40_ACE_organisation_admin.sql',
+  '41_ACE_record_notes.sql'
 )
 $clone = '00_ACE_clone_base.sql'
 $load  = '02_ACE_load_ISO27001_2022_library.sql'

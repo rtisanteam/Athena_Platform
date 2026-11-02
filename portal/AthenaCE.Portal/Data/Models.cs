@@ -570,3 +570,13 @@ public sealed class OrgSettingsRow
     public int TwoFactorDays { get; set; }
     public bool Force2FA { get; set; }
 }
+
+// ---------------------------------------------------------------------------- record notes (script 41)
+
+public sealed class RecordNotesRow
+{
+    public string? RecordType { get; set; }
+    public string? RecordID { get; set; }
+    public string? Notes { get; set; }
+    public string? Notes_History { get; set; }
+}
