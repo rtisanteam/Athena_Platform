@@ -135,6 +135,7 @@ else
 
     private Task TabChanged(int index)
     {
+        if (index < 0 || index >= Tabs.Length || !Nav.IsOn($"store/{Id}", Tabs)) return Task.CompletedTask;
         tabIndex = index;
         Nav.NavigateTo(index == 0 ? $"/store/{Id}" : $"/store/{Id}/{Tabs[index]}", replace: true);
         return Task.CompletedTask;

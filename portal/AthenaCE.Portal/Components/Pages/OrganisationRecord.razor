@@ -255,6 +255,7 @@ else
 
     private async Task TabChanged(int index)
     {
+        if (index < 0 || index >= Tabs.Length || !Nav.IsOn(Code is null ? "org" : $"org/{Code}", Tabs)) return;
         tabIndex = index;
         Nav.NavigateTo($"/org/{org?.LoginCode}/{Tabs[index]}", replace: true);
         await Task.CompletedTask;

@@ -438,6 +438,7 @@ else
 
     private Task TabChanged(int index)
     {
+        if (index < 0 || index >= Tabs.Length || !Nav.IsOn($"workbook/{Id}", Tabs)) return Task.CompletedTask;
         tabIndex = index;
         Nav.NavigateTo(index == 0 ? $"/workbook/{Id}" : $"/workbook/{Id}/{Tabs[index]}", replace: true);
         return Task.CompletedTask;
