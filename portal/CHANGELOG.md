@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.11.5.001 (5 November 2026)
+
+**Fix: leaving a record page with tabs.** Leaving a workbook, collection, playbook (Store) or organisation page could raise an error ("Index was outside the bounds of the array") as the page closed, and could pull the browser back to the page being left. Tab changes are now ignored once the browser has moved to another page. Clicking tabs still updates the address as before.
+
+**CFGC database login.** `sql/admin/fix_AppLogin_CFG.sql` brings `AppLogin_CFG` in line with `create_AppLogin_CFG.sql`: default database Rtisan_Live, default schema CFG, and each product login denied the other product's schema.
+
 ## 6.11.2.002 (2 November 2026)
 
 **Admin screens.** Org Admins can now look after their own people and organisation from the portal. Everything is checked by the database (`ACE.Security_Permissions`), so the buttons only work where the signed-in person is allowed.

@@ -76,6 +76,7 @@ else
 
     private Task TabChanged(int index)
     {
+        if (index < 0 || index >= Tabs.Length || !Nav.IsOn($"collection/{Id}", Tabs)) return Task.CompletedTask;
         tabIndex = index;
         Nav.NavigateTo(index == 0 ? $"/collection/{Id}" : $"/collection/{Id}/{Tabs[index]}", replace: true);
         return Task.CompletedTask;
