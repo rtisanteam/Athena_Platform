@@ -311,7 +311,7 @@ Amounts are held in pounds (GBP). Payments will go through Stripe Checkout, conf
 | Machine | Windows 11 build PC |
 | Repository | `C:\Users\rabba\Downloads\Claude-working`, branch `main` |
 | SQL Server | `localhost\SQLEXPRESS`, database `Rtisan_Live`, login `AppLogin_ACE` (owns schema `ACE`). Local connections use `Encrypt=True;TrustServerCertificate=True`; `sqlcmd` needs `-C`. |
-| Always-on portal | Published to `%LOCALAPPDATA%\AthenaCE\Portal`, **http://localhost:5222**. Started at Windows sign-in by the Startup shortcut "Athena-CE Portal" (`portal/tools/start-portal.ps1`). Logs: `%LOCALAPPDATA%\AthenaCE\Portal\logs`. |
+| Always-on portal | Published to `%USERPROFILE%\AthenaCE\Portal`, **http://localhost:5222**. Started at Windows sign-in by the Startup shortcut "Athena-CE Portal" (`portal/tools/start-portal.ps1`). Logs: `%USERPROFILE%\AthenaCE\Portal\logs`. |
 | Development portal | `dotnet run` on **http://localhost:5223** for testing a release before it is merged |
 
 ### 9.2 Production (planned)
@@ -613,7 +613,7 @@ cd sql
 6. **Merge and tag:** merge to `main` with `--no-ff`, then tag `v<version>`.
 7. **Publish:**
    - stop the running portal: the `dotnet.exe` process whose command line contains `AthenaCE\Portal`;
-   - run `dotnet publish -c Release -o %LOCALAPPDATA%\AthenaCE\Portal`;
+   - run `dotnet publish -c Release -o %USERPROFILE%\AthenaCE\Portal`;
    - start it again from the Startup shortcut.
 
    In Azure (*planned*), the same step becomes a deployment.
@@ -643,7 +643,7 @@ Commit messages are written to a file and committed with `git commit -F`. Author
 | Add a premium client | `rebuild.ps1 -Schema ACE_<CODE> …` |
 | Remove a premium client | `sql/admin/remove_premium_schema.sql` (permanent; confirmation required) |
 | Pause or resume archiving | Script 12 settings (development only) |
-| Logs | Portal: `%LOCALAPPDATA%\AthenaCE\Portal\logs`. Rebuilds: `sql/logs/`. Sign-ins: `ACE.Logins_AuditTrail`. Record history: `Transactions_*` tables. |
+| Logs | Portal: `%USERPROFILE%\AthenaCE\Portal\logs`. Rebuilds: `sql/logs/`. Sign-ins: `ACE.Logins_AuditTrail`. Record history: `Transactions_*` tables. |
 | Restart the always-on portal | Run the "Athena-CE Portal" Startup shortcut |
 | Backups | *To be defined* (Azure SQL automated backups when deployed) |
 
