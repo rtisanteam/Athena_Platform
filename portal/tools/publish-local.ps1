@@ -1,13 +1,13 @@
 <#
 .SYNOPSIS
-  Publishes the portal to the local run folder used by start-portal.ps1 (default %LOCALAPPDATA%\AthenaCE\Portal).
+  Publishes the portal to the local run folder used by start-portal.ps1 (default %USERPROFILE%\AthenaCE\Portal).
 
 .DESCRIPTION
   Run it after a release is merged into main. It stops a running copy first, publishes, then starts it again.
   Uploaded documents (App_Data) in the run folder are kept.
 #>
 param(
-  [string]$Folder = (Join-Path $env:LOCALAPPDATA 'AthenaCE\Portal'),
+  [string]$Folder = (Join-Path $env:USERPROFILE 'AthenaCE\Portal'),
   [int]$Port      = 5222
 )
 $ErrorActionPreference = 'Stop'

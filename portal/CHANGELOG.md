@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.11.5.002 (5 November 2026)
+
+**Fix: the always-on portal did not start after a restart.** The Claude desktop app is a packaged Windows app, so the copy published from it to `%LOCALAPPDATA%\AthenaCE\Portal` (and the user secrets) went into the app's private storage, which the sign-in shortcut cannot see. The run folder is now `%USERPROFILE%\AthenaCE\Portal`, and `start-portal.ps1` writes each attempt (and any failure, or missing user secrets) to `logs\start-portal.log`.
+
 ## 6.11.5.001 (5 November 2026)
 
 **Fix: leaving a record page with tabs.** Leaving a workbook, collection, playbook (Store) or organisation page could raise an error ("Index was outside the bounds of the array") as the page closed, and could pull the browser back to the page being left. Tab changes are now ignored once the browser has moved to another page. Clicking tabs still updates the address as before.

@@ -34,7 +34,9 @@ In Development:
 powershell -ExecutionPolicy Bypass -File portal/tools/publish-local.ps1
 ```
 
-This publishes the current code to `%LOCALAPPDATA%\AthenaCE\Portal` and starts it on http://localhost:5222. A shortcut in the Windows Startup folder ("Athena-CE Portal") runs `portal/tools/start-portal.ps1` at every sign-in. Run `publish-local.ps1` again after each release is merged into `main`. To stop it starting automatically, delete the shortcut from the Startup folder (`shell:startup`). Logs are written to `%LOCALAPPDATA%\AthenaCE\Portal\logs`.
+This publishes the current code to `%USERPROFILE%\AthenaCE\Portal` and starts it on http://localhost:5222. A shortcut in the Windows Startup folder ("Athena-CE Portal") runs `portal/tools/start-portal.ps1` at every sign-in. Run `publish-local.ps1` again after each release is merged into `main`. To stop it starting automatically, delete the shortcut from the Startup folder (`shell:startup`). Logs are written to `%USERPROFILE%\AthenaCE\Portal\logs`; `start-portal.log` records each start attempt.
+
+Keep the run folder and the user secrets out of reach of app virtualisation: the Claude desktop app is a packaged Windows app, so anything a command run from it writes under `%LOCALAPPDATA%` or `%APPDATA%` lands in the app's private storage (`%LOCALAPPDATA%\Packages\Claude_*\LocalCache`), where the sign-in shortcut cannot see it. That is why the run folder is under `%USERPROFILE%`. Set or change user secrets from your own PowerShell window, not from inside Claude.
 
 ## Configuration
 
