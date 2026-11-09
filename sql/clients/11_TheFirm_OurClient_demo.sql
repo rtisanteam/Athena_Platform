@@ -52,7 +52,7 @@ INSERT @People VALUES
 IF EXISTS (SELECT 1 FROM ACE.Organisations WHERE oName = 'OurClient') AND NOT EXISTS (SELECT 1 FROM ACE.Organisations WHERE oName = 'TF-DemoClient') BEGIN
     DECLARE @Old nvarchar(20) = ACE.GETOrganisationID('GETID', '/OurClient');
     BEGIN TRAN;
-        UPDATE ACE.Organisations SET oName = 'TF-DemoClient', oLoginCode = 'TFDE', oNotes = 'Demo client for The Firm Ltd.',
+        UPDATE ACE.Organisations SET oName = 'TF-DemoClient', oLoginCode = 'ACETFDE', oNotes = 'Demo client for The Firm Ltd.',
                                      Modified = GETDATE(), ModifiedBy = 'Demo'
         WHERE  OrganisationsID = @Old;
         UPDATE u SET uFirstName = p.First, uLastName = p.Last, uFullName = CONCAT_WS(' ', p.First, u.uMiddleName, p.Last),

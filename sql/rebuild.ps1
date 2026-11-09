@@ -67,7 +67,7 @@
 .EXAMPLE
   .\rebuild.ps1 -IncludeDemo -IncludeClients
 .EXAMPLE
-  .\rebuild.ps1 -Schema ACE_RVER -PremiumOrgName 'Resolvers Ltd' -PremiumOrgCode RVER
+  .\rebuild.ps1 -Schema ACE_RVER -PremiumOrgName 'Resolvers Ltd' -PremiumOrgCode ACERVER
 .EXAMPLE
   .\rebuild.ps1 -PlaybookVersion 1.1 -Regenerate
 #>
@@ -131,7 +131,8 @@ $steps = @(
   '38_ACE_demo_copy_organisation.sql',
   '39_ACE_organisation_hierarchy.sql',
   '40_ACE_organisation_admin.sql',
-  '41_ACE_record_notes.sql'
+  '41_ACE_record_notes.sql',
+  '42_ACE_login_code_prefix.sql'
 )
 $clone = '00_ACE_clone_base.sql'
 $load  = '02_ACE_load_ISO27001_2022_library.sql'

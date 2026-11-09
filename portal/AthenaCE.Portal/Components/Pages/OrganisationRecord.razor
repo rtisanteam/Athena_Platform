@@ -223,6 +223,9 @@ else
             org = await Db.FirstAsync<OrganisationRow>("select * from {S}.Portal_Organisations");
         }
         if (org is null) return;
+        // an old company code (bookmark from before the ACE prefix) still opens the organisation; show its current code
+        if (Code is not null && !string.Equals(org.LoginCode, Code, StringComparison.OrdinalIgnoreCase))
+            Nav.NavigateTo($"/org/{org.LoginCode}{(Tab is null ? "" : "/" + Tab)}", replace: true);
 
         counts = await Db.FirstAsync<OrgCounts>("""
             select Users       = (select count(*) from {S}.Portal_Users),
