@@ -18,7 +18,8 @@ The portal only works in `CFG` (or a premium `CFG_...` schema): a cookie or dire
 Do these from your own PowerShell window, not the terminal inside the Claude app (the Claude app keeps its own private copy of `AppData`, where user secrets live).
 
 1. **Password secret word.** Run `sql\cfg\build_cfg.ps1` once with `CFG_PASSWORD_PEPPER` set (see `sql/cfg/README.md`).
-2. **Database connection** (never in a file in the repository): run `cfgc	oolseset-applogin.ps1` as administrator. It gives `AppLogin_CFG` a new password, saves the connection in `%USERPROFILE%CFGCnnection.json` (read by `start-portal.ps1`), adds the password to your private sign-in file, and restarts the portal. `set-connection.ps1` does the same with a password you type instead.
+2. **Database connection** (never in a file in the repository): run `cfgc\tools\reset-applogin.ps1` as administrator. It gives `AppLogin_CFG` a new password, saves the connection in `%USERPROFILE%\CFGC\connection.json` (read by `start-portal.ps1`), adds the password to your private sign-in file, and restarts the portal. `set-connection.ps1` does the same with a password you type instead.
+eset-applogin.ps1` as administrator. It gives `AppLogin_CFG` a new password, saves the connection in `%USERPROFILE%CFGCnnection.json` (read by `start-portal.ps1`), adds the password to your private sign-in file, and restarts the portal. `set-connection.ps1` does the same with a password you type instead.
 3. **Publish and start** on port 5232:
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\rabba\Downloads\Claude-working\cfgc\tools\publish-local.ps1
