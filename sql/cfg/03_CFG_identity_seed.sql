@@ -42,7 +42,7 @@ INSERT @kw VALUES
     ('Audit',        'All',                  '1 = write Transactions_ archive rows, 0 = off',   1, 1,    'Transactions_*'),
     ('Branding',     'ProductName',          'CFGC',                                            1, NULL, 'Portal'),
     ('Branding',     'Tagline',              'Cash for Growth Club',                            2, NULL, 'Portal'),
-    ('Branding',     'DefaultLogo',          '/images/cfgc-logo.svg',                           3, NULL, 'Portal'),
+    ('Branding',     'DefaultLogo',          '/images/cfgc-logo.png',                           3, NULL, 'Portal'),
     ('Security',     'SessionIdleMinutes',   'Minutes of inactivity before a session ends',     1, 30,   'CFG.Sessions'),
     ('Security',     'SessionMaxHours',      'Hours before a session ends regardless',          2, 12,   'CFG.Sessions'),
     ('Security',     'PortalAppName',        'CFGC Portal',                                     3, NULL, 'CFG.Sessions'),
@@ -192,7 +192,7 @@ GO
 ---------------------------------------------------------------------------------------------- 8. logos (only where none is set)
 UPDATE o SET oLogoPath = l.LogoPath, Modified = GETDATE(), ModifiedBy = 'System'
 FROM   CFG.Organisations o
-JOIN   (VALUES ('CFGADMIN', '/images/cfgc-logo.svg'), ('CFGNOVA', '/images/orgs/cfgnova.svg'),
+JOIN   (VALUES ('CFGADMIN', '/images/cfgc-logo.png'), ('CFGNOVA', '/images/orgs/cfgnova.svg'),
                ('CFGSEISMIC', '/images/orgs/cfgseismic.svg'), ('CFGEXN', '/images/orgs/cfgexn.svg')) l (Code, LogoPath)
        ON l.Code = o.oLoginCode
 WHERE  ISNULL(o.oLogoPath, '') = '';

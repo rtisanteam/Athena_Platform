@@ -1,5 +1,9 @@
 # CFGC changelog
 
+## 6.11.9.002 (9 November 2026)
+
+**Logo:** the Cash for Growth Club logo is now Rab's own artwork (from CFGC-Logo1.ico), resized rather than redrawn: the full logo with the name at the foot of the side bar, and the bars-and-arrow mark in the header, on the sign-in page and as the browser tab icon.
+
 ## 6.11.9.001 (9 November 2026)
 
 **First release of the CFGC portal** (Cash for Growth Club), on the Athena-CE platform.
