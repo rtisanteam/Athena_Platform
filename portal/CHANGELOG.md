@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.11.9.002 (9 November 2026)
+
+**Fix: adding an organisation failed.** The defaults on the organisation sign-in policy (password expiry 90 days, two-factor every 30 days, two-factor at every sign-in off) had gone from the live database, so **Add customer**, **Add organisation below** and new premium-client directory entries failed with "Cannot insert the value NULL into column 'oPasswordExpiryDays'". `sql/43_ACE_organisation_policy_defaults.sql` puts them back.
+
 ## 6.11.9.001 (9 November 2026)
 
 **Company codes start with the product prefix.** Every Rtisan product's codes now begin with its own three letters (`ACE` Athena-CE, `CFG` CFGC, `QWK` QwikWins, `LOC` Locus), so a code can never belong to two products and the coming hub can send people to the right product from the code alone (`sql/42_ACE_login_code_prefix.sql`).
