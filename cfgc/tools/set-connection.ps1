@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Saves the CFGC portal's database connection (AppLogin_CFG) in .NET user secrets, tests it, and restarts the portal.
+  Saves the CFGC portal's database connection (AppLogin_CFG) in %USERPROFILE%\CFGC\connection.json, tests it, and restarts the portal.
 
 .DESCRIPTION
   Run from your own PowerShell window (not the terminal inside the Claude app):
@@ -41,12 +41,13 @@ try {
   exit 1
 }
 
-Push-Location $project
+# saved where the CFGC start script reads it (outside AppData, so it is the same file whoever writes it)
+$connFile = Join-Path $env:USERPROFILE 'CFGC\connection.json'
+New-Item -ItemType Directory -Force (Split-Path $connFile) | Out-Null
 try {
-  dotnet user-secrets set 'ConnectionStrings:Portal' $portal | Out-Null
-  dotnet user-secrets set 'ConnectionStrings:Worker' $worker | Out-Null
-  Write-Host 'Saved the Portal and Worker connections in user secrets (cfgc-portal-4e7a).' -ForegroundColor Green
-} finally { Pop-Location; $plain = $null; $portal = $null; $worker = $null }
+  [ordered]@{ Portal = $portal; Worker = $worker } | ConvertTo-Json | Set-Content $connFile -Encoding utf8
+  Write-Host "Saved the Portal and Worker connections in $connFile." -ForegroundColor Green
+} finally { $plain = $null; $portal = $null; $worker = $null }
 
 # restart the always-on copy so it reads the new connection
 Get-CimInstance Win32_Process -Filter "Name = 'dotnet.exe'" |

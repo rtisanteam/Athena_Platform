@@ -12,7 +12,7 @@
   2. drops the AppLogin_CFG login and creates it again with a new random password (letters and digits only)
   3. re-attaches the existing database user AppLogin_CFG to the new login - the CFG schema, its owner, permissions
      and all data are untouched; the default schema is CFG and the ACE schema stays denied
-  4. tests the new login, then saves the Portal and Worker connections in user secrets (cfgc-portal-4e7a)
+  4. tests the new login, then saves the Portal and Worker connections in %USERPROFILE%\CFGC\connection.json (read by start-portal.ps1)
   5. starts the portal and checks http://localhost:5232
   The password is not shown; it is added to C:\Users\<you>\CFGC\CFGC-first-sign-in.txt for your password manager.
 #>
@@ -79,12 +79,11 @@ $t = New-Object System.Data.SqlClient.SqlConnection $portal; $t.Open()
 $q = $t.CreateCommand(); $q.CommandText = 'select schema_name()'; $schema = $q.ExecuteScalar(); $t.Close()
 Say "Test sign-in as $Login worked (default schema $schema)." Green
 
-Push-Location $project
-try {
-  dotnet user-secrets set 'ConnectionStrings:Portal' $portal | Out-Null
-  dotnet user-secrets set 'ConnectionStrings:Worker' $worker | Out-Null
-} finally { Pop-Location }
-Say 'Saved the Portal and Worker connections in user secrets.' Green
+# saved where the CFGC start script reads it (outside AppData, so it is the same file whoever writes it)
+$connFile = Join-Path $env:USERPROFILE 'CFGC\connection.json'
+New-Item -ItemType Directory -Force (Split-Path $connFile) | Out-Null
+[ordered]@{ Portal = $portal; Worker = $worker } | ConvertTo-Json | Set-Content $connFile -Encoding utf8
+Say "Saved the Portal and Worker connections in $connFile." Green
 
 $file = Join-Path $env:USERPROFILE 'CFGC\CFGC-first-sign-in.txt'
 New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null
@@ -95,7 +94,7 @@ SQL login $Login (the CFGC portal's database connection) - reset $(Get-Date -For
 
   $password
 
-Saved in the portal's user secrets already; keep a copy in your password manager.
+Also saved in $connFile, which the CFGC start script reads. Keep a copy in your password manager.
 "@
 $password = $null; $portal = $null; $worker = $null
 Say "The new password is in $file (for your password manager)."

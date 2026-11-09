@@ -24,8 +24,16 @@ try {
   $dll = Join-Path $Folder 'CFGC.Portal.dll'
   if (-not (Test-Path $dll)) { throw "The portal is not published to $Folder - run portal\tools\publish-local.ps1 first." }
 
-  $secrets = Join-Path $env:APPDATA 'Microsoft\UserSecrets\cfgc-portal-4e7a\secrets.json'
-  if (-not (Test-Path $secrets)) { Note "WARNING: no user secrets at $secrets - the portal will start but cannot reach the database." }
+  # the database connection: %USERPROFILE%\CFGC\connection.json ({ "Portal": "...", "Worker": "..." }) when present
+  # (written by reset-applogin.ps1; it wins over user secrets), otherwise the user secrets
+  $connFile = Join-Path $env:USERPROFILE 'CFGC\connection.json'
+  $secrets  = Join-Path $env:APPDATA 'Microsoft\UserSecrets\cfgc-portal-4e7a\secrets.json'
+  if (Test-Path $connFile) {
+    $conn = Get-Content $connFile -Raw | ConvertFrom-Json
+    $env:ConnectionStrings__Portal = $conn.Portal
+    $env:ConnectionStrings__Worker = $conn.Worker
+  }
+  elseif (-not (Test-Path $secrets)) { Note "WARNING: no $connFile and no user secrets - the portal will start but cannot reach the database." }
 
   $log = Join-Path $logs ("portal_{0:yyyyMMdd}.log" -f (Get-Date))
   $env:ASPNETCORE_ENVIRONMENT = 'Development'      # user secrets hold the connection strings on this machine
