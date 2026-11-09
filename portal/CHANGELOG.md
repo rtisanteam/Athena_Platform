@@ -1,5 +1,22 @@
 # Changelog
 
+## 6.11.9.001 (9 November 2026)
+
+**Company codes start with the product prefix.** Every Rtisan product's codes now begin with its own three letters (`ACE` Athena-CE, `CFG` CFGC, `QWK` QwikWins, `LOC` Locus), so a code can never belong to two products and the coming hub can send people to the right product from the code alone (`sql/42_ACE_login_code_prefix.sql`).
+
+| Organisation | Was | Now |
+|---|---|---|
+| AthenaCE | ATHE | ACEAdmin |
+| ACE-DemoClient | ACED | ACEDemo |
+| The Firm Ltd | THEF | ACEFirm |
+| TF-DemoClient | TFDE | ACETFDE |
+| System | SYST | ACESys |
+
+- Codes ignore case: `ACEDemo` and `ACEDEMO` are the same.
+- **The old codes still work**, at sign-in and in old links such as `/org/TFDE`, which now open the organisation at its new address. Each organisation's previous code is kept in `oLoginCodeOld`; clearing it retires the old code.
+- New organisations get `ACE` + the start of their name (e.g. `ACENOVA`). A code typed in by hand must start with `ACE` and can't reuse another organisation's current or previous code; the database refuses a code without the prefix.
+- Premium schemas: `-PremiumOrgCode` now takes the full code, e.g. `ACERVER`.
+
 ## 6.11.5.002 (5 November 2026)
 
 **Fix: the always-on portal did not start after a restart.** The Claude desktop app is a packaged Windows app, so the copy published from it to `%LOCALAPPDATA%\AthenaCE\Portal` (and the user secrets) went into the app's private storage, which the sign-in shortcut cannot see. The run folder is now `%USERPROFILE%\AthenaCE\Portal`, and `start-portal.ps1` writes each attempt (and any failure, or missing user secrets) to `logs\start-portal.log`.

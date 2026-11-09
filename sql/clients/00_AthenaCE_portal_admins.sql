@@ -3,7 +3,7 @@
     Rab Bassi     rab@rtisan.co.uk      user ID rbassi
     Sunil Samra   sunil@rtisan.co.uk    user ID ssamra
     Logins are created INVITED (no password). Scripts never hold passwords: an administrator sets a first password with
-        EXEC ACE.Logins_SetPassword 'ATHE', '<user ID>', @inPassword = N'...', @inMustChange = 1
+        EXEC ACE.Logins_SetPassword 'ACEADMIN', '<user ID>', @inPassword = N'...', @inMustChange = 1
     and the person chooses their own at first sign-in.
     Safe to re-run: skips anything that already exists.
 */

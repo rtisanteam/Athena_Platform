@@ -106,10 +106,10 @@ Compliance work is usually run from spreadsheets and email: the standard is long
 
 | Organisation | Type | Reports into | Company code | Purpose |
 |---|---|---|---|---|
-| AthenaCE | Admin | (top) | ATHE | The operator. Holds only the super admins (Rab Bassi, Sunil Samra) and publishes the library. |
-| ACE-DemoClient | Customer | AthenaCE | ACED | Rtisan's demonstration client for prospects |
-| The Firm Ltd | Customer | (top) | THEF | A customer that runs compliance for its own clients |
-| TF-DemoClient | Customer | The Firm Ltd | TFDE | The Firm Ltd's demo client ("a customer of the customer") |
+| AthenaCE | Admin | (top) | ACEAdmin | The operator. Holds only the super admins (Rab Bassi, Sunil Samra) and publishes the library. |
+| ACE-DemoClient | Customer | AthenaCE | ACEDemo | Rtisan's demonstration client for prospects |
+| The Firm Ltd | Customer | (top) | ACEFirm | A customer that runs compliance for its own clients |
+| TF-DemoClient | Customer | The Firm Ltd | ACETFDE | The Firm Ltd's demo client ("a customer of the customer") |
 
 Each demo client has seven people named after their roles (e.g. Tony Org-Admin `torgadmin`, Rishi IT-Manager `ritmanager`) and three workbooks with realistic answers.
 
@@ -119,7 +119,7 @@ Each demo client has seven people named after their roles (e.g. Tony Org-Admin `
 
 | Concept | Meaning |
 |---|---|
-| **Organisation** | A tenant. It has a **type** (Admin = the operator; Customer) and may **report into** a parent, to any depth. The organisation at the top of a tree is the **account**. Every organisation has a four-letter **company code** used at sign-in. |
+| **Organisation** | A tenant. It has a **type** (Admin = the operator; Customer) and may **report into** a parent, to any depth. The organisation at the top of a tree is the **account**. Every organisation has a **company code** used at sign-in. It starts with the product prefix (`ACE` for Athena-CE, `CFG` for CFGC), e.g. `ACEFirm`; codes ignore case, and an organisation's previous code still works at sign-in. |
 | **Playbook (library)** | A published standard or checklist: sections, categories, questions (each with a plain-English version), answer options with scores, default owning team, answer type and risk statement. Example: ISO/IEC 27001:2022 v1.0; Cyber Essentials Readiness Check v1.0. |
 | **Collection** | An organisation's own copy of a playbook. It holds its description (e.g. "charity therapy services"), why each control is included, and its question owners. It is named "Organisation (description)" with the standard shown separately. |
 | **Workbook** | One assessment run created from a collection, with a name, start date and due date. It may be tailored by section, category or question reference; excluded questions stay in, answered **Not applicable** with the reason. |
@@ -135,7 +135,7 @@ Each demo client has seven people named after their roles (e.g. Tony Org-Admin `
 ## 4. Features
 
 ### 4.1 Sign-in and accounts
-- Sign-in with **company code + user ID + password**, e.g. `TFDE / torgadmin`. The company code also decides where the organisation's data lives (section 11.1).
+- Sign-in with **company code + user ID + password**, e.g. `ACETFDE / torgadmin`. The company code also decides where the organisation's data lives (section 11.1).
 - **Two-factor authentication** by emailed code. How often is set per organisation, or it can be forced at every sign-in, per person or per organisation. *Email delivery is planned; on development systems the code is shown on screen.*
 - Password expiry, temporary passwords that must be changed, lockout after failed attempts, self-service password change, and a show/hide eye on password fields.
 - Sessions time out after 30 minutes idle or 12 hours in total. Every sign-in event is logged.
@@ -678,7 +678,7 @@ Detail is in `portal/CHANGELOG.md`. Each release is tagged in git.
 | Term | Meaning |
 |---|---|
 | Account | The organisation at the top of a tree; an Athena-CE client |
-| Company code | Four-letter code used at sign-in; routes to the organisation's schema |
+| Company code | Code used at sign-in, starting with the product prefix (ACE, CFG, QWK, LOC); routes to the organisation's product and schema |
 | Collection | An organisation's tailored copy of a playbook |
 | CopyL2C / CopyC2W | Library → Collection and Collection → Workbook copy operations |
 | Keywords | The table holding every choice list and setting |
