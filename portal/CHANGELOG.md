@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.11.9.003 (9 November 2026)
+
+**Fix: the background task queue was not running.** The always-on portal runs with the Development settings (for its user secrets), and those switch the task worker off, so the daily session and task purges had not run since 1 November. `portal/tools/start-portal.ps1` now turns the worker on for the always-on copy (`Worker__Enabled=true`); development previews still leave it off.
+
 ## 6.11.9.002 (9 November 2026)
 
 **Fix: adding an organisation failed.** The defaults on the organisation sign-in policy (password expiry 90 days, two-factor every 30 days, two-factor at every sign-in off) had gone from the live database, so **Add customer**, **Add organisation below** and new premium-client directory entries failed with "Cannot insert the value NULL into column 'oPasswordExpiryDays'". `sql/43_ACE_organisation_policy_defaults.sql` puts them back.

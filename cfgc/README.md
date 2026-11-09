@@ -28,7 +28,7 @@ Do these from your own PowerShell window, not the terminal inside the Claude app
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\rabba\Downloads\Claude-working\cfgc\tools\publish-local.ps1
    ```
-   Run it again after each CFGC release. `start-portal.ps1` starts the published copy; a Startup-folder shortcut to it (like Athena-CE's) starts it at sign-in. Logs: `%USERPROFILE%\CFGC\Portal\logs`.
+   Run it again after each CFGC release. `start-portal.ps1` starts the published copy; the "CFGC Portal" shortcut in the Startup folder starts it at sign-in (a copy in the Start menu starts it by hand). The always-on copy runs the task queue. Logs: `%USERPROFILE%\CFGC\Portal\logs`.
 4. **First sign-in.** Give yourself a temporary password (from SQL, or ask another Portal Admin), then sign in with company code `CFGAdmin`, user ID `rbassi`. You'll be asked for a two-factor code and to choose your own password.
 
 The `dev-windows` launch profile connects with your Windows sign-in (no password in any file) and is for development previews only.

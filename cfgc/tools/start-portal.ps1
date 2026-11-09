@@ -30,6 +30,7 @@ try {
   $log = Join-Path $logs ("portal_{0:yyyyMMdd}.log" -f (Get-Date))
   $env:ASPNETCORE_ENVIRONMENT = 'Development'      # user secrets hold the connection strings on this machine
   $env:ASPNETCORE_URLS        = "http://localhost:$Port"
+  $env:Worker__Enabled        = 'true'         # the always-on copy runs the task queue (development previews do not)
   $p = Start-Process -FilePath 'dotnet' -ArgumentList "`"$dll`"" -WorkingDirectory $Folder -WindowStyle Hidden -PassThru `
                      -RedirectStandardOutput $log -RedirectStandardError "$log.err"
   Note "Started, process $($p.Id) (output in $log)."
