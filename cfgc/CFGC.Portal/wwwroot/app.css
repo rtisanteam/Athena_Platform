@@ -103,7 +103,7 @@ html, body {
              background: linear-gradient(160deg, #1B6B1B 0%, #2F8A22 55%, #8CC63F 100%); }
 .acc-card { width: 100%; max-width: 420px; background: #fff; border-radius: 10px; padding: 32px 30px; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
 .acc-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
-.acc-logo { width: 58px; height: 46px; }
+.acc-logo { height: 46px; width: auto; }
 .acc-brand-name { font-size: 1.35rem; font-weight: 700; color: var(--ace-navy); }
 .acc-brand-tag { font-size: .78rem; color: var(--ace-teal); }
 .acc-title { font-size: 1.25rem; margin: 0 0 12px; color: var(--ace-ink); }
