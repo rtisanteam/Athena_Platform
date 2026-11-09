@@ -1,0 +1,82 @@
+﻿@page "/"
+@inherits AcePage
+
+<PageTitle>Dashboard · CFGC</PageTitle>
+
+<PageHeading Title="Dashboard" Subtitle="@($"Welcome, {firstName}")" />
+
+@if (Loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudGrid Spacing="3" Class="mb-4">
+        <MudItem xs="12" sm="4">
+            <StatCard Label="People" Value="@counts.Users.ToString()" Icon="@Icons.Material.Outlined.People" Href="@($"/org/{code}/users")" />
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <StatCard Label="Sign-ins" Value="@counts.Logins.ToString()" Icon="@Icons.Material.Outlined.Key" Href="@($"/org/{code}/logins")" />
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <StatCard Label="Clients" Value="@clients.Count.ToString()" Icon="@Icons.Material.Outlined.AccountTree" Href="@($"/org/{code}/below")" />
+        </MudItem>
+    </MudGrid>
+
+    <MudText Typo="Typo.h6" Class="mb-2">Clients</MudText>
+    @if (clients.Count == 0)
+    {
+        <MudText Class="ace-muted mb-4">No organisations report into @organisation.</MudText>
+    }
+    <MudGrid Spacing="3" Class="mb-4">
+        @foreach (var c in clients)
+        {
+            <MudItem xs="12" md="6" lg="4">
+                <MudCard Elevation="0" Outlined="true" Class="ace-card-link" @onclick="@(() => Nav.NavigateTo($"/org/{c.LoginCode}"))">
+                    <MudCardContent>
+                        <div class="d-flex justify-space-between align-center">
+                            <MudText Typo="Typo.subtitle1"><strong>@c.Organisation</strong></MudText>
+                            <MudChip T="string" Size="Size.Small">@c.LoginCode</MudChip>
+                        </div>
+                        <MudText Typo="Typo.body2">@c.OrgType · @c.Users @(c.Users == 1 ? "person" : "people")</MudText>
+                        <MudText Typo="Typo.caption" Class="ace-muted">Your access: @c.AccessLevel</MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        }
+    </MudGrid>
+
+    <MudAlert Severity="Severity.Info" Dense="true" ContentAlignment="HorizontalAlignment.Left">
+        Coming next: the Data Harvester. Upload a client's ledger export, map its columns once, and CFGC checks, calculates and charts it.
+    </MudAlert>
+}
+
+@code {
+    private List<OrgTreeRow> clients = [];
+    private OrgCounts counts = new();
+    private string? firstName, organisation, code;
+
+    protected override Task OnInitializedAsync() => LoadAsync(async () =>
+    {
+        var header = await Db.HeaderAsync();
+        firstName = header?.ActiveUser?.Split(' ')[0];
+        organisation = header?.ActiveOrganisation;
+        code = await Db.FirstAsync<string>("select LoginCode from {S}.Portal_Organisations");
+        counts = await Db.FirstAsync<OrgCounts>("""
+            select Users  = (select count(*) from {S}.Portal_Users),
+                   Logins = (select count(*) from {S}.Portal_Logins)
+            """) ?? new();
+        // the organisations directly below the one the session is working in
+        clients = await Db.QueryAsync<OrgTreeRow>("""
+            select t.* from {S}.Portal_Organisations_Tree t
+            where t.ReportsInto = (select Organisation from {S}.Portal_Organisations)
+            order by t.Organisation
+            """);
+    });
+
+    private sealed class OrgCounts
+    {
+        public int Users { get; set; }
+        public int Logins { get; set; }
+    }
+}

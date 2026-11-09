@@ -2,6 +2,7 @@
 
     Runs after 01 (tables) and 02 (modules). Safe to run again: everything is added only when missing.
 
+    CFGC = Cash for Growth Club.
     1. Keywords on the System organisation: branding, sign-in and session settings, roles, RACI, default groups
     2. Security_Permissions for every portal procedure (the same rules as Athena-CE)
     3. Task queue: the session and task purge types and their daily schedules
@@ -10,6 +11,7 @@
     6. Organisations: CFGC Administration (CFGADMIN) with the demo clients below it -
        Nova Forge (CFGNOVA), Seismic (CFGSEISMIC), EXN (CFGEXN)
     7. Super admins (PortalAdmin) in CFGC Administration: Rab Bassi and Nick Wright.
+    8. Logos: the CFGC logo for CFGC Administration, a simple one for each demo client (static files in the portal).
        Sign-ins (logins and passwords) are created separately - see README.md.
     (0. first repairs the seed rows that were copied from ACE with ACE's IDs.)
 */
@@ -39,7 +41,7 @@ DECLARE @kw TABLE (Cat nvarchar(50), Name nvarchar(50), Descr nvarchar(50), Ord 
 INSERT @kw VALUES
     ('Audit',        'All',                  '1 = write Transactions_ archive rows, 0 = off',   1, 1,    'Transactions_*'),
     ('Branding',     'ProductName',          'CFGC',                                            1, NULL, 'Portal'),
-    ('Branding',     'Tagline',              'Cash Flow Growth Counselling',                    2, NULL, 'Portal'),
+    ('Branding',     'Tagline',              'Cash for Growth Club',                            2, NULL, 'Portal'),
     ('Branding',     'DefaultLogo',          '/images/cfgc-logo.svg',                           3, NULL, 'Portal'),
     ('Security',     'SessionIdleMinutes',   'Minutes of inactivity before a session ends',     1, 30,   'CFG.Sessions'),
     ('Security',     'SessionMaxHours',      'Hours before a session ends regardless',          2, 12,   'CFG.Sessions'),
@@ -185,4 +187,13 @@ SELECT Organisation = o.oName, LoginCode = o.oLoginCode, ReportsInto = p.oName,
        Groups = (SELECT COUNT(*) FROM CFG.Groups g WHERE g.OrganisationsID = o.OrganisationsID)
 FROM   CFG.Organisations o LEFT JOIN CFG.Organisations p ON p.OrganisationsID = o.ParentOrganisationsID
 ORDER  BY CASE WHEN o.ParentOrganisationsID IS NULL THEN 0 ELSE 1 END, o.oName;
+GO
+
+---------------------------------------------------------------------------------------------- 8. logos (only where none is set)
+UPDATE o SET oLogoPath = l.LogoPath, Modified = GETDATE(), ModifiedBy = 'System'
+FROM   CFG.Organisations o
+JOIN   (VALUES ('CFGADMIN', '/images/cfgc-logo.svg'), ('CFGNOVA', '/images/orgs/cfgnova.svg'),
+               ('CFGSEISMIC', '/images/orgs/cfgseismic.svg'), ('CFGEXN', '/images/orgs/cfgexn.svg')) l (Code, LogoPath)
+       ON l.Code = o.oLoginCode
+WHERE  ISNULL(o.oLogoPath, '') = '';
 GO

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Nova Forge">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#9A3412"/>
+  <path d="M10 50 Q22 42 32 48 T54 44" fill="none" stroke="#FDBA74" stroke-width="3" stroke-linecap="round"/>
+  <text x="32" y="38" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="26" font-weight="700" fill="#FFFFFF">NF</text>
+</svg>

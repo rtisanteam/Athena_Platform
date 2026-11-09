@@ -1,6 +1,6 @@
 # CFGC database (schema `CFG`)
 
-CFGC (Cash Flow Growth Counselling) runs on the same platform as Athena-CE: business logic and security in SQL Server, a Blazor portal that reads only `Portal_` views and writes only through procedures. Its data is in its own schema, `CFG`, owned by `AppLogin_CFG`. `AppLogin_CFG` is denied the `ACE` schema, and `AppLogin_ACE` is denied `CFG`.
+CFGC (Cash for Growth Club) runs on the same platform as Athena-CE: business logic and security in SQL Server, a Blazor portal that reads only `Portal_` views and writes only through procedures. Its data is in its own schema, `CFG`, owned by `AppLogin_CFG`. `AppLogin_CFG` is denied the `ACE` schema, and `AppLogin_ACE` is denied `CFG`.
 
 ## Foundation scripts
 

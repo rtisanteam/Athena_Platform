@@ -1,0 +1,34 @@
+@page "/admin/tasks"
+@inherits AcePage
+
+<PageTitle>Task queue · CFGC</PageTitle>
+
+<PageHeading Title="Task queue" Subtitle="@($"Background work for {Session.Current?.Organisation} (data imports, housekeeping)")">
+    <Actions><MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="RefreshAsync">Refresh</MudButton></Actions>
+</PageHeading>
+
+<MudPaper Outlined="true" Class="pa-2">
+    <MudDataGrid T="TaskQRow" Items="tasks" Loading="Loading" Dense="true" Hover="true">
+        <Columns>
+            <PropertyColumn Property="x => x.TaskQID" Title="#" />
+            <PropertyColumn Property="x => x.TaskType" Title="Task" />
+            <PropertyColumn Property="x => x.Description" Title="Description" />
+            <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.Status" /></CellTemplate></TemplateColumn>
+            <PropertyColumn Property="x => x.Requested" Title="Requested" Format="d MMM HH:mm" />
+            <PropertyColumn Property="x => x.Finished" Title="Finished" Format="d MMM HH:mm" />
+            <PropertyColumn Property="x => x.Attempts" Title="Attempts" />
+            <PropertyColumn Property="x => x.LastError" Title="Last error" />
+        </Columns>
+        <NoRecordsContent>No tasks.</NoRecordsContent>
+        <PagerContent><MudDataGridPager T="TaskQRow" PageSizeOptions="[25, 50, 100]" /></PagerContent>
+    </MudDataGrid>
+</MudPaper>
+
+@code {
+    private List<TaskQRow> tasks = [];
+
+    protected override Task OnInitializedAsync() => RefreshAsync();
+
+    private Task RefreshAsync() => LoadAsync(async () =>
+        tasks = await Db.QueryAsync<TaskQRow>("select top 500 * from {S}.Portal_TaskQ order by TaskQID desc"));
+}
