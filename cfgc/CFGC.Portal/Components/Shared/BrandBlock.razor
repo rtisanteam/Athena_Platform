@@ -1,0 +1,18 @@
+@* The product name with the tagline stacked one word per line:  CFGC / Cash for Growth Club *@
+<div class="ace-brand">
+    <div class="ace-brand-name">@Name</div>
+    <div class="ace-brand-tag">
+        @foreach (var line in Lines)
+        {
+            <div>@line</div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public string? Name { get; set; } = "CFGC";
+    [Parameter] public string? Tagline { get; set; } = "Cash for Growth Club";
+
+    private IEnumerable<string> Lines =>
+        (Tagline ?? "").Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+}

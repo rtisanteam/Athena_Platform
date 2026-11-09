@@ -1,0 +1,34 @@
+# CFGC portal (Cash for Growth Club)
+
+A Blazor (.NET 10, MudBlazor) portal built on the same platform as Athena-CE: the database holds the business logic and security (schema `CFG`, see `sql/cfg`), and the portal reads only `Portal_` views and writes only through procedures. It started as a copy of the Athena-CE portal, keeping sign-in, two-factor, organisations, people, groups, settings and notes, and leaving out playbooks, workbooks, the library store and reports.
+
+| | |
+|---|---|
+| Project | `cfgc/CFGC.Portal` |
+| Always-on address | http://localhost:5232 (run folder `%USERPROFILE%\CFGC\Portal`) |
+| Dev preview | http://localhost:5233 (`.claude/launch.json` → `cfgc-portal-dev`) |
+| Database | `Rtisan_Live`, schema `CFG`, login `AppLogin_CFG`, Application Name `CFGC Portal` (worker: `CFGC Worker`) |
+| User secrets | `cfgc-portal-4e7a` |
+| Cookies | `cfgc_session`, `cfgc_schema` (separate from Athena-CE's, which share localhost) |
+
+The portal only works in `CFG` (or a premium `CFG_...` schema): a cookie or directory entry can never point it at another product's data.
+
+## Setting it up on this machine
+
+Do these from your own PowerShell window, not the terminal inside the Claude app (the Claude app keeps its own private copy of `AppData`, where user secrets live).
+
+1. **Password secret word.** Run `sql\cfg\build_cfg.ps1` once with `CFG_PASSWORD_PEPPER` set (see `sql/cfg/README.md`).
+2. **Connection strings** (user secrets, never in a file in the repository):
+   ```powershell
+   cd C:\Users\rabba\Downloads\Claude-working\cfgc\CFGC.Portal
+   dotnet user-secrets set "ConnectionStrings:Portal" "Server=localhost\SQLEXPRESS;Database=Rtisan_Live;User ID=AppLogin_CFG;Password=<AppLogin_CFG password>;TrustServerCertificate=True;Application Name=CFGC Portal"
+   dotnet user-secrets set "ConnectionStrings:Worker" "Server=localhost\SQLEXPRESS;Database=Rtisan_Live;User ID=AppLogin_CFG;Password=<AppLogin_CFG password>;TrustServerCertificate=True;Application Name=CFGC Worker"
+   ```
+3. **Publish and start** on port 5232:
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\rabba\Downloads\Claude-working\cfgc\tools\publish-local.ps1
+   ```
+   Run it again after each CFGC release. `start-portal.ps1` starts the published copy; a Startup-folder shortcut to it (like Athena-CE's) starts it at sign-in. Logs: `%USERPROFILE%\CFGC\Portal\logs`.
+4. **First sign-in.** Give yourself a temporary password (from SQL, or ask another Portal Admin), then sign in with company code `CFGAdmin`, user ID `rbassi`. You'll be asked for a two-factor code and to choose your own password.
+
+The `dev-windows` launch profile connects with your Windows sign-in (no password in any file) and is for development previews only.

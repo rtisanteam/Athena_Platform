@@ -1,0 +1,173 @@
+﻿@inherits LayoutComponentBase
+@implements IDisposable
+@inject AceDb Db
+@inject UserSession Session
+@inject NavigationManager Nav
+@inject LayoutState LayoutState
+
+<MudThemeProvider Theme="AceTheme.Theme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+@if (header is null)
+{
+    <div class="ace-loading"><MudProgressCircular Indeterminate="true" Color="Color.Primary" /></div>
+}
+else
+{
+    <MudLayout>
+        <MudAppBar Elevation="1" Color="Color.Inherit" Class="@(header.IsPersona ? "ace-appbar ace-persona" : "ace-appbar")">
+            @if (!LayoutState.Focus)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="() => drawerOpen = !drawerOpen" aria-label="Menu" />
+            }
+            <img src="@header.LogoPath" class="ace-org-logo" alt="@($"{header.ActiveOrganisation} logo")" />
+            <span class="ace-org-name">@header.ActiveOrganisation</span>
+
+            <MudSpacer />
+
+            @if (Session.PersonaOn)
+            {
+                <MudTooltip Text="Show your own, unfiltered view of this screen">
+                    <MudSwitch T="bool" Value="Session.ShowAll" ValueChanged="ToggleShowAll" Color="Color.Primary" Label="Show all" Class="ace-showall" />
+                </MudTooltip>
+            }
+
+            <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Class="ace-identity-menu">
+                <ActivatorContent>
+                    @* a persona shows in red; yourself in the usual blue *@
+                    <div class="@(header.IsPersona ? "ace-identity ace-identity-persona" : "ace-identity")"
+                         title="@(header.IsPersona
+                                    ? $"You are viewing as {header.ActiveUser}. Signed in: {header.SignedInUser} · {header.SignedInOrganisation} · {RoleName(header.SignedInRole)}"
+                                    : $"Signed in: {header.SignedInUser} · {header.SignedInOrganisation} · {RoleName(header.SignedInRole)}")"
+                         role="button" tabindex="0" @onclick="context.ToggleAsync">
+                        <span class="ace-identity-name">@header.ActiveUser</span>
+                        <span class="ace-identity-meta">@header.ActiveOrganisation · @RoleName(header.ActiveRole)</span>
+                    </div>
+                </ActivatorContent>
+                <ChildContent>
+                    @if (Session.PersonaOn)
+                    {
+                        <MudMenuItem Icon="@Icons.Material.Filled.PersonOff" OnClick="EndPersona">End persona</MudMenuItem>
+                        <MudDivider />
+                    }
+                    <MudMenuItem Icon="@Icons.Material.Filled.Password" OnClick="@(() => Nav.NavigateTo("/account/password", forceLoad: true))">Change password</MudMenuItem>
+                    <MudMenuItem Icon="@Icons.Material.Filled.Logout" OnClick="@(() => Nav.NavigateTo("/account/signout", forceLoad: true))">Sign out</MudMenuItem>
+                </ChildContent>
+            </MudMenu>
+
+            <BrandBlock Name="@header.ProductName" Tagline="@header.Tagline" />
+        </MudAppBar>
+
+        @if (!LayoutState.Focus)
+        {
+            <MudDrawer @bind-Open="drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="0" Variant="@DrawerVariant.Responsive" Class="ace-drawer">
+                <div class="ace-drawer-body">
+                    <NavMenu Role="@header.ActiveRole" AccessLevel="@header.AccessLevel" />
+                    @* the CFGC brand, then the version, at the foot of the sidebar (level with the signed-in details in the footer) *@
+                    <div class="ace-drawer-brand"><img src="images/cfgc-logo-full.svg" alt="Cash for Growth Club" /></div>
+                    <div class="ace-drawer-version">@header.ProductName @AppInfo.Current.Version</div>
+                </div>
+            </MudDrawer>
+        }
+
+        <MudMainContent Class="ace-main">
+            <div class="ace-page" @key="refreshKey">
+                <AppErrorBoundary>
+                    @Body
+                </AppErrorBoundary>
+            </div>
+            <footer class="ace-footer">
+                <span><strong>@header.SignedInUser</strong> · @header.SignedInOrganisation · @RoleName(header.SignedInRole)</span>
+                @if (LayoutState.Focus)
+                {
+                    <span class="ace-footer-version">@header.ProductName @AppInfo.Current.Version</span>
+                }
+            </footer>
+        </MudMainContent>
+    </MudLayout>
+}
+
+@code {
+    private PortalHeader? header;
+    private bool drawerOpen = true;
+    private int refreshKey;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+        LayoutState.Changed += OnLayoutChanged;
+        LayoutState.HeaderStale += OnHeaderStale;
+        await LoadHeaderAsync();
+    }
+
+    private async Task LoadHeaderAsync()
+    {
+        if (Session.Token is null)
+        {
+            Nav.NavigateTo("/account/signin", forceLoad: true);
+            return;
+        }
+        try
+        {
+            header = await Db.HeaderAsync();
+            if (header?.ActiveUser is null) throw new SessionExpiredException();
+        }
+        catch (SessionExpiredException)
+        {
+            Nav.NavigateTo("/account/signin?expired=1", forceLoad: true);
+        }
+    }
+
+    // "Show all" belongs to one screen: moving to another screen goes back to the persona's view
+    private async void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (Session.ShowAll)
+        {
+            Session.ShowAll = false;
+            refreshKey++;
+        }
+        await LoadHeaderAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task ToggleShowAll(bool value)
+    {
+        Session.ShowAll = value;
+        refreshKey++;          // re-creates the page, so it reloads with the new view
+        await LoadHeaderAsync();
+    }
+
+    private async Task EndPersona()
+    {
+        await Db.ProcAsync("Session_EndPersona", new { inToken = Session.Token });
+        Session.ShowAll = false;
+        refreshKey++;
+        await LoadHeaderAsync();
+        Nav.NavigateTo("/");
+    }
+
+    public static string RoleName(string? role) => role switch
+    {
+        "PortalAdmin" => "Portal Admin",
+        "OrgAdmin" => "Org Admin",
+        null or "" => "",
+        _ => role
+    };
+
+    private void OnLayoutChanged() => InvokeAsync(StateHasChanged);
+
+    private async Task OnHeaderStale()
+    {
+        await LoadHeaderAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        LayoutState.Changed -= OnLayoutChanged;
+        LayoutState.HeaderStale -= OnHeaderStale;
+    }
+}

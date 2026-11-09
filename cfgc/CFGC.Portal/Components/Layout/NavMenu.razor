@@ -1,0 +1,23 @@
+<MudNavMenu Class="ace-nav" Color="Color.Primary" Bordered="true">
+    <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Dashboard">Dashboard</MudNavLink>
+    <MudNavLink Href="/org" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Business">My organisation</MudNavLink>
+
+    @if (IsAdmin)
+    {
+        <MudNavGroup Title="Admin" Icon="@Icons.Material.Outlined.AdminPanelSettings" Expanded="true">
+            <MudNavLink Href="/organisations" Icon="@Icons.Material.Outlined.Domain">Organisations</MudNavLink>
+            @if (Role == "PortalAdmin")
+            {
+                <MudNavLink Href="/admin/tasks" Icon="@Icons.Material.Outlined.Schedule">Task queue</MudNavLink>
+            }
+        </MudNavGroup>
+    }
+</MudNavMenu>
+
+@code {
+    /// <summary>The ACTIVE role (a persona's role while one is on), so the menu matches what that person would see.</summary>
+    [Parameter] public string? Role { get; set; }
+    [Parameter] public string? AccessLevel { get; set; }
+
+    private bool IsAdmin => Role is "OrgAdmin" or "PortalAdmin" || AccessLevel == "Full";
+}

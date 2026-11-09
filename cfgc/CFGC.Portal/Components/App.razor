@@ -1,0 +1,45 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <ResourcePreloader />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="@Assets["app.css"]" />
+    <link rel="stylesheet" href="@Assets["CFGC.Portal.styles.css"]" />
+    <link rel="icon" type="image/svg+xml" href="images/cfgc-logo.svg" />
+    <ImportMap />
+    <HeadOutlet @rendermode="PageRenderMode" />
+</head>
+
+<body>
+    <Routes @rendermode="PageRenderMode" Token="@token" Schema="@schema" />
+    <ReconnectModal />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+    <script src="_content/MudBlazor/MudBlazor.min.js"></script>
+    <script src="@Assets["js/password-reveal.js"]"></script>
+</body>
+
+</html>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    private string? token;
+    private string? schema;
+
+    // account pages (sign-in, 2FA, password, sign-out) are plain server-rendered pages so they can set the HttpOnly
+    // session cookie; everything else runs interactively, reading the cookie once when the page loads
+    private IComponentRenderMode? PageRenderMode =>
+        HttpContext.AcceptsInteractiveRouting() ? new InteractiveServerRenderMode(prerender: false) : null;
+
+    protected override void OnInitialized()
+    {
+        token = HttpContext.Request.Cookies[Data.AccountService.TokenCookie];
+        schema = HttpContext.Request.Cookies[Data.AccountService.SchemaCookie];
+    }
+}

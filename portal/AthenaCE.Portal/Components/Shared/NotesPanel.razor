@@ -13,7 +13,7 @@ else
 {
     <MudPaper Outlined="true" Class="pa-5">
         <MudText Typo="Typo.subtitle1" Class="mb-3"><strong>Notes</strong></MudText>
-        <MudTextField T="string" Value="notes" ValueChanged="NotesChangedAsync" Label="Notes" Variant="Variant.Outlined" Lines="3" AutoGrow="true" MaxLines="10"
+        <MudTextField T="string" Value="notes" ValueChanged="NotesChangedAsync" Label="Notes" Variant="Variant.Outlined" Lines="3" Sizing="InputSizing.Auto" MaxLines="10"
                       MaxLength="2000" Immediate="true" ReadOnly="!Editable"
                       HelperText="@(Editable ? "When saved, a new or changed note is added to the top of the history below." : null)" />
         @if (ShowSave && Editable)

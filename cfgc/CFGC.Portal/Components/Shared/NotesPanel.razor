@@ -1,0 +1,100 @@
+@* A record's Notes and its journal (Notes_History). Saving a changed note copies it to the top of the journal with who
+   added it and when (CFG.Notes_Save). Pages with their own Edit / Save pass Editable and call SaveAsync from their
+   Save; pages without one leave ShowSave on and the panel saves itself. Hidden when the record has no notes row
+   (e.g. another organisation's library listing). *@
+@inject AceDb Db
+@inject ISnackbar Snackbar
+
+@if (row is null)
+{
+    if (loadedFor is not null && EmptyText is not null) { <MudText Class="ace-muted">@EmptyText</MudText> }
+}
+else
+{
+    <MudPaper Outlined="true" Class="pa-5">
+        <MudText Typo="Typo.subtitle1" Class="mb-3"><strong>Notes</strong></MudText>
+        <MudTextField T="string" Value="notes" ValueChanged="NotesChangedAsync" Label="Notes" Variant="Variant.Outlined" Lines="3" Sizing="InputSizing.Auto" MaxLines="10"
+                      MaxLength="2000" Immediate="true" ReadOnly="!Editable"
+                      HelperText="@(Editable ? "When saved, a new or changed note is added to the top of the history below." : null)" />
+        @if (ShowSave && Editable)
+        {
+            <div class="d-flex justify-end mt-2">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Save"
+                           OnClick="SaveClickedAsync" Disabled="@(saving || !Dirty)">@(saving ? "Saving…" : "Save note")</MudButton>
+            </div>
+        }
+        <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">History</MudText>
+        @if (string.IsNullOrWhiteSpace(row.Notes_History))
+        {
+            <MudText Typo="Typo.body2" Class="ace-muted">No notes have been added yet.</MudText>
+        }
+        else
+        {
+            <pre class="ace-notes-history">@row.Notes_History</pre>
+        }
+    </MudPaper>
+}
+
+@code {
+    [Parameter, EditorRequired] public string RecordType { get; set; } = "";
+    [Parameter, EditorRequired] public string? RecordId { get; set; }
+    [Parameter] public bool Editable { get; set; }
+    [Parameter] public bool ShowSave { get; set; }
+    /// <summary>Shown instead when the record has no notes the session can see.</summary>
+    [Parameter] public string? EmptyText { get; set; }
+    /// <summary>Raised as the note is typed, so a page's own Save button can tell there is something to save.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private RecordNotesRow? row;
+    private string? notes;
+    private bool saving;
+    private string? loadedFor;
+
+    public bool Dirty => row is not null && (notes ?? "").Trim() != (row.Notes ?? "").Trim();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (RecordId is null || loadedFor == RecordType + RecordId) return;
+        loadedFor = RecordType + RecordId;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        row = await Db.FirstAsync<RecordNotesRow>("select * from {S}.Portal_Record_Notes where RecordType = @t and RecordID = @id", new { t = RecordType, id = RecordId });
+        notes = row?.Notes;
+    }
+
+    /// <summary>Puts the note back as it was saved (a page's Cancel).</summary>
+    public void Reset() { notes = row?.Notes; StateHasChanged(); }
+
+    /// <summary>Saves the note when it has changed. Database messages are thrown for the page's TryAsync to show.</summary>
+    public async Task SaveAsync()
+    {
+        if (!Dirty) return;
+        await Db.ProcAsync("Notes_Save", new { inRecord = RecordType, inID = RecordId, inNotes = notes ?? "" });
+        await LoadAsync();
+        StateHasChanged();
+    }
+
+    private async Task NotesChangedAsync(string? value)
+    {
+        notes = value;
+        await Changed.InvokeAsync();
+    }
+
+    private async Task SaveClickedAsync()
+    {
+        saving = true;
+        try
+        {
+            await SaveAsync();
+            Snackbar.Add("Note saved.", Severity.Success);
+        }
+        catch (AceUserException e)
+        {
+            Snackbar.Add(e.Message, Severity.Warning);
+        }
+        saving = false;
+    }
+}
