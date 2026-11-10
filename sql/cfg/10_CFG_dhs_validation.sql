@@ -6,7 +6,10 @@
     CFG.DHS_ConfigValidationRules   the checks, numbered (RuleCode) as in the CFGC requirements list (3.00, 3.01 ...)
         StatusID       keyword DHS_RuleStatus:   Implemented (run) | Pending (agreed, not run yet) | Saved (draft, not run)
         OnDetectionID  keyword DHS_OnDetection:  Reject (the row is not loaded) | Warn (loaded, flagged)
-        CheckTypeID    keyword DHS_CheckType:    Missing | NotDate | NotNumber | DateBefore | ZeroOrNegative | Outlier | Duplicate
+        CheckTypeID    keyword DHS_CheckType:    Missing | NotDate | NotNumber | DateBefore | ZeroOrNegative | Negative |
+                                                 Outlier | Duplicate
+        UnlessCheckTypeID, UnlessField1   optional: the rule does not apply to a row when this check is true for it
+                       (e.g. 3.00 unless Negative on Invoice_Value - credit notes are due before they are raised)
         Field1, Field2 the column names as mapped in DHS_ConfigDataColumnMap.DesiredTitle (e.g. Invoice_Date)
         Threshold      Outlier: how many standard deviations from the average counts as unusual
         BlankFails     NotDate / NotNumber: 1 = an empty value fails too
@@ -44,6 +47,7 @@ INSERT @kw VALUES
     ('DHS_CheckType',   'NotNumber',      'Field1 is not a number',                   3, 'DHS_ConfigValidationRules.CheckTypeID'),
     ('DHS_CheckType',   'DateBefore',     'Field1 is a date before Field2',           4, 'DHS_ConfigValidationRules.CheckTypeID'),
     ('DHS_CheckType',   'ZeroOrNegative', 'Field1 is zero or less',                   5, 'DHS_ConfigValidationRules.CheckTypeID'),
+    ('DHS_CheckType',   'Negative',       'Field1 is less than zero',                 8, 'DHS_ConfigValidationRules.CheckTypeID'),
     ('DHS_CheckType',   'Outlier',        'Field1 is Threshold std devs from average', 6, 'DHS_ConfigValidationRules.CheckTypeID'),
     ('DHS_CheckType',   'Duplicate',      'Field1 repeats within the same file',      7, 'DHS_ConfigValidationRules.CheckTypeID');
 INSERT INTO CFG.Keywords (OrganisationsID, StatusID, kFieldName, kCategoryName, kName, kDescription, kOrder, Created, CreatedBy)
@@ -77,7 +81,9 @@ CREATE TABLE CFG.DHS_ConfigValidationRules (
     Created                         datetime        NULL,
     CreatedBy                       varchar(20)     NULL,
     Modified                        datetime        NULL,
-    ModifiedBy                      varchar(20)     NULL
+    ModifiedBy                      varchar(20)     NULL,
+    UnlessCheckTypeID               nvarchar(20)    NULL,           -- keyword DHS_CheckType: the rule is skipped for a row when this is true
+    UnlessField1                    varchar(100)    NULL
 );
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_DHS_ConfigValidationRules_Scope')
@@ -89,8 +95,15 @@ CREATE TABLE CFG.Transactions_DHS_ConfigValidationRules (
     ReportOwner varchar(50) NULL, ReportType varchar(50) NULL, RuleCode varchar(10) NULL, RuleOrder int NULL, RuleName varchar(100) NULL,
     Description varchar(500) NULL, CheckTypeID nvarchar(20) NULL, OnDetectionID nvarchar(20) NULL, Field1 varchar(100) NULL,
     Field2 varchar(100) NULL, Threshold decimal(18,4) NULL, BlankFails bit NULL, Notes varchar(2000) NULL, Notes_History nvarchar(max) NULL,
-    Created datetime NULL, CreatedBy varchar(20) NULL, Modified datetime NULL, ModifiedBy varchar(20) NULL
+    Created datetime NULL, CreatedBy varchar(20) NULL, Modified datetime NULL, ModifiedBy varchar(20) NULL,
+    UnlessCheckTypeID nvarchar(20) NULL, UnlessField1 varchar(100) NULL
 );
+GO
+-- added 10 Nov 2026 (6.11.10.002): the 'unless' condition
+IF COL_LENGTH('CFG.DHS_ConfigValidationRules', 'UnlessCheckTypeID') IS NULL
+    ALTER TABLE CFG.DHS_ConfigValidationRules ADD UnlessCheckTypeID nvarchar(20) NULL, UnlessField1 varchar(100) NULL;
+IF COL_LENGTH('CFG.Transactions_DHS_ConfigValidationRules', 'UnlessCheckTypeID') IS NULL
+    ALTER TABLE CFG.Transactions_DHS_ConfigValidationRules ADD UnlessCheckTypeID nvarchar(20) NULL, UnlessField1 varchar(100) NULL;
 GO
 -- the archive copies with SELECT *, so the Transactions_ partner must line up (3 audit columns first)
 IF EXISTS (SELECT 1 FROM sys.columns b WHERE b.object_id = OBJECT_ID('CFG.DHS_ConfigValidationRules')
@@ -115,7 +128,7 @@ DECLARE @Admin nvarchar(20) = CFG.GETOrganisationID('GETID', '/CFGC Administrati
 DECLARE @r TABLE (Code varchar(10), Ord int, Name varchar(100), Descr varchar(500), CheckType varchar(20), OnDetect varchar(10),
                   F1 varchar(100), F2 varchar(100), Thr decimal(18,4), Blank bit, Stat varchar(20));
 INSERT @r VALUES
-    ('3.00',  10, 'Due date before invoice date',          'Requirement 3: the due date is earlier than the invoice date.',
+    ('3.00',  10, 'Due date before invoice date',          'Requirement 3: the due date is earlier than the invoice date. Not applied to negative values (credit notes).',
                   'DateBefore',     'Reject', 'Due_Date',       'Invoice_Date', NULL, 0, 'Implemented'),
     ('3.01a', 20, 'Invoice date missing or unreadable',    'Requirement 3.01: no invoice date, or text that cannot be read as a date.',
                   'NotDate',        'Reject', 'Invoice_Date',   NULL,           NULL, 1, 'Implemented'),
@@ -146,6 +159,14 @@ SELECT CFG.GETKeywordID('GETID', '/System', 'DHS_RuleStatus', r.Stat), @Admin, '
 FROM   @r r
 WHERE  NOT EXISTS (SELECT 1 FROM CFG.DHS_ConfigValidationRules x WHERE x.ReportOwner = 'CFGC' AND x.ReportType IS NULL AND x.RuleCode = r.Code);
 PRINT CONCAT('Validation rules added: ', @@ROWCOUNT);
+GO
+
+-- 10 Nov 2026 (Rab): 3.00 does not apply to negative invoice values (credit notes are due before they are raised)
+UPDATE CFG.DHS_ConfigValidationRules
+SET    UnlessCheckTypeID = CFG.GETKeywordID('GETID', '/System', 'DHS_CheckType', 'Negative'), UnlessField1 = 'Invoice_Value',
+       Description = 'Requirement 3: the due date is earlier than the invoice date. Not applied to negative values (credit notes).',
+       Modified = GETDATE(), ModifiedBy = 'System'
+WHERE  RuleCode = '3.00' AND ReportOwner = 'CFGC' AND ReportType IS NULL AND UnlessCheckTypeID IS NULL;
 GO
 
 ---------------------------------------------------------------------------------------------- 4. the counts
@@ -211,6 +232,7 @@ AS
 --[          Returns the summary and the rows flagged per rule.
 --[ChangeLog
 --[1.0              10/11/26    Rab / Claude    Initial release
+--[1.1              10/11/26    Rab / Claude    Negative check type; a rule's 'unless' condition exempts rows
 SET NOCOUNT ON;
 DECLARE @Owner varchar(50) = LTRIM(RTRIM(@inReportOwner)), @Type varchar(50) = LTRIM(RTRIM(@inReportType)),
         @Source varchar(150), @RawName sysname, @ViewName sysname, @sql nvarchar(max), @cols nvarchar(max),
@@ -254,20 +276,21 @@ EXEC sp_executesql @sql;
 
 -- 4. the rules: for each code the most specific rule (type, then owner, then general) - which must be Implemented
 DECLARE @Code varchar(10), @Name varchar(100), @Check varchar(50), @OnDetect varchar(50), @F1 varchar(100), @F2 varchar(100),
-        @Thr decimal(18,4), @Blank bit, @cond nvarchar(max), @c1 nvarchar(300), @c2 nvarchar(300), @avg float, @sd float, @skip varchar(200);
-DECLARE @Rules TABLE (Code varchar(10), Ord int, Name varchar(100), CheckType varchar(50), OnDetect varchar(50), F1 varchar(100), F2 varchar(100), Thr decimal(18,4), Blank bit);
+        @Thr decimal(18,4), @Blank bit, @UType varchar(50), @UF1 varchar(100), @ucond nvarchar(max), @uc nvarchar(300), @cond nvarchar(max), @c1 nvarchar(300), @c2 nvarchar(300), @avg float, @sd float, @skip varchar(200);
+DECLARE @Rules TABLE (Code varchar(10), Ord int, Name varchar(100), CheckType varchar(50), OnDetect varchar(50), F1 varchar(100), F2 varchar(100), Thr decimal(18,4), Blank bit, UType varchar(50), UF1 varchar(100));
 INSERT @Rules
-SELECT r.RuleCode, r.RuleOrder, r.RuleName, ct.kName, od.kName, r.Field1, r.Field2, r.Threshold, r.BlankFails
+SELECT r.RuleCode, r.RuleOrder, r.RuleName, ct.kName, od.kName, r.Field1, r.Field2, r.Threshold, r.BlankFails, ut.kName, r.UnlessField1
 FROM  (SELECT *, pick = ROW_NUMBER() OVER (PARTITION BY RuleCode ORDER BY CASE WHEN ReportType IS NOT NULL THEN 0 WHEN ReportOwner IS NOT NULL THEN 1 ELSE 2 END)
        FROM   CFG.DHS_ConfigValidationRules
        WHERE  (ReportOwner IS NULL OR ReportOwner = @Owner) AND (ReportType IS NULL OR ReportType = @Type)) r
 JOIN   CFG.Keywords st ON st.KeywordsID = r.StatusID
 JOIN   CFG.Keywords ct ON ct.KeywordsID = r.CheckTypeID
 JOIN   CFG.Keywords od ON od.KeywordsID = r.OnDetectionID
+LEFT JOIN CFG.Keywords ut ON ut.KeywordsID = r.UnlessCheckTypeID
 WHERE  r.pick = 1 AND st.kName = 'Implemented';
 
-DECLARE rl CURSOR LOCAL FAST_FORWARD FOR SELECT Code, Name, CheckType, OnDetect, F1, F2, Thr, Blank FROM @Rules ORDER BY Ord, Code;
-OPEN rl; FETCH NEXT FROM rl INTO @Code, @Name, @Check, @OnDetect, @F1, @F2, @Thr, @Blank;
+DECLARE rl CURSOR LOCAL FAST_FORWARD FOR SELECT Code, Name, CheckType, OnDetect, F1, F2, Thr, Blank, UType, UF1 FROM @Rules ORDER BY Ord, Code;
+OPEN rl; FETCH NEXT FROM rl INTO @Code, @Name, @Check, @OnDetect, @F1, @F2, @Thr, @Blank, @UType, @UF1;
 WHILE @@FETCH_STATUS = 0
 BEGIN
     SELECT @cond = NULL, @skip = NULL, @n = NULL, @c1 = N'v.' + QUOTENAME(@F1), @c2 = N'v.' + QUOTENAME(@F2);
@@ -284,12 +307,28 @@ BEGIN
                                       + CASE WHEN @Blank = 1 THEN N' OR NULLIF(LTRIM(RTRIM(' + @c1 + N')), '''') IS NULL' ELSE N'' END
             WHEN 'DateBefore'     THEN CFG.DHS_SqlDateExpr(@c1) + N' < ' + CFG.DHS_SqlDateExpr(@c2)
             WHEN 'ZeroOrNegative' THEN CFG.DHS_SqlNumberExpr(@c1) + N' <= 0'
+            WHEN 'Negative'       THEN CFG.DHS_SqlNumberExpr(@c1) + N' < 0'
             WHEN 'Outlier'        THEN N'ABS(' + CFG.DHS_SqlNumberExpr(@c1) + N' - @avg) > @thr * @sd'
             WHEN 'Duplicate'      THEN N'v.' + QUOTENAME('DupCount') + N' > 1'
         END;
         IF @cond IS NULL SET @skip = CONCAT('unknown check type ', @Check);
     END
 
+    -- the 'unless' condition: a row is exempt only when it is clearly true (CASE ... = 1), so an empty value never exempts it
+    IF @skip IS NULL AND @UType IS NOT NULL
+    BEGIN
+        SELECT @uc = N'v.' + QUOTENAME(@UF1), @ucond = NULL;
+        IF COL_LENGTH(N'CFG.' + QUOTENAME(@ViewName), ISNULL(@UF1, '')) IS NULL SET @skip = CONCAT('no column ', @UF1, ' in this data (unless condition)');
+        ELSE SET @ucond = CASE @UType
+            WHEN 'Missing'        THEN N'NULLIF(LTRIM(RTRIM(' + @uc + N')), '''') IS NULL'
+            WHEN 'NotDate'        THEN N'NULLIF(LTRIM(RTRIM(' + @uc + N')), '''') IS NOT NULL AND ' + CFG.DHS_SqlDateExpr(@uc) + N' IS NULL'
+            WHEN 'NotNumber'      THEN N'NULLIF(LTRIM(RTRIM(' + @uc + N')), '''') IS NOT NULL AND ' + CFG.DHS_SqlNumberExpr(@uc) + N' IS NULL'
+            WHEN 'ZeroOrNegative' THEN CFG.DHS_SqlNumberExpr(@uc) + N' <= 0'
+            WHEN 'Negative'       THEN CFG.DHS_SqlNumberExpr(@uc) + N' < 0'
+        END;
+        IF @skip IS NULL AND @ucond IS NULL SET @skip = CONCAT('unless condition ', @UType, ' is not available');
+        IF @skip IS NULL SET @cond = N'(' + @cond + N') AND (CASE WHEN ' + @ucond + N' THEN 1 ELSE 0 END) = 0';
+    END
     IF @skip IS NULL AND @Check = 'Outlier'
     BEGIN
         SET @sql = N'SELECT @avg = AVG(x), @sd = STDEV(x) FROM (SELECT x = ' + CFG.DHS_SqlNumberExpr(@c1) + N' FROM CFG.' + QUOTENAME(@ViewName) + N' v) t WHERE x IS NOT NULL;';
@@ -300,7 +339,7 @@ BEGIN
     IF @skip IS NULL
     BEGIN
         IF @Check = 'Duplicate'      -- counted within each source file (successive exports repeat the same invoices)
-            SET @sql = N'WITH v AS (SELECT DataValidation, DataValidationStatus, DupCount = COUNT(*) OVER (PARTITION BY SourceFileName, LTRIM(RTRIM(' + QUOTENAME(@F1) + N')))'
+            SET @sql = N'WITH v AS (SELECT DataValidation, DataValidationStatus' + CASE WHEN @UType IS NOT NULL THEN N', ' + QUOTENAME(@UF1) ELSE N'' END + N', DupCount = COUNT(*) OVER (PARTITION BY SourceFileName, LTRIM(RTRIM(' + QUOTENAME(@F1) + N')))'
                      + N' FROM CFG.' + QUOTENAME(@ViewName) + N' WHERE NULLIF(LTRIM(RTRIM(' + QUOTENAME(@F1) + N')), '''') IS NOT NULL)'
                      + N' UPDATE v SET DataValidation = LEFT(CONCAT(v.DataValidation, ''['' + @code + ''] '' + @name + ''; ''), 2000),'
                      + N' DataValidationStatus = CASE WHEN @on = ''Reject'' OR v.DataValidationStatus = ''Rejected'' THEN ''Rejected'' ELSE ''Warned'' END'
@@ -316,8 +355,9 @@ BEGIN
     INSERT CFG.DHS_LogValidation (RunID, ProcessDate, ReportOwner, ReportType, SourceTable, Step, RuleCode, RuleName, OnDetection, RowsCounted, Comments)
     VALUES (@RunID, @Now, @Owner, @Type, @Source, 'Rule', @Code, @Name, @OnDetect, @n,
             CASE WHEN @skip IS NOT NULL THEN 'Skipped: ' + @skip
+                 WHEN @UType IS NOT NULL THEN CONCAT('unless ', @UType, ' on ', @UF1)
                  WHEN @Check = 'Outlier' THEN CONCAT('average ', FORMAT(@avg, 'N2'), ', std dev ', FORMAT(@sd, 'N2'), ', threshold ', @Thr) END);
-    FETCH NEXT FROM rl INTO @Code, @Name, @Check, @OnDetect, @F1, @F2, @Thr, @Blank;
+    FETCH NEXT FROM rl INTO @Code, @Name, @Check, @OnDetect, @F1, @F2, @Thr, @Blank, @UType, @UF1;
 END
 CLOSE rl; DEALLOCATE rl;
 

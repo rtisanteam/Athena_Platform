@@ -1,5 +1,11 @@
 # CFGC changelog
 
+## 6.11.10.002 (10 November 2026)
+
+- **Rule 3.00 (due date before invoice date) no longer applies to negative values**: credit notes are due before they are raised. Rules can now have an **"unless" condition** (`UnlessCheckTypeID`, `UnlessField1`) that exempts a row when it is true, and there is a new **Negative** check type.
+- The added rules 3.06–3.09 are kept (3.09 stays Pending).
+- Rerun: Nova Forge 200 rejected (was 398; 198 credit notes now load with their warnings), Seismic 8 (was 10), EXN 64 (unchanged).
+
 ## 6.11.10.001 (10 November 2026)
 
 **Data Harvester: data validation** (`sql/cfg/10_CFG_dhs_validation.sql`).
