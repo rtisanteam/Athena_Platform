@@ -1,5 +1,16 @@
 # CFGC changelog
 
+## 6.11.10.001 (10 November 2026)
+
+**Data Harvester: data validation** (`sql/cfg/10_CFG_dhs_validation.sql`).
+
+- **Rules table** `CFG.DHS_ConfigValidationRules`: numbered checks (RuleCode, as in the requirements list), each with a status (Implemented / Pending / Saved), what happens on detection (Reject / Warn) and a check type (Missing, NotDate, NotNumber, DateBefore, ZeroOrNegative, Outlier, Duplicate), all from the Keywords table, with a `Transactions_` history. A rule for one owner or data flow overrides the general one with the same code.
+- **Standard rules:** 3.00 due before invoice (Reject), 3.01a/b invoice / due date missing or unreadable (Reject), 3.02 paid before invoiced (Warn), 3.03 zero or negative value (Warn), 3.04 value missing or not a number (Reject), 3.05 value more than 3 standard deviations from the average (Warn); added for review: 3.06 payment date unreadable (Reject), 3.07 invoice number missing (Reject), 3.08 customer ID missing (Reject), 3.09 invoice number repeated in a file (Warn, Pending).
+- **Raw tables** gain `DataValidation` (e.g. `[3.00] Due date before invoice date; `) and `DataValidationStatus` (Rejected / Warned / empty = passed). `DHS_AData_Raw_View_<owner>_<type>` shows each raw table with its mapped column names.
+- **`DHS_BuildDataValidation`** runs at the end of `DHS_DataStoreBuild`: clears the last results, runs the Implemented rules, and logs rows checked / rejected / warned / passed and rows per rule in `CFG.DHS_LogValidation`.
+- **`DHS_DataStoreLoad`** loads everything except Rejected rows, carries the validation result into the store, logs rows loaded, and reads dates as dd/mm/yyyy, yyyy-mm-dd or Excel day numbers. **Fix:** EXN's payment dates are Excel day numbers and were being lost, so every EXN invoice looked unpaid; 532,078 now have their payment date.
+- First run: EXN 564,550 rows (64 rejected, 12,260 warned), Nova Forge 28,386 (398 rejected, 9,886 warned), Seismic 24,102 (10 rejected, 8,390 warned).
+
 ## 6.11.9.002 (9 November 2026)
 
 **Logo:** the Cash for Growth Club logo is now Rab's own artwork (from CFGC-Logo1.ico), resized rather than redrawn: the full logo with the name at the foot of the side bar, and the bars-and-arrow mark in the header, on the sign-in page and as the browser tab icon.

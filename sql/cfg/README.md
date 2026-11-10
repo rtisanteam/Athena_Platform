@@ -9,7 +9,8 @@ CFGC (Cash for Growth Club) runs on the same platform as Athena-CE: business log
 | `01_CFG_identity_tables.sql` | Sign-in, people, groups and task queue tables, generated from Athena-CE's (same fields), with `Transactions_` archives |
 | `02_CFG_identity_modules.sql` | Athena-CE's identity functions, views and procedures, rewritten to `CFG` (differences listed at the top of the script) |
 | `03_CFG_identity_seed.sql` | Settings, permissions, audit triggers, company codes, the organisations and the super admins |
-| `build_cfg.ps1` | Runs 01–03 in order. Safe to run again. |
+| `10_CFG_dhs_validation.sql` | Data Harvester validation: the rules table (`DHS_ConfigValidationRules`), the checks run by `DHS_BuildDataValidation`, the named raw-data views, the counts (`DHS_LogValidation`), and the changes to `DHS_DataStoreBuild`, `DHS_DataStoreLoad` and `DHS_ImportFile` |
+| `build_cfg.ps1` | Runs 01–03 and 10 in order. Safe to run again. |
 
 ### Running the build
 
