@@ -1,0 +1,59 @@
+@* Logs a new risk (Risk_Manage LOG): its title, when it was identified and its first review. The risk is then
+   described and scored in its workbook. Returns the new RiskRow. *@
+@inject AceDb Db
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent><MudText Typo="Typo.h6">Log a risk</MudText></TitleContent>
+    <DialogContent>
+        <MudText Class="mb-3 ace-muted">
+            Give the risk a short title. Next you describe it, choose its owner and score it in its workbook: what could go wrong,
+            how likely and how bad, what you will do about it, and what is left afterwards.
+        </MudText>
+        <MudForm @ref="form">
+            <MudGrid Spacing="3">
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="title" Label="Risk" Variant="Variant.Outlined" Required="true" RequiredError="Give the risk a title."
+                                  MaxLength="60" Counter="60" AutoFocus="true" HelperText="For example: Phishing leads to email account takeover" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudDatePicker @bind-Date="identified" Label="Identified" Variant="Variant.Outlined" DateFormat="d MMM yyyy" Required="true" MaxDate="DateTime.Today" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudDatePicker @bind-Date="nextReview" Label="First review" Variant="Variant.Outlined" DateFormat="d MMM yyyy" Required="true" MinDate="identified" />
+                </MudItem>
+            </MudGrid>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()" Disabled="saving">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="LogAsync" Disabled="saving">@(saving ? "Logging…" : "Log and describe it")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    private MudForm? form;
+    private string? title;
+    private DateTime? identified = DateTime.Today, nextReview = DateTime.Today.AddMonths(3);
+    private bool saving;
+
+    private async Task LogAsync()
+    {
+        if (form is null) return;
+        await form.ValidateAsync();
+        if (!form.IsValid) return;
+        saving = true;
+        try
+        {
+            var rows = await Db.ProcAsync<RiskRow>("Risk_Manage", new { inCmd = "LOG", inTitle = title?.Trim(), inIdentified = identified, inNextReview = nextReview });
+            Dialog.Close(DialogResult.Ok(rows.FirstOrDefault()));
+        }
+        catch (AceUserException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        saving = false;
+    }
+}

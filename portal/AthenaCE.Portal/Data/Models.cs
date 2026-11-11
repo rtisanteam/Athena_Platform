@@ -297,6 +297,72 @@ public sealed class QuestionRow
     public string? InclusionJustification { get; set; }
 }
 
+/// <summary>A risk in the register (Portal_Risk_Register, script 45): a workbook of the Risk Register playbook.</summary>
+public sealed class RiskRow
+{
+    public string? WorkbooksID { get; set; }
+    public string? RiskRef { get; set; }
+    public string? Risk { get; set; }
+    public string? Category { get; set; }
+    public string? Description { get; set; }
+    public string? Affects { get; set; }
+    public string? AffectsDetail { get; set; }
+    public string? CIA { get; set; }
+    public string? Owner { get; set; }
+    public string? OwnerRole { get; set; }
+    public int? InherentLikelihood { get; set; }
+    public int? InherentImpact { get; set; }
+    public int? InherentScore { get; set; }
+    public string? InherentRating { get; set; }
+    public string? Controls { get; set; }
+    public string? ControlsDetail { get; set; }
+    public string? Treatment { get; set; }
+    public string? TreatmentWhy { get; set; }
+    public string? Actions { get; set; }
+    public string? ActionsDetail { get; set; }
+    public int? ResidualLikelihood { get; set; }
+    public int? ResidualImpact { get; set; }
+    public int? ResidualScore { get; set; }
+    public string? ResidualRating { get; set; }
+    public string? Acceptance { get; set; }
+    public string? Status { get; set; }
+    public string? Trend { get; set; }
+    public string? Incidents { get; set; }
+    public DateTime? Identified { get; set; }
+    public DateTime? NextReview { get; set; }
+    public bool ReviewOverdue { get; set; }
+    public DateTime? LastReviewed { get; set; }
+    public int Reviews { get; set; }
+    public DateTime? LastAnswered { get; set; }
+    public int? TotalQuestions { get; set; }
+    public int? CompletedQuestions { get; set; }
+    public decimal? ProgressPct { get; set; }
+
+    public bool IsClosed => Status == "Closed";
+    /// <summary>The rating that matters now: residual once assessed, otherwise inherent.</summary>
+    public string? CurrentRating => ResidualRating ?? InherentRating;
+    public int? CurrentScore => ResidualScore ?? InherentScore;
+}
+
+/// <summary>A recorded review of a risk (Portal_Risk_Reviews, script 45).</summary>
+public sealed class RiskReviewRow
+{
+    public long ReviewID { get; set; }
+    public string? WorkbooksID { get; set; }
+    public string? Risk { get; set; }
+    public DateTime? ReviewDate { get; set; }
+    public string? ReviewedBy { get; set; }
+    public int? InherentScore { get; set; }
+    public string? InherentRating { get; set; }
+    public int? ResidualScore { get; set; }
+    public string? ResidualRating { get; set; }
+    public string? Status { get; set; }
+    public string? Treatment { get; set; }
+    public string? Trend { get; set; }
+    public DateTime? NextReview { get; set; }
+    public string? Note { get; set; }
+}
+
 /// <summary>A library question's rule: the kind of answer, unit, targets and impact (Portal_Library_Rules, script 44).</summary>
 public sealed class LibraryRuleRow
 {

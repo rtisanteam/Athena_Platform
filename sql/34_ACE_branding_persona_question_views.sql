@@ -87,6 +87,8 @@ AS
 --[Purpose : NULL when the portal session may run this command on this organisation's data, else the reason it may not.
 --[           Always NULL for non-portal callers (scripts, SSMS, the rebuild).
 --[Version 1.1  01/11/26  Rab / Claude  a persona is view-only
+--[Version 1.2  11/11/26  Rab / Claude  while Risk_Manage LOG runs (it has checked Write access), it may copy the Risk Register
+--[                                     playbook into the session's own organisation and start the risk's workbook
 BEGIN
     IF ACE.Session_IsPortal() = 0 RETURN NULL;
 
@@ -113,6 +115,8 @@ BEGIN
     IF @Level = 'ReadOnly' RETURN 'Your access to this organisation is read-only.';
     IF @Req = 'Write' RETURN NULL;
     IF @Level = 'Full' OR @Role IN ('OrgAdmin', 'PortalAdmin') RETURN NULL;
+    IF CAST(SESSION_CONTEXT(N'ACE.RiskLog') AS nvarchar(20)) = @Org
+       AND @inProc = 'Playbooks_Library_Catalog_Manage' AND @inCmd IN ('CopyL2C', 'CopyC2W') RETURN NULL;
     RETURN 'Only an Org Admin can do this.';
 END
 GO
