@@ -1,0 +1,26 @@
+<MudDataGrid T="WorkbookRow" Items="Items" Dense="true" Hover="true" Loading="Loading" RowClass="ace-row-link"
+             RowClick="@(e => Nav.NavigateTo($"/workbook/{e.Item.WorkbooksID}"))">
+    <Columns>
+        <PropertyColumn Property="x => x.WorkBookName" Title="Workbook" />
+        <PropertyColumn Property="x => x.CollectionName" Title="Collection" />
+        <PropertyColumn Property="x => x.Standard" Title="Playbook" />
+        <PropertyColumn Property="x => x.StartDate" Title="Starts" Format="d MMM yyyy" />
+        <PropertyColumn Property="x => x.DueDate" Title="Due" Format="d MMM yyyy" />
+        <TemplateColumn Title="Progress">
+            <CellTemplate>
+                <div class="d-flex align-center gap-2" style="min-width:140px">
+                    <MudProgressLinear Value="@((double)(context.Item.ProgressPct ?? 0))" Color="Color.Secondary" Rounded="true" />
+                    <span>@($"{context.Item.ProgressPct ?? 0:0}%")</span>
+                </div>
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="State"><CellTemplate><StateChip State="@context.Item.WorkbookState" /></CellTemplate></TemplateColumn>
+    </Columns>
+    <NoRecordsContent>No workbooks yet.</NoRecordsContent>
+</MudDataGrid>
+
+@code {
+    [Inject] private NavigationManager Nav { get; set; } = default!;
+    [Parameter] public IEnumerable<WorkbookRow>? Items { get; set; }
+    [Parameter] public bool Loading { get; set; }
+}

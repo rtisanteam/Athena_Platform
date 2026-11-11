@@ -1,0 +1,62 @@
+@page "/library"
+@page "/library/{Id}"
+@inherits AcePage
+
+<PageTitle>Playbook library · CFGC</PageTitle>
+
+@if (Id is null)
+{
+    <PageHeading Title="Playbook library" Subtitle="Cash for Growth Club's master playbooks. A playbook is added to a client's collection; each piece of work on it is a workbook." />
+    <MudPaper Outlined="true" Class="pa-2">
+        <MudDataGrid T="LibraryRow" Items="library" Dense="true" Hover="true" Loading="Loading" RowClass="ace-row-link"
+                     RowClick="@(e => Nav.NavigateTo($"/library/{e.Item.Playbooks_LibraryID}"))">
+            <Columns>
+                <PropertyColumn Property="x => x.Playbook" Title="Playbook" />
+                <PropertyColumn Property="x => x.Version" Title="Version" />
+                <PropertyColumn Property="x => x.Sections" Title="Steps" />
+                <PropertyColumn Property="x => x.Questions" Title="Questions" />
+                <PropertyColumn Property="x => x.Collections" Title="Clients using it" />
+            </Columns>
+            <NoRecordsContent>No playbooks in the library yet.</NoRecordsContent>
+        </MudDataGrid>
+    </MudPaper>
+}
+else if (current is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <PageHeading Title="@($"{current.Playbook} v{current.Version}")" Crumbs="crumbs"
+                 Subtitle="@($"{current.Sections} steps · {current.Questions} questions · used by {current.Collections ?? 0} client(s)")" />
+    <QuestionBrowser Questions="questions" Responses="responses" />
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+
+    private List<LibraryRow> library = [];
+    private LibraryRow? current;
+    private List<BreadcrumbItem> crumbs = [];
+    private List<QuestionRow> questions = [];
+    private List<ResponseRow> responses = [];
+
+    private const string ListSql = "select * from {S}.Portal_Library order by Playbook, Version";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        current = null;
+        await LoadAsync(async () =>
+        {
+            library = await Db.QueryAsync<LibraryRow>(ListSql);
+            if (Id is null) return;
+            current = library.FirstOrDefault(l => l.Playbooks_LibraryID == Id);
+            if (current is null) { Snackbar.Add("That playbook is not in the library.", Severity.Warning); Nav.NavigateTo("/library"); return; }
+            crumbs = [new("Library", "/library"), new(current.Playbook ?? "", null, true)];
+            questions = await Db.QueryAsync<QuestionRow>(
+                "select QuestionID = PlayBooks_Library_QuestionsID, GroupName = DefaultGroup, * from {S}.Portal_Library_Questions where Playbooks_LibraryID = @Id order by QuestionOrder", new { Id });
+            responses = await Db.QueryAsync<ResponseRow>(
+                "select QuestionID = PlayBooks_Library_QuestionsID, * from {S}.Portal_Library_Question_Responses where Playbooks_LibraryID = @Id", new { Id });
+        });
+    }
+}

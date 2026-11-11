@@ -1,5 +1,20 @@
 # CFGC changelog
 
+## 6.11.11.003 (11 November 2026)
+
+**Playbooks, and the first one: the Accounts Receivable Model.**
+
+- **Playbook engine** (`sql/cfg/20`, `21`): Athena-CE's library → collection → workbook, in schema `CFG`, without the store or evidence analysis. New kinds of question for CFGC: **text**, **date**, **system step** (import, checks, load: Queued / Running / Done / Failed), **review** (Accepted / Accepted with notes / Changes requested), **column mapping** (Mapped, with the column / Not in the file) and **sign-off** (Approved / Not yet).
+- **Accounts Receivable Model v0.1** (`sql/cfg/22`) in Cash for Growth Club's library: 46 questions in 7 steps (organisation profile, data request, column mapping, data validation, processed data, checks and sign-off, reports and what-if), as in the draft document in `cfgc/docs`.
+- **Demo:** the model is in **Nova Forge**'s collection, with the workbook **AR review Q4 2026** (2 Nov to 18 Dec 2026), answered up to step 4.1 from Nova Forge's data already in the Data Harvester. It is waiting at **4.2 Review the results**.
+- **Portal:** Workbooks, Collection and (for admins) Playbook library in the menu.
+  - A workbook shows its seven steps as a strip (done, current, to do), and can be read two ways: **Document** (one step at a time, like the playbook document, with the chosen question open for answering) or **Grid** (every question in rows grouped by step, Excel-style; click a row to answer it alongside).
+  - **Upload** (2.5) and the **system steps** (2.6 import, 4.1 checks, 5.5 load and calculate) are demo-only: they show the upload and the task's progress, then record the result that is already in the Data Harvester.
+  - **4.2 Review the results** and the workbook's **Data** tab show the latest checks (rows checked, rejected, warned, passed, loaded; rows per rule) and the rows with why they were flagged, filtered by result, rule or invoice/customer. Ticking a rejected row to load it is shown but not saved yet.
+  - **Column mapping** questions offer the columns found in the client's file.
+- **Data views** (`sql/cfg/23`): `Portal_Data_Validation`, `Portal_Data_Columns`, `Portal_Data_Rows` and `Portal_Library`. An organisation's data set is found by its name (Nova Forge → `Nova_Forge_AR`); run `CFG.Data_Rows_View_Build` after a new data set is added.
+- A number answer with no target no longer says "(target: )".
+
 ## 6.11.11.002 (11 November 2026)
 
 **The Cash for Growth Club structure** (`sql/cfg/05_CFG_cfgc_structure.sql`):

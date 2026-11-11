@@ -200,3 +200,181 @@ public sealed class RecordNotesRow
     public string? Notes { get; set; }
     public string? Notes_History { get; set; }
 }
+// ---------------------------------------------------------------------------- playbooks (scripts 20 to 23)
+
+public sealed class CollectionRow
+{
+    public string? Organisation { get; set; }
+    public string? Playbooks_CollectionID { get; set; }
+    public string? Title { get; set; }
+    public string? PlaybookName { get; set; }
+    public string? Version { get; set; }
+    public string? Playbooks_LibraryID { get; set; }
+    public string? Description { get; set; }
+    public int? Questions { get; set; }
+    public int? Workbooks { get; set; }
+    public DateTime? Created { get; set; }
+    public DateTime? Retired { get; set; }
+    public string? RetiredReason { get; set; }
+
+    public string DisplayName => CollectionNames.Name(Organisation, Title, PlaybookName);
+    public string Standard => CollectionNames.Standard(PlaybookName, Version);
+}
+
+public sealed class WorkbookRow
+{
+    public string? Organisation { get; set; }
+    public string? PlaybookName { get; set; }
+    public string? PlaybookVersion { get; set; }
+    public string? WorkbooksID { get; set; }
+    public string? WorkBookName { get; set; }
+    public string? PlayBooks_CollectionID { get; set; }
+    public string? CollectionTitle { get; set; }
+    public DateTime? StartDate { get; set; }
+    public DateTime? DueDate { get; set; }
+    public DateTime? CompletionDate { get; set; }
+    public int? TotalQuestions { get; set; }
+    public int? CompletedQuestions { get; set; }
+    public decimal? ProgressPct { get; set; }
+    public string? WorkbookState { get; set; }
+
+    public string CollectionName => CollectionNames.Name(Organisation, CollectionTitle, PlaybookName);
+    public string Standard => CollectionNames.Standard(PlaybookName, PlaybookVersion);
+}
+
+public sealed class AnswerRow
+{
+    public string? WorkbooksID { get; set; }
+    public string? Workbooks_AssignmentsID { get; set; }
+    public int? QuestionOrder { get; set; }
+    public string? Reference { get; set; }
+    public string? Section { get; set; }
+    public string? Title { get; set; }
+    public string? Question { get; set; }
+    public string? QuestionPlain { get; set; }
+    public string? Guidance { get; set; }
+    public string? Answer { get; set; }
+    public decimal? Score { get; set; }
+    public string? AnswerComment { get; set; }
+    public string? AnsweredBy { get; set; }
+    public DateTime? AnsweredDate { get; set; }
+    public bool? IsAnswered { get; set; }
+    public string? AssignedGroup { get; set; }
+    public string? ResponsibleUsers { get; set; }
+    public string? AccountableUser { get; set; }
+    public string? SuggestedResponsible { get; set; }
+    public string? SuggestedAccountable { get; set; }
+}
+
+public sealed class ChoiceRow
+{
+    public string? Workbooks_AssignmentsID { get; set; }
+    public string? Choice { get; set; }
+    public string? Label { get; set; }
+    public int? SortOrder { get; set; }
+    public decimal? Score { get; set; }
+    public bool? RequiresDetail { get; set; }
+    public string? ResponseSet { get; set; }
+    public bool? IsCurrentAnswer { get; set; }
+}
+
+public sealed class RuleRow
+{
+    public string? Workbooks_AssignmentsID { get; set; }
+    public string? Reference { get; set; }
+    public string AnswerType { get; set; } = "Choice";      // Choice | Number | Document | Text | Date | Action | Review
+    public string? Unit { get; set; }
+    public string? Direction { get; set; }
+    public decimal? PassValue { get; set; }
+    public decimal? WarnValue { get; set; }
+    public decimal? MinValue { get; set; }
+    public decimal? MaxValue { get; set; }
+    public string? Impact { get; set; }
+    public string? TargetText { get; set; }
+    public decimal? AnswerNumber { get; set; }
+    public string? AnswerResult { get; set; }
+    public string? AnswerFileName { get; set; }
+}
+
+public sealed class QuestionRow
+{
+    // collection and library questions share this shape
+    public string? QuestionID { get; set; }
+    public string? Section { get; set; }
+    public string? SubSection { get; set; }
+    public int? QuestionOrder { get; set; }
+    public string? Reference { get; set; }
+    public string? Question { get; set; }
+    public string? QuestionPlain { get; set; }
+    public string? Guidance { get; set; }
+    public string? GroupName { get; set; }
+    public string? Categories { get; set; }
+    public string? Responsible { get; set; }
+    public string? Accountable { get; set; }
+    public int? Answers { get; set; }
+}
+
+public sealed class ResponseRow
+{
+    public string? QuestionID { get; set; }
+    public int? AnswerOrder { get; set; }
+    public string? Answer { get; set; }
+    public string? Label { get; set; }
+    public decimal? Score { get; set; }
+    public bool? RequiresDetail { get; set; }
+    public string? ResponseSet { get; set; }
+}
+
+public sealed class LibraryRow
+{
+    public string? Playbooks_LibraryID { get; set; }
+    public string? Playbook { get; set; }
+    public string? Version { get; set; }
+    public int? Questions { get; set; }
+    public int? Sections { get; set; }
+    public int? Collections { get; set; }
+}
+
+// ---------------------------------------------------------------------------- the Data Harvester, read only (script 23)
+
+public sealed class DataValidationRow
+{
+    public string? ReportType { get; set; }
+    public DateTime? ProcessDate { get; set; }
+    public string? Step { get; set; }
+    public string? RuleCode { get; set; }
+    public string? RuleName { get; set; }
+    public string? OnDetection { get; set; }
+    public int? RowsCounted { get; set; }
+    public string? Comments { get; set; }
+    public int? SortOrder { get; set; }
+    public int? RowsLoaded { get; set; }
+    public DateTime? LoadedDate { get; set; }
+}
+
+public sealed class DataColumnRow
+{
+    public string? SourceFileName { get; set; }
+    public int? SourceColumnNumber { get; set; }
+    public string? SourceColumnName { get; set; }
+    public string? Field { get; set; }
+    public string? FieldType { get; set; }
+}
+
+public sealed class DataRowRow
+{
+    public string? DataValidationStatus { get; set; }
+    public string? DataValidation { get; set; }
+    public string? Invoice_Number { get; set; }
+    public string? CustomerID { get; set; }
+    public string? Customer_Name { get; set; }
+    public string? Country { get; set; }
+    public string? Region { get; set; }
+    public string? Invoice_Currency { get; set; }
+    public string? Invoice_Value { get; set; }
+    public string? Invoice_Date { get; set; }
+    public string? Due_Date { get; set; }
+    public string? Payment_Date { get; set; }
+    public string? Terms_of_Payment { get; set; }
+    public string? Payment_Method { get; set; }
+}
