@@ -1,5 +1,15 @@
 # CFGC changelog
 
+## 6.11.11.005 (11 November 2026)
+
+**Grid view of a library playbook.** A **Document / Grid** toggle on a playbook in the library (`?view=grid`). Grid shows the playbook as spreadsheet-style tabs:
+
+- **Questions**: one row per question, with its step, title, question, kind of answer, number of answers, group, category, RACI owners, full wording and guidance.
+- **Answers**: every answer option with its score, whether it needs a comment, and its answer set.
+- **Rules**: each question's kind of answer, unit, direction, pass/warn/min/max values, evidence, impact and risk.
+
+Columns sort, filter and resize, the step and search filters apply to every tab, and **Download for Excel** saves the open tab as a CSV. New view `Portal_Library_Rules` (`sql/cfg/23`).
+
 ## 6.11.11.004 (11 November 2026)
 
 **Each organisation is its own** (`sql/cfg/02`, `03`, `05`):

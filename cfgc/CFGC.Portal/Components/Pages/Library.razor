@@ -29,11 +29,30 @@ else
 {
     <PageHeading Title="@($"{current.Playbook} v{current.Version}")" Crumbs="crumbs"
                  Subtitle="@($"{current.Sections} steps · {current.Questions} questions · used by {current.Collections ?? 0} client(s)")" />
-    <QuestionBrowser Questions="questions" Responses="responses" />
+    <MudToggleGroup T="string" Value="ViewMode" ValueChanged="ViewChanged" Color="Color.Primary" Size="Size.Small" Outlined="true" Class="cfg-view-toggle mb-3">
+        <MudToggleItem Value="@("document")"><MudIcon Icon="@Icons.Material.Outlined.Article" Size="Size.Small" Class="mr-1" />Document</MudToggleItem>
+        <MudToggleItem Value="@("grid")"><MudIcon Icon="@Icons.Material.Outlined.GridOn" Size="Size.Small" Class="mr-1" />Grid</MudToggleItem>
+    </MudToggleGroup>
+    @if (ViewMode == "grid")
+    {
+        <PlaybookGrid Questions="questions" Responses="responses" Rules="rules" Name="@($"{current.Playbook} v{current.Version}")" />
+    }
+    else
+    {
+        <QuestionBrowser Questions="questions" Responses="responses" />
+    }
 }
 
 @code {
     [Parameter] public string? Id { get; set; }
+    /// <summary>?view=grid shows the playbook as spreadsheet-style grids; otherwise the document (question browser).</summary>
+    [SupplyParameterFromQuery(Name = "view")] public string? View { get; set; }
+
+    private string ViewMode => View == "grid" ? "grid" : "document";
+    private List<LibraryRuleRow> rules = [];
+    private string? loadedId;
+
+    private void ViewChanged(string v) => Nav.NavigateTo(Nav.GetUriWithQueryParameter("view", v == "grid" ? "grid" : null), replace: true);
 
     private List<LibraryRow> library = [];
     private LibraryRow? current;
@@ -45,7 +64,9 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
+        if (Id is not null && Id == loadedId && current is not null) return;     // only the view changed
         current = null;
+        loadedId = Id;
         await LoadAsync(async () =>
         {
             library = await Db.QueryAsync<LibraryRow>(ListSql);
@@ -57,6 +78,8 @@ else
                 "select QuestionID = PlayBooks_Library_QuestionsID, GroupName = DefaultGroup, * from {S}.Portal_Library_Questions where Playbooks_LibraryID = @Id order by QuestionOrder", new { Id });
             responses = await Db.QueryAsync<ResponseRow>(
                 "select QuestionID = PlayBooks_Library_QuestionsID, * from {S}.Portal_Library_Question_Responses where Playbooks_LibraryID = @Id", new { Id });
+            rules = await Db.QueryAsync<LibraryRuleRow>(
+                "select QuestionID = PlayBooks_Library_QuestionsID, * from {S}.Portal_Library_Rules where Playbooks_LibraryID = @Id", new { Id });
         });
     }
 }
