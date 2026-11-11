@@ -3,7 +3,9 @@
     Athena-CE's identity modules as at release 6.11.9.001, rewritten to the CFG schema (session keys are N'CFG.*'),
     in dependency order. CFGC differences from Athena-CE:
       - LoginCode_Prefix returns 'CFG'
-      - no partner access (GetAccessLevel, User_Access_View): access is your own organisation, plus those below it for Org Admins
+      - no partner access (GetAccessLevel, User_Access_View): access is your own organisation, plus those below it for Org Admins,
+        plus every organisation except CFGC Administration and System for the app admin organisation (Cash for Growth Club,
+        System setting Security / AppAdminOrganisation)
       - no playbooks, workbooks or library: Session_OrgOf, Groups_Manage (no ASSIGN commands), Groups_View, Keywords_Manage,
         Notes_Save and Portal_Record_Notes cover organisations, users and groups only
       - Users_Manage: PortalAdmin only in CFGC Administration
@@ -547,6 +549,30 @@ RETURN
     SELECT OrganisationsID, Depth FROM t;
 GO
 
+---------------------------------------------------------------------------------------------- AdminOrgID / AppAdminOrgID
+-- CFGC Administration: the Portal Admins (the whole system). It has no clients below it.
+CREATE OR ALTER FUNCTION CFG.AdminOrgID ()
+RETURNS nvarchar(20)
+AS
+--[Version 1.0  11/11/26  Rab / Claude
+BEGIN
+    RETURN CFG.GETOrganisationID('GETID', '/CFGC Administration');
+END
+GO
+-- the app admin organisation (Cash for Growth Club; the System setting Security / AppAdminOrganisation holds its company
+-- code): its Org Admins work in every organisation except CFGC Administration and System, and its Users can read them
+CREATE OR ALTER FUNCTION CFG.AppAdminOrgID ()
+RETURNS nvarchar(20)
+AS
+--[Version 1.0  11/11/26  Rab / Claude
+BEGIN
+    DECLARE @Code varchar(80);
+    SELECT TOP 1 @Code = k.kDescription FROM CFG.Keywords k
+    WHERE  k.OrganisationsID = CFG.GETOrganisationID('GETID', '/System') AND k.kCategoryName = 'Security' AND k.kName = 'AppAdminOrganisation';
+    RETURN CASE WHEN NULLIF(TRIM(@Code), '') IS NOT NULL THEN CFG.GETOrganisationID('GETID', TRIM(@Code)) END;
+END
+GO
+
 ---------------------------------------------------------------------------------------------- GetAccessLevel
 ---------------------------------------------------------------------------------------------- 3. access
 CREATE OR ALTER FUNCTION CFG.GetAccessLevel (@inUsersID nvarchar(20), @inOrganisationsID nvarchar(20))
@@ -558,6 +584,8 @@ AS
 --[           their Org Admins), NULL (nothing)
 --[Version 1.1  02/11/26  Rab / Claude  Org Admins have Full access to every organisation below their own
 --[Version 1.2  09/11/26  Rab / Claude  CFGC: no partner grants (Athena-CE only)
+--[Version 1.3  11/11/26  Rab / Claude  the app admin organisation (Cash for Growth Club): Org Admins Full, Users ReadOnly, in
+--[                                     every organisation except CFGC Administration and System
 BEGIN
     DECLARE @UserOrg nvarchar(20), @Role varchar(50);
 
@@ -567,6 +595,11 @@ BEGIN
     WHERE   u.UsersID = @inUsersID AND k.kName = 'Active';
     IF @UserOrg IS NULL RETURN NULL;                      -- unknown or inactive user
     IF @UserOrg = @inOrganisationsID RETURN 'Own';
+
+    IF @UserOrg = CFG.AppAdminOrgID()
+       AND EXISTS (SELECT 1 FROM CFG.Organisations WHERE OrganisationsID = @inOrganisationsID AND oName <> 'System')
+       AND NOT EXISTS (SELECT 1 FROM CFG.Org_Descendants(CFG.AdminOrgID()) d WHERE d.OrganisationsID = @inOrganisationsID)
+        RETURN CASE WHEN @Role IN ('OrgAdmin', 'PortalAdmin') THEN 'Full' ELSE 'ReadOnly' END;
 
     -- the organisation reports into the user's organisation (at any depth)
     IF @Role IN ('OrgAdmin', 'PortalAdmin')
@@ -634,7 +667,10 @@ select      o.OrganisationsID,
                                      where c.OrganisationsID = o.OrganisationsID),
             Children            =   (select count(*) from CFG.Organisations x where x.ParentOrganisationsID = o.OrganisationsID),
             Descendants         =   (select count(*) - 1 from CFG.Org_Descendants(o.OrganisationsID)),
-            Users               =   (select count(*) from CFG.Users u where u.OrganisationsID = o.OrganisationsID)
+            Users               =   (select count(*) from CFG.Users u where u.OrganisationsID = o.OrganisationsID),
+            -- 11/11/26: the Portal Admins' organisation, and the app admin organisation (Cash for Growth Club)
+            IsAdminOrg          =   cast(case when o.OrganisationsID = CFG.AdminOrgID() then 1 else 0 end as bit),
+            IsAppAdminOrg       =   cast(case when o.OrganisationsID = CFG.AppAdminOrgID() then 1 else 0 end as bit)
 from        CFG.Organisations o
 join        lvl l on l.OrganisationsID = o.OrganisationsID
 left join   CFG.Organisations p  on p.OrganisationsID = o.ParentOrganisationsID
@@ -775,11 +811,13 @@ select      u.UsersID,
             LoginCode           =   o.oLoginCode,
             AccessLevel         =   CFG.GetAccessLevel(u.UsersID, o.OrganisationsID),
             Via                 =   case when o.OrganisationsID = u.OrganisationsID then 'Own organisation'
+                                         when u.OrganisationsID = CFG.AppAdminOrgID() then ho.oName + ' admin'
                                          else 'Reports into ' + ho.oName end,
             Expires             =   cast(null as datetime)
 from        CFG.Users           u
 join        CFG.Organisations   ho  on  ho.OrganisationsID = u.OrganisationsID
 join        CFG.Organisations   o   on  o.OrganisationsID in (select d.OrganisationsID from CFG.Org_Descendants(u.OrganisationsID) d)
+                                    or  u.OrganisationsID = CFG.AppAdminOrgID()
 where       CFG.GetAccessLevel(u.UsersID, o.OrganisationsID) is not null
 GO
 
@@ -875,7 +913,14 @@ CREATE OR ALTER VIEW CFG.Portal_Organisations_Tree
 as
 select      t.*,
             AccessLevel = case when cast(SESSION_CONTEXT(N'CFG.RealRole') as varchar(50)) = 'PortalAdmin' then 'Full' else a.AccessLevel end,
-            Via         = case when cast(SESSION_CONTEXT(N'CFG.RealRole') as varchar(50)) = 'PortalAdmin' then 'Portal Admin' else a.Via end
+            Via         = case when cast(SESSION_CONTEXT(N'CFG.RealRole') as varchar(50)) = 'PortalAdmin' then 'Portal Admin' else a.Via end,
+            -- the session organisation's clients: those directly below it; for CFGC Administration and the app admin
+            -- organisation, every organisation at the top of its own tree (CFGC Administration excepted for the app admins)
+            IsClient    = cast(case when t.ParentOrganisationsID = cast(SESSION_CONTEXT(N'CFG.OrgID') as nvarchar(20)) then 1
+                                    when t.Level = 0 and t.OrganisationsID <> cast(SESSION_CONTEXT(N'CFG.OrgID') as nvarchar(20))
+                                         and (   cast(SESSION_CONTEXT(N'CFG.OrgID') as nvarchar(20)) = CFG.AdminOrgID()
+                                              or (cast(SESSION_CONTEXT(N'CFG.OrgID') as nvarchar(20)) = CFG.AppAdminOrgID() and t.IsAdminOrg = 0))
+                                    then 1 else 0 end as bit)
 from        CFG.Organisations_Tree_View t
 left join   CFG.User_Access_View a on a.OrganisationsID = t.OrganisationsID
                                    and a.UsersID = cast(SESSION_CONTEXT(N'CFG.RealUsersID') as nvarchar(20))
@@ -1291,12 +1336,15 @@ END
 
 if @inCmd = 'ADDCHILD' BEGIN
     if @inName is null BEGIN raiserror('Give the organisation a name.', 16, 1); return 1; END
+    -- 11/11/26: CFGC Administration has no clients; a client added by the app admin organisation is its own organisation
+    if @Org = CFG.AdminOrgID() BEGIN raiserror('CFGC Administration has no clients. Add the client from Cash for Growth Club, or as a customer from Organisations.', 16, 1); return 1; END
     if exists (select 1 from CFG.Organisations where oName = @inName) BEGIN raiserror('There is already an organisation called "%s".', 16, 1, @inName); return 1; END
     BEGIN TRAN
         insert into CFG.Organisations (StatusID, oName, oSchemaName, oTypeID, ParentOrganisationsID, oAddress1, oAddress2, oTown, oCounty,
                                        oPostCode, oCountry, oEmail, oWebsite, oNotes, Created, CreatedBy)
         select  CFG.GETKeywordID('GETID', '/System', 'RecordState', 'Active'), @inName, p.oSchemaName,
-                CFG.GETKeywordID('GETID', '/System', 'OrgType', 'Customer'), p.OrganisationsID,
+                CFG.GETKeywordID('GETID', '/System', 'OrgType', 'Customer'),
+                case when p.OrganisationsID = CFG.AppAdminOrgID() then null else p.OrganisationsID end,
                 coalesce(nullif(trim(@inAddress1), ''), 'TBC'), nullif(trim(@inAddress2), ''), nullif(trim(@inTown), ''), nullif(trim(@inCounty), ''),
                 coalesce(nullif(trim(@inPostCode), ''), 'TBC'), coalesce(nullif(trim(@inCountry), ''), p.oCountry, 'United Kingdom'),
                 nullif(trim(@inEmail), ''), nullif(trim(@inWebsite), ''), nullif(trim(@inNotes), ''), @Now, left(@inBy, 20)

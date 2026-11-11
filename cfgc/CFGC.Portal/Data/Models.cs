@@ -95,7 +95,7 @@ public sealed class GroupRow
     public string? Description { get; set; }
     public int? Members { get; set; }
     public string? Responsible { get; set; }
-    public string? Accountable { get; set; }
+    public string? Accountable { get; set; }
 }
 
 public sealed class TaskQRow
@@ -136,6 +136,13 @@ public sealed class OrgTreeRow
     public int Users { get; set; }
     public string? AccessLevel { get; set; }
     public string? Via { get; set; }
+    /// <summary>CFGC Administration (the Portal Admins; no clients below it).</summary>
+    public bool IsAdminOrg { get; set; }
+    /// <summary>The app admin organisation (Cash for Growth Club): its clients are the organisations at the top of their own trees.</summary>
+    public bool IsAppAdminOrg { get; set; }
+    /// <summary>A client of the organisation the session is working in.</summary>
+    public bool IsClient { get; set; }
+    public bool IsOperator => IsAdminOrg || IsAppAdminOrg;
 }
 
 // ---------------------------------------------------------------------------- admin screens (6.11.2.002)
