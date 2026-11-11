@@ -1,10 +1,13 @@
 <MudNavMenu Class="ace-nav" Color="Color.Primary" Bordered="true">
     <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Dashboard">Dashboard</MudNavLink>
+    <MudNavLink Href="/workbooks" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.MenuBook">Workbooks</MudNavLink>
+    <MudNavLink Href="/collections" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.CollectionsBookmark">Collection</MudNavLink>
     <MudNavLink Href="/org" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Business">My organisation</MudNavLink>
 
     @if (IsAdmin)
     {
         <MudNavGroup Title="Admin" Icon="@Icons.Material.Outlined.AdminPanelSettings" Expanded="true">
+            <MudNavLink Href="/library" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.LocalLibrary">Playbook library</MudNavLink>
             <MudNavLink Href="/organisations" Icon="@Icons.Material.Outlined.Domain">Organisations</MudNavLink>
             @if (Role == "PortalAdmin")
             {

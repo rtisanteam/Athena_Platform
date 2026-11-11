@@ -1,0 +1,110 @@
+@page "/collection/{Id}"
+@page "/collection/{Id}/{Tab}"
+@inherits AcePage
+
+<PageTitle>@(collection?.Standard ?? "Collection") · CFGC</PageTitle>
+
+@if (collection is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <PageHeading Title="@collection.Standard" Crumbs="crumbs"
+                 Subtitle="@($"{collection.Organisation} · {collection.Questions} questions · added {collection.Created:d MMM yyyy}")">
+        <Actions>
+            @if (collection.Retired is not null) { <StateChip State="Retired" /> }
+            @if (collection.Retired is null && Session.CanEdit && Session.IsOrgAdmin)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => creating = !creating)">Start a workbook</MudButton>
+            }
+        </Actions>
+    </PageHeading>
+
+    @if (creating)
+    {
+        <MudPaper Outlined="true" Class="pa-4 mb-4">
+            <MudText Typo="Typo.subtitle1" Class="mb-2"><strong>New workbook</strong> from @collection.Standard</MudText>
+            <div class="d-flex gap-3 flex-wrap align-start">
+                <MudTextField @bind-Value="newName" Label="Workbook name" Variant="Variant.Outlined" Style="min-width:280px" />
+                <MudDatePicker @bind-Date="newStart" Label="Starts" Variant="Variant.Outlined" DateFormat="d MMM yyyy" Style="max-width:180px" />
+                <MudDatePicker @bind-Date="newDue" Label="Due" Variant="Variant.Outlined" DateFormat="d MMM yyyy" Style="max-width:180px" />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-2" Disabled="@(saving || string.IsNullOrWhiteSpace(newName))" OnClick="CreateAsync">Create</MudButton>
+                <MudButton Variant="Variant.Text" Class="mt-2" OnClick="@(() => creating = false)">Cancel</MudButton>
+            </div>
+        </MudPaper>
+    }
+
+    <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" Class="ace-tabs"
+             ActivePanelIndex="tabIndex" ActivePanelIndexChanged="TabChanged">
+        <MudTabPanel Text="Questions" BadgeData="@questions.Count" Icon="@Icons.Material.Outlined.Quiz">
+            <QuestionBrowser Questions="questions" Responses="responses" />
+        </MudTabPanel>
+        <MudTabPanel Text="Workbooks" BadgeData="@workbooks.Count" Icon="@Icons.Material.Outlined.FactCheck">
+            <WorkbookGrid Items="workbooks" />
+        </MudTabPanel>
+        <MudTabPanel Text="Notes" Icon="@Icons.Material.Outlined.StickyNote2">
+            <NotesPanel RecordType="Collection" RecordId="@Id" Editable="Session.CanEdit" ShowSave="true" />
+        </MudTabPanel>
+    </MudTabs>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    [Parameter] public string? Tab { get; set; }
+
+    private static readonly string[] Tabs = ["questions", "workbooks", "notes"];
+
+    private CollectionRow? collection;
+    private List<BreadcrumbItem> crumbs = [];
+    private List<QuestionRow> questions = [];
+    private List<ResponseRow> responses = [];
+    private List<WorkbookRow> workbooks = [];
+    private int tabIndex;
+    private bool creating, saving;
+    private string? newName;
+    private DateTime? newStart = DateTime.Today, newDue = DateTime.Today.AddDays(42);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        tabIndex = Math.Max(0, Array.IndexOf(Tabs, Tab?.ToLowerInvariant()));
+        if (collection is null) await LoadAsync(async () =>
+        {
+            collection = await Db.FirstAsync<CollectionRow>("select * from {S}.Portal_Collections where Playbooks_CollectionID = @Id", new { Id });
+            if (collection is null) { Snackbar.Add("That playbook is not in this organisation's collection.", Severity.Warning); Nav.NavigateTo("/collections"); return; }
+            crumbs = [new("Collection", "/collections"), new(collection.Standard, null, true)];
+            questions = await Db.QueryAsync<QuestionRow>(
+                "select QuestionID = PlayBooks_Collection_QuestionsID, * from {S}.Portal_Collection_Questions where Playbooks_CollectionID = @Id order by QuestionOrder", new { Id });
+            responses = await Db.QueryAsync<ResponseRow>(
+                "select QuestionID = PlayBooks_Collection_QuestionsID, * from {S}.Portal_Collection_Question_Responses where Playbooks_CollectionID = @Id", new { Id });
+            await LoadWorkbooksAsync();
+            newName = $"{collection.PlaybookName} {DateTime.Today:MMM yyyy}";
+        });
+    }
+
+    private async Task LoadWorkbooksAsync() =>
+        workbooks = await Db.QueryAsync<WorkbookRow>("select * from {S}.Portal_Workbooks where PlayBooks_CollectionID = @Id order by StartDate desc", new { Id });
+
+    private async Task CreateAsync()
+    {
+        saving = true;
+        string? created = null;
+        await TryAsync(async () =>
+        {
+            await Db.ProcAsync("Playbooks_Library_Catalog_Manage", new { inCmd = "CopyC2W", inParm1 = Id, inParm2 = newName, inStartDate = newStart, inDueDate = newDue });
+            await LoadWorkbooksAsync();
+            created = workbooks.FirstOrDefault(w => w.WorkBookName == newName)?.WorkbooksID;
+        }, "Workbook created.");
+        saving = false;
+        creating = false;
+        if (created is not null) Nav.NavigateTo($"/workbook/{created}");
+    }
+
+    private Task TabChanged(int index)
+    {
+        if (index < 0 || index >= Tabs.Length || !Nav.IsOn($"collection/{Id}", Tabs)) return Task.CompletedTask;
+        tabIndex = index;
+        Nav.NavigateTo(index == 0 ? $"/collection/{Id}" : $"/collection/{Id}/{Tabs[index]}", replace: true);
+        return Task.CompletedTask;
+    }
+}

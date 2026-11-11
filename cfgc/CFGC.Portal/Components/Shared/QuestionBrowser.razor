@@ -1,0 +1,73 @@
+@* Split view for library / collection questions: the list on the left, the selected question's answers and owners on the right. *@
+<div class="ace-split">
+    <MudPaper Outlined="true" Class="ace-split-list">
+        <div class="pa-2 d-flex flex-column gap-2">
+            <MudSelect T="string" @bind-Value="section" Label="Step" Dense="true" Variant="Variant.Outlined" Clearable="true">
+                @foreach (var s in Questions.Select(q => q.Section).Distinct())
+                {
+                    <MudSelectItem T="string" Value="@s">@s</MudSelectItem>
+                }
+            </MudSelect>
+            <MudTextField @bind-Value="search" Placeholder="Search" Margin="Margin.Dense" Immediate="true" Clearable="true" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
+        </div>
+        <MudList T="string" Dense="true" @bind-SelectedValue="selectedId" Class="ace-qlist">
+            @foreach (var q in Visible)
+            {
+                <MudListItem T="string" Value="@q.QuestionID">
+                    <span class="ace-qref">@q.Reference</span> <span class="ace-qtitle">@q.SubSection</span>
+                </MudListItem>
+            }
+        </MudList>
+    </MudPaper>
+
+    <MudPaper Outlined="true" Class="ace-split-detail pa-5">
+        @if (Selected is not { } q)
+        {
+            <MudText Class="ace-muted">Choose a question.</MudText>
+        }
+        else
+        {
+            <div class="ace-record-kind">@q.Section</div>
+            <h2 class="ace-qheading">@q.Reference · @q.SubSection</h2>
+            <p class="ace-qplain">@q.QuestionPlain</p>
+            <details class="ace-details" open>
+                <summary>Full wording and guidance</summary>
+                <p>@q.Question</p>
+                <p class="ace-muted">@q.Guidance</p>
+            </details>
+
+            <MudSimpleTable Dense="true" Bordered="true" Class="mt-3">
+                <tbody>
+                    <tr><th style="width:160px">Group</th><td>@(q.GroupName ?? "—")</td></tr>
+                    <tr><th>Category</th><td>@(q.Categories ?? "—")</td></tr>
+                    <tr><th>Responsible</th><td>@q.Responsible</td></tr>
+                    <tr><th>Accountable</th><td>@q.Accountable</td></tr>
+                </tbody>
+            </MudSimpleTable>
+
+            <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Answers</MudText>
+            <MudSimpleTable Dense="true" Bordered="true">
+                <thead><tr><th>Answer</th><th>Score</th><th>Needs a comment</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Responses.Where(r => r.QuestionID == q.QuestionID).OrderBy(r => r.AnswerOrder))
+                    {
+                        <tr><td>@r.Label</td><td>@(r.Score?.ToString("0") ?? "—")</td><td>@(r.RequiresDetail == true ? "Yes" : "")</td></tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+    </MudPaper>
+</div>
+
+@code {
+    [Parameter] public List<QuestionRow> Questions { get; set; } = [];
+    [Parameter] public List<ResponseRow> Responses { get; set; } = [];
+
+    private string? section, search, selectedId;
+
+    private QuestionRow? Selected => Questions.FirstOrDefault(q => q.QuestionID == selectedId) ?? Visible.FirstOrDefault();
+
+    private IEnumerable<QuestionRow> Visible => Questions
+        .Where(q => section is null || q.Section == section)
+        .Where(q => string.IsNullOrWhiteSpace(search) || $"{q.Reference} {q.SubSection} {q.QuestionPlain}".Contains(search, StringComparison.OrdinalIgnoreCase));
+}

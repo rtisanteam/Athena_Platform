@@ -1,0 +1,358 @@
+@page "/workbook/{Id}"
+@page "/workbook/{Id}/{Tab}"
+@inherits AcePage
+
+<PageTitle>@(workbook?.WorkBookName ?? "Workbook") · CFGC</PageTitle>
+
+@if (workbook is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <PageHeading Title="@workbook.WorkBookName" Crumbs="crumbs"
+                 Subtitle="@($"{workbook.Standard} · {workbook.Organisation} · {workbook.CompletedQuestions} of {workbook.TotalQuestions} answered · due {workbook.DueDate?.ToString("d MMM yyyy") ?? "not set"}")">
+        <Actions><StateChip State="@workbook.WorkbookState" /></Actions>
+    </PageHeading>
+
+    @* the steps of the playbook, as a strip: done, current, still to do *@
+    <div class="cfg-steps">
+        @foreach (var s in sections)
+        {
+            var list = answers.Where(a => a.Section == s).ToList();
+            var done = list.Count(a => a.IsAnswered == true);
+            var css = done == list.Count ? "cfg-step cfg-step-done" : s == CurrentStep ? "cfg-step cfg-step-current" : "cfg-step";
+            <button type="button" class="@(s == selected?.Section ? css + " cfg-step-on" : css)" @onclick="@(() => GoToStep(s))">
+                <span class="cfg-step-name">@s</span>
+                <span class="cfg-step-count">@done / @list.Count</span>
+            </button>
+        }
+    </div>
+
+    <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" Class="ace-tabs"
+             ActivePanelIndex="tabIndex" ActivePanelIndexChanged="TabChanged">
+
+        <MudTabPanel Text="Workbook" BadgeData="@answers.Count(a => a.IsAnswered != true)" BadgeColor="Color.Info" Icon="@Icons.Material.Outlined.MenuBook">
+            <div class="d-flex align-center gap-3 mb-3 flex-wrap">
+                <MudToggleGroup T="string" Value="view" ValueChanged="ViewChanged" Color="Color.Primary" Size="Size.Small" Outlined="true" Class="cfg-view-toggle">
+                    <MudToggleItem Value="@("document")"><MudIcon Icon="@Icons.Material.Outlined.Article" Size="Size.Small" Class="mr-1" />Document</MudToggleItem>
+                    <MudToggleItem Value="@("grid")"><MudIcon Icon="@Icons.Material.Outlined.GridOn" Size="Size.Small" Class="mr-1" />Grid</MudToggleItem>
+                </MudToggleGroup>
+                <MudTextField @bind-Value="search" Placeholder="Search" Margin="Margin.Dense" Immediate="true" Clearable="true" Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search" Style="max-width:260px" />
+                <MudCheckBox T="bool" @bind-Value="openOnly" Label="To answer only" Dense="true" />
+                <MudSpacer />
+                <MudProgressLinear Value="@((double)(workbook.ProgressPct ?? 0))" Color="Color.Secondary" Rounded="true" Style="max-width:200px" />
+                <span class="ace-muted">@($"{workbook.ProgressPct ?? 0:0}%")</span>
+            </div>
+
+            @if (view == "grid")
+            {
+                <div class="@(gridOpen && selected is not null ? "cfg-grid-split" : "")">
+                    <MudPaper Outlined="true" Class="pa-1 cfg-grid">
+                        <MudDataGrid T="AnswerRow" Items="Visible" Dense="true" Hover="true" Striped="true" Bordered="true" FixedHeader="true" Height="calc(100vh - 330px)"
+                                     Groupable="true" GroupExpanded="true" RowClick="@(e => { Select(e.Item.Workbooks_AssignmentsID); gridOpen = true; })"
+                                     RowClassFunc="@((a, _) => gridOpen && a.Workbooks_AssignmentsID == selected?.Workbooks_AssignmentsID ? "ace-row-link cfg-row-on" : "ace-row-link")"
+                                     Virtualize="false" SortMode="SortMode.Single">
+                            <Columns>
+                                <PropertyColumn Property="x => x.Section" Title="Step" Grouping="true" Hidden="true">
+                                    <GroupTemplate><strong>@context.Grouping.Key</strong> <span class="ace-muted ml-2">@context.Grouping.Count(a => a.IsAnswered == true) / @context.Grouping.Count() answered</span></GroupTemplate>
+                                </PropertyColumn>
+                                <TemplateColumn Title="" Sortable="false" CellStyle="width:32px">
+                                    <CellTemplate><MudIcon Size="Size.Small" Icon="@StatusIcon(context.Item)" Color="@StatusColor(context.Item)" /></CellTemplate>
+                                </TemplateColumn>
+                                <PropertyColumn Property="x => x.Reference" Title="Ref" CellStyle="width:56px;font-weight:600" />
+                                <PropertyColumn Property="x => x.Title" Title="Question" />
+                                <TemplateColumn Title="Type" SortBy="@(x => Rule(x).AnswerType)">
+                                    <CellTemplate><span class="cfg-type">@TypeName(context.Item)</span></CellTemplate>
+                                </TemplateColumn>
+                                <TemplateColumn Title="Answer" SortBy="@(x => AnswerText(x))">
+                                    <CellTemplate><span class="@(context.Item.IsAnswered == true ? "" : "ace-muted")">@(context.Item.IsAnswered == true ? AnswerText(context.Item) : "To answer")</span></CellTemplate>
+                                </TemplateColumn>
+                                <TemplateColumn Title="Detail" Sortable="false">
+                                    <CellTemplate><span class="ace-muted cfg-detail">@DetailText(context.Item)</span></CellTemplate>
+                                </TemplateColumn>
+                                <PropertyColumn Property="x => x.AnsweredBy" Title="By" />
+                                <PropertyColumn Property="x => x.AnsweredDate" Title="When" Format="d MMM HH:mm" />
+                            </Columns>
+                        </MudDataGrid>
+                    </MudPaper>
+                    @if (gridOpen && selected is not null)
+                    {
+                        <MudPaper Outlined="true" Class="pa-5 cfg-grid-editor">
+                            <div class="d-flex justify-end" style="margin:-12px -12px 0 0">
+                                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="@(() => gridOpen = false)" title="Close" />
+                            </div>
+                            <AnswerEditor A="selected" R="Rule(selected)" Choices="Choices(selected)" Columns="columns" WorkbookId="@Id" OnSaved="RefreshAsync" OnNext="Next" />
+                        </MudPaper>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="ace-split">
+                    @* left: the contents *@
+                    <MudPaper Outlined="true" Class="ace-split-list">
+                        <MudList T="string" Dense="true" SelectedValue="selected?.Workbooks_AssignmentsID" SelectedValueChanged="Select" Class="ace-qlist">
+                            @foreach (var s in sections)
+                            {
+                                var inStep = Visible.Where(a => a.Section == s).ToList();
+                                if (inStep.Count == 0) continue;
+                                <MudListSubheader Class="cfg-toc-step">@s</MudListSubheader>
+                                @foreach (var a in inStep)
+                                {
+                                    <MudListItem T="string" Value="@a.Workbooks_AssignmentsID">
+                                        <div class="d-flex align-center gap-2">
+                                            <MudIcon Size="Size.Small" Icon="@StatusIcon(a)" Color="@StatusColor(a)" />
+                                            <span class="ace-qref">@a.Reference</span>
+                                            <span class="ace-qtitle">@a.Title</span>
+                                        </div>
+                                    </MudListItem>
+                                }
+                            }
+                        </MudList>
+                    </MudPaper>
+
+                    @* right: the step as a document, the chosen question open for answering *@
+                    <MudPaper Outlined="true" Class="ace-split-detail cfg-doc">
+                        @if (selected is null)
+                        {
+                            <MudText Class="ace-muted pa-5">Choose a question.</MudText>
+                        }
+                        else
+                        {
+                            var step = selected.Section;
+                            var inStep = Visible.Where(a => a.Section == step).ToList();
+                            <div class="cfg-doc-head">
+                                <div class="ace-record-kind">@workbook.Standard</div>
+                                <h2 class="cfg-doc-title">@step</h2>
+                                <div class="ace-muted">@inStep.Count(a => a.IsAnswered == true) of @inStep.Count answered</div>
+                            </div>
+                            @foreach (var a in inStep)
+                            {
+                                if (a.Workbooks_AssignmentsID == selected.Workbooks_AssignmentsID)
+                                {
+                                    <div class="cfg-qblock cfg-qblock-on">
+                                        <AnswerEditor A="selected" R="Rule(selected)" Choices="Choices(selected)" Columns="columns" WorkbookId="@Id" OnSaved="RefreshAsync" OnNext="Next" />
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="cfg-qblock" role="button" tabindex="0" @onclick="@(() => Select(a.Workbooks_AssignmentsID))">
+                                        <div class="d-flex align-start gap-2">
+                                            <span class="ace-qref">@a.Reference</span>
+                                            <div class="flex-grow-1">
+                                                <div class="cfg-qblock-title">@a.Title</div>
+                                                <div class="cfg-qblock-q">@a.QuestionPlain</div>
+                                                <div class="cfg-answer-line">
+                                                    <MudIcon Size="Size.Small" Icon="@StatusIcon(a)" Color="@StatusColor(a)" />
+                                                    @if (a.IsAnswered == true)
+                                                    {
+                                                        <strong>@AnswerText(a)</strong>
+                                                        @if (DetailText(a) is { Length: > 0 } detail) { <span class="ace-muted">· @detail</span> }
+                                                    }
+                                                    else { <span class="ace-muted">To answer · @TypeName(a)</span> }
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                            }
+                            <div class="d-flex pa-4 gap-2">
+                                @if (PrevStep(step) is { } prev)
+                                {
+                                    <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" OnClick="@(() => GoToStep(prev))">@prev</MudButton>
+                                }
+                                <MudSpacer />
+                                @if (NextStep(step) is { } next)
+                                {
+                                    <MudButton Variant="Variant.Text" EndIcon="@Icons.Material.Filled.ArrowForward" OnClick="@(() => GoToStep(next))">@next</MudButton>
+                                }
+                            </div>
+                        }
+                    </MudPaper>
+                </div>
+            }
+        </MudTabPanel>
+
+        <MudTabPanel Text="Data" Icon="@Icons.Material.Outlined.TableChart">
+            @if (tabIndex == 1)
+            {
+                <MudPaper Outlined="true" Class="pa-4">
+                    <MudText Typo="Typo.h6" Class="mb-1">The client's data</MudText>
+                    <MudText Class="ace-muted mb-3">What the Data Harvester holds for @workbook.Organisation: the latest checks, and the rows with their result.</MudText>
+                    <DataPanel ShowRows="true" />
+                    @if (columns.Count > 0)
+                    {
+                        <MudText Typo="Typo.subtitle2" Class="mt-5 mb-1">Column mapping (@columns.FirstOrDefault()?.SourceFileName)</MudText>
+                        <MudSimpleTable Dense="true" Bordered="true">
+                            <thead><tr><th style="width:50px">#</th><th>Column in the file</th><th>Stored as</th><th>Type</th></tr></thead>
+                            <tbody>
+                                @foreach (var c in columns.OrderBy(c => c.SourceColumnNumber))
+                                {
+                                    <tr><td>@c.SourceColumnNumber</td><td>@c.SourceColumnName</td><td><strong>@c.Field</strong></td><td class="ace-muted">@c.FieldType</td></tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                    }
+                </MudPaper>
+            }
+        </MudTabPanel>
+
+        <MudTabPanel Text="Notes" Icon="@Icons.Material.Outlined.StickyNote2">
+            <NotesPanel RecordType="Workbook" RecordId="@Id" Editable="Session.CanEdit" ShowSave="true" />
+        </MudTabPanel>
+    </MudTabs>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    [Parameter] public string? Tab { get; set; }
+    [SupplyParameterFromQuery(Name = "q")] public string? Question { get; set; }
+    [SupplyParameterFromQuery(Name = "view")] public string? View { get; set; }
+
+    private static readonly string[] Tabs = ["workbook", "data", "notes"];
+
+    private WorkbookRow? workbook;
+    private List<BreadcrumbItem> crumbs = [];
+    private List<AnswerRow> answers = [];
+    private List<ChoiceRow> choices = [];
+    private List<DataColumnRow> columns = [];
+    private Dictionary<string, RuleRow> rules = [];
+    private List<string> sections = [];
+    private AnswerRow? selected;
+    private string? search;
+    private string view = "document";
+    private bool openOnly, gridOpen;
+    private int tabIndex;
+
+    private static readonly RuleRow ChoiceRule = new();
+    private RuleRow Rule(AnswerRow a) => a.Workbooks_AssignmentsID is { } id && rules.TryGetValue(id, out var r) ? r : ChoiceRule;
+    private IEnumerable<ChoiceRow> Choices(AnswerRow a) => choices.Where(c => c.Workbooks_AssignmentsID == a.Workbooks_AssignmentsID).OrderBy(c => c.SortOrder);
+    private bool IsMapping(AnswerRow a) => choices.Any(c => c.Workbooks_AssignmentsID == a.Workbooks_AssignmentsID && c.ResponseSet == "ResponseSet_Mapped");
+
+    private IEnumerable<AnswerRow> Visible => answers
+        .Where(a => !openOnly || a.IsAnswered != true || a.Workbooks_AssignmentsID == selected?.Workbooks_AssignmentsID)
+        .Where(a => string.IsNullOrWhiteSpace(search) || $"{a.Reference} {a.Title} {a.QuestionPlain} {a.Answer} {a.AnswerComment}".Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    private string? CurrentStep => answers.FirstOrDefault(a => a.IsAnswered != true)?.Section;
+    private string? PrevStep(string? s) { var i = sections.IndexOf(s ?? ""); return i > 0 ? sections[i - 1] : null; }
+    private string? NextStep(string? s) { var i = sections.IndexOf(s ?? ""); return i >= 0 && i + 1 < sections.Count ? sections[i + 1] : null; }
+
+    // ---- how an answer reads
+    private string TypeName(AnswerRow a) => Rule(a).AnswerType switch
+    {
+        "Choice" when IsMapping(a) => "Mapping",
+        "Choice" => "Choice",
+        "Action" => "System step",
+        var t => t
+    };
+
+    private string AnswerText(AnswerRow a)
+    {
+        var r = Rule(a);
+        return r.AnswerType switch
+        {
+            "Number" when r.AnswerNumber is { } n => $"{n:N0} {r.Unit}".Trim(),
+            "Text" or "Date" => a.AnswerComment ?? "",
+            "Document" => r.AnswerFileName ?? a.Answer ?? "",
+            "Choice" when IsMapping(a) && a.Answer == "Mapped" => $"→ {a.AnswerComment}",
+            _ => a.Answer ?? ""
+        };
+    }
+
+    private string? DetailText(AnswerRow a)
+    {
+        if (a.IsAnswered != true) return null;
+        var r = Rule(a);
+        return r.AnswerType switch
+        {
+            "Text" or "Date" or "Document" => null,
+            "Number" => NumberComment(a, r),
+            "Choice" when IsMapping(a) && a.Answer == "Mapped" => null,
+            _ => a.AnswerComment
+        };
+    }
+
+    // a number's stored comment starts with the number itself ("4850000 GBP. From the accounts"), which is shown already
+    private static string? NumberComment(AnswerRow a, RuleRow r)
+    {
+        var c = a.AnswerComment ?? "";
+        var lead = $"{r.AnswerNumber:0.##} {r.Unit}".Trim();
+        if (c.StartsWith(lead)) c = c[lead.Length..].TrimStart('.', ' ');
+        return c.Length == 0 ? null : c;
+    }
+
+    private static string StatusIcon(AnswerRow a) => a.IsAnswered != true ? Icons.Material.Outlined.Circle
+        : a.Score >= 100 ? Icons.Material.Filled.CheckCircle : a.Score > 0 ? Icons.Material.Filled.Adjust : Icons.Material.Filled.Cancel;
+    private static Color StatusColor(AnswerRow a) => a.IsAnswered != true ? Color.Default
+        : a.Score >= 100 ? Color.Success : a.Score > 0 ? Color.Warning : Color.Error;
+
+    // ---- loading
+    protected override async Task OnParametersSetAsync()
+    {
+        tabIndex = Math.Max(0, Array.IndexOf(Tabs, Tab?.ToLowerInvariant()));
+        if (View is "grid" or "document") view = View;
+        if (workbook is null) await LoadAsync(LoadWorkbookAsync);
+    }
+
+    private async Task LoadWorkbookAsync()
+    {
+        workbook = await Db.FirstAsync<WorkbookRow>("select * from {S}.Portal_Workbooks where WorkbooksID = @Id", new { Id });
+        if (workbook is null) { Snackbar.Add("That workbook is not in this organisation.", Severity.Warning); Nav.NavigateTo("/workbooks"); return; }
+        crumbs = [new("Workbooks", "/workbooks"), new(workbook.WorkBookName ?? "", null, true)];
+        await LoadAnswersAsync();
+        choices = await Db.QueryAsync<ChoiceRow>("select * from {S}.Portal_Workbooks_Choices where WorkbooksID = @Id", new { Id });
+        columns = await Db.QueryAsync<DataColumnRow>("select * from {S}.Portal_Data_Columns where ForDataHub = 1 order by SourceColumnNumber");
+        Select(answers.FirstOrDefault(a => a.Workbooks_AssignmentsID == Question)?.Workbooks_AssignmentsID
+               ?? answers.FirstOrDefault(a => a.IsAnswered != true)?.Workbooks_AssignmentsID
+               ?? answers.FirstOrDefault()?.Workbooks_AssignmentsID);
+    }
+
+    private async Task LoadAnswersAsync()
+    {
+        answers = await Db.QueryAsync<AnswerRow>("select * from {S}.Portal_Workbooks_Answers where WorkbooksID = @Id order by QuestionOrder", new { Id });
+        rules = (await Db.QueryAsync<RuleRow>("select * from {S}.Portal_Workbooks_Rules where WorkbooksID = @Id", new { Id }))
+                .Where(r => r.Workbooks_AssignmentsID is not null).ToDictionary(r => r.Workbooks_AssignmentsID!);
+        sections = answers.Select(a => a.Section ?? "").Distinct().ToList();
+    }
+
+    private async Task RefreshAsync()
+    {
+        var current = selected?.Workbooks_AssignmentsID;
+        workbook = await Db.FirstAsync<WorkbookRow>("select * from {S}.Portal_Workbooks where WorkbooksID = @Id", new { Id }) ?? workbook;
+        await LoadAnswersAsync();
+        selected = answers.FirstOrDefault(a => a.Workbooks_AssignmentsID == current);
+    }
+
+    private void Select(string? assignmentId) => selected = answers.FirstOrDefault(a => a.Workbooks_AssignmentsID == assignmentId);
+
+    private void GoToStep(string step)
+    {
+        var inStep = answers.Where(a => a.Section == step).ToList();
+        Select((inStep.FirstOrDefault(a => a.IsAnswered != true) ?? inStep.FirstOrDefault())?.Workbooks_AssignmentsID);
+        if (tabIndex != 0) TabChanged(0);
+    }
+
+    private void Next()
+    {
+        var list = Visible.ToList();
+        var i = list.FindIndex(a => a.Workbooks_AssignmentsID == selected?.Workbooks_AssignmentsID);
+        if (i >= 0 && i + 1 < list.Count) Select(list[i + 1].Workbooks_AssignmentsID);
+    }
+
+    private void ViewChanged(string v)
+    {
+        view = v;
+        Nav.NavigateTo(Nav.GetUriWithQueryParameter("view", v == "grid" ? "grid" : null), replace: true);
+    }
+
+    private Task TabChanged(int index)
+    {
+        if (index < 0 || index >= Tabs.Length || !Nav.IsOn($"workbook/{Id}", Tabs)) return Task.CompletedTask;
+        tabIndex = index;
+        var path = index == 0 ? $"/workbook/{Id}" : $"/workbook/{Id}/{Tabs[index]}";
+        Nav.NavigateTo(view == "grid" ? $"{path}?view=grid" : path, replace: true);
+        return Task.CompletedTask;
+    }
+}

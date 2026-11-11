@@ -31,7 +31,8 @@ $here  = $PSScriptRoot
 $logs  = Join-Path $here '..\logs'
 New-Item -ItemType Directory -Force $logs | Out-Null
 $log   = Join-Path $logs ("build_cfg_{0:yyyyMMdd_HHmmss}.log" -f (Get-Date))
-$steps = '01_CFG_identity_tables.sql', '02_CFG_identity_modules.sql', '03_CFG_identity_seed.sql', '04_CFG_demo_people.sql', '05_CFG_cfgc_structure.sql', '10_CFG_dhs_validation.sql'
+$steps = '01_CFG_identity_tables.sql', '02_CFG_identity_modules.sql', '03_CFG_identity_seed.sql', '04_CFG_demo_people.sql', '05_CFG_cfgc_structure.sql', '10_CFG_dhs_validation.sql',
+          '20_CFG_playbooks_tables.sql', '21_CFG_playbooks_modules.sql', '22_CFG_load_ar_model.sql', '23_CFG_portal_data_views.sql'
 
 $oldPwd = $env:SQLCMDPASSWORD
 if ($Password) { $env:SQLCMDPASSWORD = $Password }

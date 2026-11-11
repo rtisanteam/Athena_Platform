@@ -1,0 +1,168 @@
+@* The organisation's data in the Data Harvester, read only: the latest validation run (counts and rules) and, optionally,
+   the rows with their validation result. In the demo, accepting a rejected row is shown but not saved. *@
+@inherits AcePage
+
+@if (summary is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (summary.Count == 0)
+{
+    <MudAlert Severity="Severity.Info" Dense="true">No data has been imported and checked for @Session.Current?.Organisation yet.</MudAlert>
+}
+else
+{
+    <div class="cfg-stats">
+        <div class="cfg-stat"><div class="cfg-stat-value">@Count("Checked")</div><div class="cfg-stat-label">rows checked</div></div>
+        <div class="cfg-stat cfg-stat-bad"><div class="cfg-stat-value">@Count("Rejected")</div><div class="cfg-stat-label">rejected</div></div>
+        <div class="cfg-stat cfg-stat-warn"><div class="cfg-stat-value">@Count("Warned")</div><div class="cfg-stat-label">warned</div></div>
+        <div class="cfg-stat cfg-stat-good"><div class="cfg-stat-value">@Count("Passed")</div><div class="cfg-stat-label">passed</div></div>
+        @if (summary[0].RowsLoaded is { } loaded)
+        {
+            <div class="cfg-stat"><div class="cfg-stat-value">@loaded.ToString("N0")</div><div class="cfg-stat-label">loaded @summary[0].LoadedDate?.ToString("d MMM")</div></div>
+        }
+    </div>
+    <MudText Typo="Typo.caption" Class="ace-muted d-block mb-2">
+        Checked @summary[0].ProcessDate?.ToString("d MMM yyyy HH:mm") · data set @summary[0].ReportType
+    </MudText>
+
+    <div class="cfg-scroll-x mb-3"><MudSimpleTable Dense="true" Bordered="true" Hover="true">
+        <thead><tr><th style="width:70px">Rule</th><th>Check</th><th style="width:110px">On finding</th><th style="width:90px" class="text-right">Rows</th><th>Detail</th></tr></thead>
+        <tbody>
+            @foreach (var r in rules)
+            {
+                <tr class="@(ShowRows && r.RowsCounted > 0 ? "ace-row-link" : "")" @onclick="@(() => FilterRule(r))">
+                    <td><strong>@r.RuleCode</strong></td>
+                    <td>@r.RuleName</td>
+                    <td><MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@(r.OnDetection == "Reject" ? Color.Error : Color.Warning)">@r.OnDetection</MudChip></td>
+                    <td class="text-right">@(r.RowsCounted == 0 ? "—" : r.RowsCounted?.ToString("N0"))</td>
+                    <td class="ace-muted">@r.Comments</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable></div>
+
+    @if (ShowRows)
+    {
+        <div class="d-flex gap-3 align-center flex-wrap mb-2">
+            <MudSelect T="string" Value="status" ValueChanged="StatusChanged" Label="Rows" Dense="true" Variant="Variant.Outlined" Style="max-width:200px">
+                <MudSelectItem T="string" Value="@("Flagged")">Rejected and warned</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Rejected")">Rejected</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Warned")">Warned</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Passed")">Passed</MudSelectItem>
+            </MudSelect>
+            <MudSelect T="string" Value="rule" ValueChanged="RuleChanged" Label="Rule" Dense="true" Variant="Variant.Outlined" Clearable="true" Style="max-width:320px">
+                @foreach (var r in rules.Where(r => r.RowsCounted > 0))
+                {
+                    <MudSelectItem T="string" Value="@r.RuleCode">@r.RuleCode @r.RuleName</MudSelectItem>
+                }
+            </MudSelect>
+            <MudTextField T="string" Value="search" ValueChanged="SearchChanged" Placeholder="Invoice or customer" Margin="Margin.Dense" Clearable="true"
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="400" Style="max-width:260px" />
+            <MudSpacer />
+            @if (AllowAccept && accepted.Count > 0)
+            {
+                <MudChip T="string" Color="Color.Success" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Check">
+                    @accepted.Count rejected row(s) accepted to load
+                </MudChip>
+            }
+        </div>
+        <MudDataGrid T="DataRowRow" Items="rows" Dense="true" Hover="true" Loading="rowsLoading" FixedHeader="true" Height="440px" Class="cfg-rows">
+            <Columns>
+                @if (AllowAccept)
+                {
+                    <TemplateColumn Title="Load" Sortable="false">
+                        <CellTemplate>
+                            @if (context.Item.DataValidationStatus == "Rejected")
+                            {
+                                <MudCheckBox T="bool" Dense="true" Size="Size.Small" Disabled="!Session.CanEdit"
+                                             Value="@accepted.Contains(Key(context.Item))" ValueChanged="@(v => Accept(context.Item, v))" />
+                            }
+                        </CellTemplate>
+                    </TemplateColumn>
+                }
+                <TemplateColumn Title="Result">
+                    <CellTemplate>
+                        @if (context.Item.DataValidationStatus is { Length: > 0 } st)
+                        {
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@(st == "Rejected" ? Color.Error : Color.Warning)">@st</MudChip>
+                        }
+                        else { <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Success">Passed</MudChip> }
+                    </CellTemplate>
+                </TemplateColumn>
+                <PropertyColumn Property="x => x.DataValidation" Title="Why" CellClass="cfg-why" />
+                <PropertyColumn Property="x => x.Invoice_Number" Title="Invoice" />
+                <PropertyColumn Property="x => x.Customer_Name" Title="Customer" />
+                <PropertyColumn Property="x => x.CustomerID" Title="Customer ID" />
+                <PropertyColumn Property="x => x.Invoice_Currency" Title="Cur." />
+                <PropertyColumn Property="x => x.Invoice_Value" Title="Value" CellClass="text-right" />
+                <PropertyColumn Property="x => x.Invoice_Date" Title="Invoiced" />
+                <PropertyColumn Property="x => x.Due_Date" Title="Due" />
+                <PropertyColumn Property="x => x.Payment_Date" Title="Paid" />
+                <PropertyColumn Property="x => x.Country" Title="Country" />
+            </Columns>
+            <NoRecordsContent>No rows match.</NoRecordsContent>
+            <PagerContent><MudDataGridPager T="DataRowRow" PageSizeOptions="[25, 50, 100]" /></PagerContent>
+        </MudDataGrid>
+        <MudText Typo="Typo.caption" Class="ace-muted">Showing up to 500 rows. @(AllowAccept ? "Demo: accepting a rejected row is not saved yet." : "")</MudText>
+    }
+}
+
+@code {
+    [Parameter] public bool ShowRows { get; set; }
+    [Parameter] public bool AllowAccept { get; set; }
+
+    private List<DataValidationRow>? summary;
+    private List<DataValidationRow> rules = [];
+    private List<DataRowRow> rows = [];
+    private readonly HashSet<string> accepted = [];
+    private string status = "Flagged";
+    private string? rule, search;
+    private bool rowsLoading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await TryAsync(async () =>
+        {
+            var all = await Db.QueryAsync<DataValidationRow>("select * from {S}.Portal_Data_Validation order by SortOrder, RuleCode");
+            summary = all.Where(r => r.Step == "Summary").ToList();
+            rules = all.Where(r => r.Step == "Rule").ToList();
+        });
+        summary ??= [];
+        if (ShowRows && summary.Count > 0) await LoadRowsAsync();
+    }
+
+    private string Count(string what) => summary?.FirstOrDefault(s => s.RuleCode == what)?.RowsCounted?.ToString("N0") ?? "0";
+
+    private async Task LoadRowsAsync()
+    {
+        rowsLoading = true;
+        await TryAsync(async () => rows = await Db.QueryAsync<DataRowRow>("""
+            select top (500) DataValidationStatus, DataValidation, Invoice_Number, CustomerID, Customer_Name, Country, Region,
+                   Invoice_Currency, Invoice_Value, Invoice_Date, Due_Date, Payment_Date, Terms_of_Payment, Payment_Method
+            from   {S}.Portal_Data_Rows
+            where  (   (@Status = 'Flagged' and DataValidationStatus in ('Rejected', 'Warned'))
+                    or (@Status = 'Passed'  and isnull(DataValidationStatus, '') = '')
+                    or  DataValidationStatus = @Status)
+              and  (@Rule is null or charindex(concat('[', @Rule, ']'), DataValidation) > 0)
+              and  (@Search is null or Invoice_Number like concat('%', @Search, '%') or Customer_Name like concat('%', @Search, '%') or CustomerID = @Search)
+            order by case DataValidationStatus when 'Rejected' then 0 when 'Warned' then 1 else 2 end
+            """, new { Status = status, Rule = rule, Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim() }));
+        rowsLoading = false;
+    }
+
+    private async Task StatusChanged(string v) { status = v; await LoadRowsAsync(); }
+    private async Task RuleChanged(string? v) { rule = v; await LoadRowsAsync(); }
+    private async Task SearchChanged(string? v) { search = v; await LoadRowsAsync(); }
+
+    private async Task FilterRule(DataValidationRow r)
+    {
+        if (!ShowRows || r.RowsCounted is null or 0) return;
+        rule = r.RuleCode;
+        status = r.OnDetection == "Reject" ? "Rejected" : "Warned";
+        await LoadRowsAsync();
+    }
+
+    private static string Key(DataRowRow r) => $"{r.Invoice_Number}|{r.CustomerID}|{r.Invoice_Date}|{r.Invoice_Value}";
+    private void Accept(DataRowRow r, bool on) { if (on) accepted.Add(Key(r)); else accepted.Remove(Key(r)); }
+}

@@ -9,8 +9,14 @@ CFGC (Cash for Growth Club) runs on the same platform as Athena-CE: business log
 | `01_CFG_identity_tables.sql` | Sign-in, people, groups and task queue tables, generated from Athena-CE's (same fields), with `Transactions_` archives |
 | `02_CFG_identity_modules.sql` | Athena-CE's identity functions, views and procedures, rewritten to `CFG` (differences listed at the top of the script) |
 | `03_CFG_identity_seed.sql` | Settings, permissions, audit triggers, company codes, the organisations and the super admins |
+| `04_CFG_demo_people.sql` | A Finance Director and a Credit Controller for each demo client, with sign-ins |
+| `05_CFG_cfgc_structure.sql` | Cash for Growth Club, the clients below it, the Nova Forge offices, Nick and Rab as its Org Admins |
 | `10_CFG_dhs_validation.sql` | Data Harvester validation: the rules table (`DHS_ConfigValidationRules`), the checks run by `DHS_BuildDataValidation`, the named raw-data views, the counts (`DHS_LogValidation`), and the changes to `DHS_DataStoreBuild`, `DHS_DataStoreLoad` and `DHS_ImportFile` |
-| `build_cfg.ps1` | Runs 01–03 and 10 in order. Safe to run again. |
+| `20_CFG_playbooks_tables.sql` | The playbook tables: library, collection, workbook (questions, answers, categories, workflows, rules), with `Transactions_` archives and audit triggers |
+| `21_CFG_playbooks_modules.sql` | Athena-CE's playbook engine rewritten to `CFG` (copy library → collection → workbook, answering, the views), plus CFGC's answer kinds: text, date, action, review, column mapping, sign-off |
+| `22_CFG_load_ar_model.sql` | The **Accounts Receivable Model** master playbook (46 questions, 7 steps) in Cash for Growth Club's library; for the demo, Nova Forge's collection and the workbook "AR review Q4 2026", answered up to step 4.1 |
+| `23_CFG_portal_data_views.sql` | The Data Harvester in the portal, read only: the latest validation counts, the client's columns and the rows with their result (`Portal_Data_*`), and the library list |
+| `build_cfg.ps1` | Runs them all in order. Safe to run again. |
 
 ### Running the build
 
@@ -32,12 +38,15 @@ Every CFGC company code starts with `CFG` (Athena-CE `ACE`, QwikWins `QWK`, Locu
 | Organisation | Code | Reports into |
 |---|---|---|
 | CFGC Administration | CFGAdmin | (top) |
-| Nova Forge | CFGNova | CFGC Administration |
-| Seismic | CFGSeismic | CFGC Administration |
-| EXN | CFGEXN | CFGC Administration |
+| Cash for Growth Club | CFGClub | CFGC Administration |
+| Nova Forge | CFGNova | Cash for Growth Club |
+| Nova Forge Spain | CFGNovaES | Nova Forge |
+| Nova Forge USA | CFGNovaUS | Nova Forge |
+| Seismic | CFGSeismic | Cash for Growth Club |
+| EXN | CFGEXN | Cash for Growth Club |
 | System | CFGSys | (internal) |
 
-Super admins (Portal Admin, in CFGC Administration): Rab Bassi (`rbassi`) and Nick Wright (`nwright`).
+Portal Admin (CFGC Administration): Rab Bassi (`rbassi`). Org Admins of Cash for Growth Club, with access to every client: Nick Wright (`nwright`) and Rab Bassi (`rbassi`).
 
 ## Sign-ins
 
@@ -47,6 +56,19 @@ People have no sign-in until one is created for them. Once the build has run wit
 EXEC CFG.Logins_Manage 'CREATE', @inOrg = 'CFGADMIN', @inUser = 'rab@rtisan.co.uk';
 EXEC CFG.Logins_SetPassword 'CFGADMIN', 'rbassi', @inPassword = N'<temporary password>', @inMustChange = 1;
 ```
+
+## Playbooks
+
+Cash for Growth Club owns the master **library**. A playbook is copied into a client's **collection**, and each piece of work on it is a **workbook**:
+
+```sql
+EXEC CFG.Playbooks_Library_Catalog_Manage 'CopyL2C', @inParm1 = '<Playbooks_LibraryID>', @inParm2 = '/Nova Forge', @inTitle = 'Accounts Receivable Model';
+EXEC CFG.Playbooks_Library_Catalog_Manage 'CopyC2W', @inParm1 = '<Playbooks_CollectionID>', @inParm2 = 'AR review Q4 2026', @inStartDate = '2026-11-02', @inDueDate = '2026-12-18';
+```
+
+In the portal a workbook can be read as a **document** (one step at a time, the chosen question open for answering) or as a **grid** (every question in rows, grouped by step, with the answer beside the selected one). In the demo, uploading a file keeps only its name, and the system steps (import, checks, load) show their progress and then read the results already in the Data Harvester.
+
+An organisation's data set is found by name for now: Nova Forge → `Nova_Forge_AR`. After a new data set is imported, run `EXEC CFG.Data_Rows_View_Build` so its rows appear.
 
 ## Data Harvester
 

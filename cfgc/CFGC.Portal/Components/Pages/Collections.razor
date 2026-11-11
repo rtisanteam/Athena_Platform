@@ -1,0 +1,17 @@
+@page "/collections"
+@inherits AcePage
+
+<PageTitle>Collection · CFGC</PageTitle>
+
+<PageHeading Title="Collection" Subtitle="The playbooks selected for this organisation. Open one to start a workbook." />
+
+<MudPaper Outlined="true" Class="pa-2">
+    <CollectionGrid Items="collections" Loading="Loading" />
+</MudPaper>
+
+@code {
+    private List<CollectionRow> collections = [];
+
+    protected override Task OnInitializedAsync() => LoadAsync(async () =>
+        collections = await Db.QueryAsync<CollectionRow>("select * from {S}.Portal_Collections order by Retired, Title"));
+}
