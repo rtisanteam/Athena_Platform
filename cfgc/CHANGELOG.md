@@ -1,5 +1,13 @@
 # CFGC changelog
 
+## 6.11.11.002 (11 November 2026)
+
+**The Cash for Growth Club structure** (`sql/cfg/05_CFG_cfgc_structure.sql`):
+
+- EXN, Nova Forge and Seismic now report into **Cash for Growth Club**. Nova Forge has two demo offices below it: **Nova Forge Spain** (`CFGNovaES`) and **Nova Forge USA** (`CFGNovaUS`).
+- **Nick Wright** moved from CFGC Administration to Cash for Growth Club as **Org Admin**: full access to every client and office, and can view as their people. His user ID and password are unchanged; his company code is now `CFGClub`.
+- **Rab Bassi** has a second account in Cash for Growth Club (Org Admin, `CFGClub` / `rbassi`), alongside his Portal Admin account in CFGC Administration.
+
 ## 6.11.11.001 (11 November 2026)
 
 - **New organisation: Cash for Growth Club** (`CFGClub`, Admin, under CFGC Administration). It will own the master library of playbooks. Logo: the Cash for Growth Club logo.

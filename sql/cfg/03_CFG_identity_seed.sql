@@ -10,7 +10,7 @@
     5. Company codes start with CFG: the System organisation becomes CFGSYS; a CHECK constraint refuses any other prefix
     6. Organisations: CFGC Administration (CFGADMIN) with the demo clients below it -
        Nova Forge (CFGNOVA), Seismic (CFGSEISMIC), EXN (CFGEXN)
-    7. Super admins (PortalAdmin) in CFGC Administration: Rab Bassi and Nick Wright.
+    7. Super admin (PortalAdmin) in CFGC Administration: Rab Bassi (Nick Wright: see 05_CFG_cfgc_structure.sql).
     8. Logos: the CFGC logo for CFGC Administration, a simple one for each demo client (static files in the portal).
        Sign-ins (logins and passwords) are created separately - see README.md.
     (0. first repairs the seed rows that were copied from ACE with ACE's IDs.)
@@ -172,8 +172,8 @@ GO
 
 ---------------------------------------------------------------------------------------------- 7. super admins
 DECLARE @admins TABLE (First varchar(50), Last varchar(50), Email varchar(100), Job varchar(100));
-INSERT @admins VALUES ('Rab',  'Bassi',  'rab@rtisan.co.uk',                  'Director'),
-                      ('Nick', 'Wright', 'nick@supplychainexcellence.co.uk',  NULL);
+INSERT @admins VALUES ('Rab',  'Bassi',  'rab@rtisan.co.uk',                  'Director');
+-- Nick Wright is an Org Admin in Cash for Growth Club (05_CFG_cfgc_structure.sql)
 
 DECLARE @f varchar(50), @l varchar(50), @e varchar(100), @j varchar(100);
 DECLARE ad CURSOR LOCAL FAST_FORWARD FOR SELECT First, Last, Email, Job FROM @admins;
