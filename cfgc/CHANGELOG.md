@@ -1,5 +1,10 @@
 # CFGC changelog
 
+## 6.11.11.001 (11 November 2026)
+
+- **New organisation: Cash for Growth Club** (`CFGClub`, Admin, under CFGC Administration). It will own the master library of playbooks. Logo: the Cash for Growth Club logo.
+- **Demo client people** (`sql/cfg/04_CFG_demo_people.sql`): a Finance Director (Org Admin) and a Credit Controller (User) for each of EXN, Nova Forge and Seismic, with sign-ins. Temporary passwords are given privately, never in a script.
+
 ## 6.11.10.002 (10 November 2026)
 
 - **Rule 3.00 (due date before invoice date) no longer applies to negative values**: credit notes are due before they are raised. Rules can now have an **"unless" condition** (`UnlessCheckTypeID`, `UnlessField1`) that exempts a row when it is true, and there is a new **Negative** check type.

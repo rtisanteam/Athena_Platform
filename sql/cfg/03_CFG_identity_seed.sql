@@ -163,6 +163,11 @@ IF CFG.GETOrganisationID('GETID', '/Seismic') IS NULL
 IF CFG.GETOrganisationID('GETID', '/EXN') IS NULL
     EXEC CFG.Organisations_Manage 'ADD', @inName = 'EXN', @inType = 'Customer', @inSchema = 'CFG', @inCode = 'CFGEXN',
          @inParent = '/CFGC Administration', @inNotes = 'Demo client.';
+-- 11 Nov 2026: the Cash for Growth Club business - owns the master library of playbooks
+IF CFG.GETOrganisationID('GETID', '/Cash for Growth Club') IS NULL
+    EXEC CFG.Organisations_Manage 'ADD', @inName = 'Cash for Growth Club', @inType = 'Admin', @inSchema = 'CFG', @inCode = 'CFGCLUB',
+         @inParent = '/CFGC Administration',
+         @inNotes = 'Cash for Growth Club (CFGC): owns the master library of playbooks (e.g. the Accounts Receivable Model).';
 GO
 
 ---------------------------------------------------------------------------------------------- 7. super admins
@@ -192,7 +197,7 @@ GO
 ---------------------------------------------------------------------------------------------- 8. logos (only where none is set)
 UPDATE o SET oLogoPath = l.LogoPath, Modified = GETDATE(), ModifiedBy = 'System'
 FROM   CFG.Organisations o
-JOIN   (VALUES ('CFGADMIN', '/images/cfgc-logo.png'), ('CFGNOVA', '/images/orgs/cfgnova.svg'),
+JOIN   (VALUES ('CFGADMIN', '/images/cfgc-logo.png'), ('CFGCLUB', '/images/cfgc-logo.png'), ('CFGNOVA', '/images/orgs/cfgnova.svg'),
                ('CFGSEISMIC', '/images/orgs/cfgseismic.svg'), ('CFGEXN', '/images/orgs/cfgexn.svg')) l (Code, LogoPath)
        ON l.Code = o.oLoginCode
 WHERE  ISNULL(o.oLogoPath, '') = '';
