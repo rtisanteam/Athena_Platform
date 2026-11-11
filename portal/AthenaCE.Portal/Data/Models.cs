@@ -297,6 +297,24 @@ public sealed class QuestionRow
     public string? InclusionJustification { get; set; }
 }
 
+/// <summary>A library question's rule: the kind of answer, unit, targets and impact (Portal_Library_Rules, script 44).</summary>
+public sealed class LibraryRuleRow
+{
+    public string? QuestionID { get; set; }
+    public string? Reference { get; set; }
+    public string? AnswerType { get; set; }
+    public string? ParentReference { get; set; }
+    public string? Unit { get; set; }
+    public string? Direction { get; set; }
+    public decimal? PassValue { get; set; }
+    public decimal? WarnValue { get; set; }
+    public decimal? MinValue { get; set; }
+    public decimal? MaxValue { get; set; }
+    public string? EvidenceType { get; set; }
+    public string? Impact { get; set; }
+    public string? RiskStatement { get; set; }
+}
+
 public sealed class ResponseRow
 {
     public string? QuestionID { get; set; }
