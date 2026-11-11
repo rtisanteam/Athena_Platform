@@ -1,5 +1,27 @@
 # Changelog
 
+## 6.11.11.002 (11 November 2026)
+
+**Risk register** (`sql/45_ACE_risk_register.sql`), built as a playbook: each risk is a workbook of the new **Risk Register** playbook (free in the library store, published by AthenaCE), so assigning, answering, notes and history work as for any workbook. It follows ISO/IEC 27001 6.1.2, 6.1.3 and 8.2.
+
+- **The playbook:** 15 questions in five steps.
+  1. **Identify the risk:** what kind, what is affected, C/I/A, owner.
+  2. **Assess before controls:** likelihood and impact, 1 to 5.
+  3. **Treat the risk:** existing controls, treatment decision (reduce, accept, avoid, transfer), and how far the actions have got.
+  4. **Residual risk:** likelihood and impact now, and the owner's acceptance.
+  5. **Monitor:** status, trend, incidents and near misses.
+- **Scoring:** score = likelihood × impact. 1–4 is Low, 5–9 Medium, 10–16 High and 20–25 Critical.
+- **Mapping to the workbook:** the workbook name is the risk's title, its start date is when the risk was identified, its due date is the next review, and its notes are the review journal.
+- **Risk register page** (`/risks`, in the menu):
+  - **Stat tiles:** open risks, high or critical now, reviews overdue, and actions not finished.
+  - **Register:** an Excel-style grid with the ratings before and after treatment, the owner, treatment, status, trend and next review (overdue in red). You can search it, filter it, include closed risks and download it for Excel. Selecting a risk opens its workbook.
+  - **Heat map:** 5 × 5, before controls or now. Selecting a square lists its risks.
+  - **Review log.**
+- **Log a risk:** anyone who can edit can log one, not only Org Admins. The first time, the Risk Register playbook is added to the organisation's collections. After logging, the risk's workbook opens so it can be described and scored.
+- **Record a review:** this takes a snapshot of the scores, status and trend for the review log, sets the next review (1, 3, 6 or 12 months are suggested, by rating), and adds the note to the risk's journal.
+- **Database:** `ACE.Risk_Manage` (`LOG`, `REVIEWED`), `ACE.Risk_Reviews`, `Risk_Register_View` / `Portal_Risk_Register` and `Risk_Reviews_View` / `Portal_Risk_Reviews`. `Session_Check` 1.2 lets `Risk_Manage LOG` use the store's copy steps for the session's own organisation, once it has checked the user can edit.
+- **Demo:** six risks for ACE-DemoClient, with earlier reviews. One of them (R-002, ransomware) is overdue for review.
+
 ## 6.11.11.001 (11 November 2026)
 
 **Grid view of a playbook in the store.** On a playbook's **Questions** tab, a **Document / Grid** toggle (`?view=grid`). Grid shows the playbook as spreadsheet-style tabs:
