@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.11.11.001 (11 November 2026)
+
+**Grid view of a playbook in the store.** On a playbook's **Questions** tab, a **Document / Grid** toggle (`?view=grid`). Grid shows the playbook as spreadsheet-style tabs:
+
+- **Questions**: step, reference, title, question, kind of answer, number of answers, group, category, RACI owners, full wording and guidance.
+- **Answers**: every answer option with its score, whether it needs a comment, and its answer set.
+- **Rules**: kind of answer, unit, direction, pass/warn/min/max values, evidence, impact and risk.
+
+Columns sort, filter and resize; the step and search filters apply to every tab; **Download for Excel** saves the open tab as a CSV. New views `Library_Rules_View` / `Portal_Library_Rules` (`sql/44_ACE_library_rules_view.sql`). The same grid as CFGC 6.11.11.005.
+
 ## 6.11.9.003 (9 November 2026)
 
 **Fix: the background task queue was not running.** The always-on portal runs with the Development settings (for its user secrets), and those switch the task worker off, so the daily session and task purges had not run since 1 November. `portal/tools/start-portal.ps1` now turns the worker on for the always-on copy (`Worker__Enabled=true`); development previews still leave it off.

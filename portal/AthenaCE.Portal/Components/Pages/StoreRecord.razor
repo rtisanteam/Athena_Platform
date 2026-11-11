@@ -60,7 +60,18 @@ else
             }
             else
             {
-                <QuestionBrowser Questions="questions" Responses="responses" />
+                <MudToggleGroup T="string" Value="ViewMode" ValueChanged="ViewChanged" Color="Color.Primary" Size="Size.Small" Outlined="true" Class="ace-view-toggle mb-3">
+                    <MudToggleItem Value="@("document")"><MudIcon Icon="@Icons.Material.Outlined.Article" Size="Size.Small" Class="mr-1" />Document</MudToggleItem>
+                    <MudToggleItem Value="@("grid")"><MudIcon Icon="@Icons.Material.Outlined.GridOn" Size="Size.Small" Class="mr-1" />Grid</MudToggleItem>
+                </MudToggleGroup>
+                @if (ViewMode == "grid")
+                {
+                    <PlaybookGrid Questions="questions" Responses="responses" Rules="rules" Name="@($"{listing.Name} v{listing.Version}")" />
+                }
+                else
+                {
+                    <QuestionBrowser Questions="questions" Responses="responses" />
+                }
             }
         </MudTabPanel>
         <MudTabPanel Text="Reviews" BadgeData="@reviews.Count" Icon="@Icons.Material.Outlined.Reviews">
@@ -97,7 +108,13 @@ else
     private List<BreadcrumbItem> crumbs = [];
     private List<QuestionRow> questions = [];
     private List<ResponseRow> responses = [];
+    private List<LibraryRuleRow> rules = [];
     private List<ReviewRow> reviews = [];
+
+    /// <summary>?view=grid shows the questions as spreadsheet-style grids (questions, answers, rules); otherwise the document.</summary>
+    [SupplyParameterFromQuery(Name = "view")] public string? View { get; set; }
+    private string ViewMode => View == "grid" ? "grid" : "document";
+    private void ViewChanged(string v) => Nav.NavigateTo(Nav.GetUriWithQueryParameter("view", v == "grid" ? "grid" : null), replace: true);
     private int tabIndex;
     private bool busy;
 
@@ -119,6 +136,8 @@ else
             "select QuestionID = PlayBooks_Library_QuestionsID, GroupName = DefaultGroup, * from {S}.Portal_Library_Questions where Playbooks_LibraryID = @Id order by QuestionOrder", new { Id });
         responses = await Db.QueryAsync<ResponseRow>(
             "select QuestionID = PlayBooks_Library_QuestionsID, * from {S}.Portal_Library_Question_Responses where Playbooks_LibraryID = @Id", new { Id });
+        rules = await Db.QueryAsync<LibraryRuleRow>(
+            "select QuestionID = PlayBooks_Library_QuestionsID, * from {S}.Portal_Library_Rules where Playbooks_LibraryID = @Id", new { Id });
         reviews = await Db.QueryAsync<ReviewRow>("select * from {S}.Portal_Library_Reviews where Playbooks_LibraryID = @Id order by Given desc", new { Id });
     }
 

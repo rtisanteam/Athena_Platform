@@ -133,7 +133,8 @@ $steps = @(
   '40_ACE_organisation_admin.sql',
   '41_ACE_record_notes.sql',
   '42_ACE_login_code_prefix.sql',
-  '43_ACE_organisation_policy_defaults.sql'
+  '43_ACE_organisation_policy_defaults.sql',
+  '44_ACE_library_rules_view.sql'
 )
 $clone = '00_ACE_clone_base.sql'
 $load  = '02_ACE_load_ISO27001_2022_library.sql'

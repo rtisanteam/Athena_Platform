@@ -1,0 +1,147 @@
+@* A playbook as spreadsheet-style grids, one tab per kind of data: the questions (with their owners and kind of answer),
+   every answer option, and the rules. Sortable, filterable, resizable columns; each tab can be downloaded as a CSV
+   that opens in Excel. Read only. *@
+@using System.Globalization
+@using System.Text
+
+<div class="d-flex gap-3 align-center flex-wrap mb-2">
+    <MudSelect T="string" @bind-Value="section" Label="Step" Dense="true" Variant="Variant.Outlined" Clearable="true" Style="max-width:320px">
+        @foreach (var s in Questions.Select(q => q.Section).Distinct())
+        {
+            <MudSelectItem T="string" Value="@s">@s</MudSelectItem>
+        }
+    </MudSelect>
+    <MudTextField @bind-Value="search" Placeholder="Search" Margin="Margin.Dense" Immediate="true" Clearable="true"
+                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Style="max-width:260px" />
+    <MudSpacer />
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.Download"
+               Href="@CsvHref()" download="@CsvFileName()">Download for Excel</MudButton>
+</div>
+
+<MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-3" Class="ace-tabs" @bind-ActivePanelIndex="tab">
+    <MudTabPanel Text="Questions" BadgeData="@QuestionRows.Count()" Icon="@Icons.Material.Outlined.HelpOutline">
+        <MudDataGrid T="QuestionRow" Items="QuestionRows" Dense="true" Hover="true" Striped="true" Bordered="true" FixedHeader="true" Height="@Height"
+                     Filterable="true" FilterMode="DataGridFilterMode.ColumnFilterMenu" SortMode="SortMode.Multiple"
+                     ColumnResizeMode="ResizeMode.Column" HorizontalScrollbar="true" Class="ace-sheet">
+            <Columns>
+                <PropertyColumn Property="x => x.Section" Title="Step" />
+                <PropertyColumn Property="x => x.Reference" Title="Ref" />
+                <PropertyColumn Property="x => x.SubSection" Title="Title" />
+                <PropertyColumn Property="x => x.QuestionPlain" Title="Question" CellClass="ace-wrap" />
+                <PropertyColumn Property="x => TypeOf(x)" Title="Answer type" />
+                <PropertyColumn Property="x => x.Answers" Title="Answers" />
+                <PropertyColumn Property="x => x.GroupName" Title="Group" />
+                <PropertyColumn Property="x => x.Categories" Title="Category" />
+                <PropertyColumn Property="x => x.Responsible" Title="Responsible" />
+                <PropertyColumn Property="x => x.Accountable" Title="Accountable" />
+                <PropertyColumn Property="x => x.Communicated" Title="Consulted" />
+                <PropertyColumn Property="x => x.Informed" Title="Informed" />
+                <PropertyColumn Property="x => x.Question" Title="Full wording" CellClass="ace-wrap" />
+                <PropertyColumn Property="x => x.Guidance" Title="Guidance" CellClass="ace-wrap" />
+            </Columns>
+            <NoRecordsContent>No questions match.</NoRecordsContent>
+        </MudDataGrid>
+    </MudTabPanel>
+
+    <MudTabPanel Text="Answers" BadgeData="@AnswerRows.Count()" Icon="@Icons.Material.Outlined.Checklist">
+        <MudDataGrid T="AnswerLine" Items="AnswerRows" Dense="true" Hover="true" Striped="true" Bordered="true" FixedHeader="true" Height="@Height"
+                     Filterable="true" FilterMode="DataGridFilterMode.ColumnFilterMenu" SortMode="SortMode.Multiple"
+                     ColumnResizeMode="ResizeMode.Column" HorizontalScrollbar="true" Class="ace-sheet">
+            <Columns>
+                <PropertyColumn Property="x => x.Section" Title="Step" />
+                <PropertyColumn Property="x => x.Reference" Title="Ref" />
+                <PropertyColumn Property="x => x.Title" Title="Question" />
+                <PropertyColumn Property="x => x.Order" Title="#" />
+                <PropertyColumn Property="x => x.Label" Title="Answer" />
+                <PropertyColumn Property="x => x.Score" Title="Score" Format="0" />
+                <PropertyColumn Property="x => x.NeedsComment" Title="Needs a comment" />
+                <PropertyColumn Property="x => x.ResponseSet" Title="Answer set" />
+            </Columns>
+            <NoRecordsContent>No answers match. Number, text, date and document questions have no fixed answers.</NoRecordsContent>
+        </MudDataGrid>
+    </MudTabPanel>
+
+    <MudTabPanel Text="Rules" BadgeData="@RuleRows.Count()" Icon="@Icons.Material.Outlined.Rule">
+        <MudDataGrid T="RuleLine" Items="RuleRows" Dense="true" Hover="true" Striped="true" Bordered="true" FixedHeader="true" Height="@Height"
+                     Filterable="true" FilterMode="DataGridFilterMode.ColumnFilterMenu" SortMode="SortMode.Multiple"
+                     ColumnResizeMode="ResizeMode.Column" HorizontalScrollbar="true" Class="ace-sheet">
+            <Columns>
+                <PropertyColumn Property="x => x.Section" Title="Step" />
+                <PropertyColumn Property="x => x.Reference" Title="Ref" />
+                <PropertyColumn Property="x => x.Title" Title="Question" />
+                <PropertyColumn Property="x => x.Rule.AnswerType" Title="Answer type" />
+                <PropertyColumn Property="x => x.Rule.Unit" Title="Unit" />
+                <PropertyColumn Property="x => x.Rule.Direction" Title="Better when" />
+                <PropertyColumn Property="x => x.Rule.PassValue" Title="Pass" Format="#,0.##" />
+                <PropertyColumn Property="x => x.Rule.WarnValue" Title="Warn" Format="#,0.##" />
+                <PropertyColumn Property="x => x.Rule.MinValue" Title="Min" Format="#,0.##" />
+                <PropertyColumn Property="x => x.Rule.MaxValue" Title="Max" Format="#,0.##" />
+                <PropertyColumn Property="x => x.Rule.EvidenceType" Title="Evidence" />
+                <PropertyColumn Property="x => x.Rule.ParentReference" Title="Follows" />
+                <PropertyColumn Property="x => x.Rule.Impact" Title="Impact" />
+                <PropertyColumn Property="x => x.Rule.RiskStatement" Title="Risk" CellClass="ace-wrap" />
+            </Columns>
+            <NoRecordsContent>No rules match.</NoRecordsContent>
+        </MudDataGrid>
+    </MudTabPanel>
+</MudTabs>
+
+@code {
+    [Parameter] public List<QuestionRow> Questions { get; set; } = [];
+    [Parameter] public List<ResponseRow> Responses { get; set; } = [];
+    [Parameter] public List<LibraryRuleRow> Rules { get; set; } = [];
+    /// <summary>Used for the downloaded file's name.</summary>
+    [Parameter] public string Name { get; set; } = "playbook";
+    [Parameter] public string Height { get; set; } = "62vh";
+
+    private string? section, search;
+    private int tab;
+
+    public sealed record AnswerLine(string? Section, string? Reference, string? Title, int? Order, string? Label, decimal? Score, string NeedsComment, string? ResponseSet);
+    public sealed record RuleLine(string? Section, string? Reference, string? Title, LibraryRuleRow Rule);
+
+    // the step and search filters apply to every tab
+    private IEnumerable<QuestionRow> QuestionRows => Questions
+        .Where(q => section is null || q.Section == section)
+        .Where(q => string.IsNullOrWhiteSpace(search)
+                    || $"{q.Reference} {q.SubSection} {q.QuestionPlain} {q.Question} {q.GroupName} {q.Categories} {q.Responsible} {q.Accountable}"
+                       .Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<AnswerLine> AnswerRows => QuestionRows
+        .SelectMany(q => Responses.Where(r => r.QuestionID == q.QuestionID).OrderBy(r => r.AnswerOrder)
+            .Select(r => new AnswerLine(q.Section, q.Reference, q.SubSection, r.AnswerOrder, r.Label ?? r.Answer, r.Score,
+                                        r.RequiresDetail == true ? "Yes" : "", r.ResponseSet)));
+
+    private IEnumerable<RuleLine> RuleRows => QuestionRows
+        .Select(q => new RuleLine(q.Section, q.Reference, q.SubSection,
+                                  Rules.FirstOrDefault(r => r.QuestionID == q.QuestionID) ?? new LibraryRuleRow { AnswerType = "Choice" }));
+
+    private string TypeOf(QuestionRow q) => Rules.FirstOrDefault(r => r.QuestionID == q.QuestionID)?.AnswerType ?? "Choice";
+
+    // ---------------------------------------------------------------- the open tab as a CSV (Excel opens it; the BOM keeps £ and accents)
+    private string CsvFileName() => $"{Name} - {(tab switch { 1 => "answers", 2 => "rules", _ => "questions" })}.csv";
+
+    private string CsvHref()
+    {
+        var rows = tab switch
+        {
+            1 => AnswerRows.Select(a => new object?[] { a.Section, a.Reference, a.Title, a.Order, a.Label, a.Score, a.NeedsComment, a.ResponseSet })
+                           .Prepend(["Step", "Ref", "Question", "#", "Answer", "Score", "Needs a comment", "Answer set"]),
+            2 => RuleRows.Select(r => new object?[] { r.Section, r.Reference, r.Title, r.Rule.AnswerType, r.Rule.Unit, r.Rule.Direction, r.Rule.PassValue,
+                                                      r.Rule.WarnValue, r.Rule.MinValue, r.Rule.MaxValue, r.Rule.EvidenceType, r.Rule.ParentReference, r.Rule.Impact, r.Rule.RiskStatement })
+                         .Prepend(["Step", "Ref", "Question", "Answer type", "Unit", "Better when", "Pass", "Warn", "Min", "Max", "Evidence", "Follows", "Impact", "Risk"]),
+            _ => QuestionRows.Select(q => new object?[] { q.Section, q.Reference, q.SubSection, q.QuestionPlain, TypeOf(q), q.Answers, q.GroupName, q.Categories,
+                                                          q.Responsible, q.Accountable, q.Communicated, q.Informed, q.Question, q.Guidance })
+                             .Prepend(["Step", "Ref", "Title", "Question", "Answer type", "Answers", "Group", "Category", "Responsible", "Accountable", "Consulted", "Informed", "Full wording", "Guidance"])
+        };
+        var sb = new StringBuilder("﻿");
+        foreach (var row in rows) sb.AppendLine(string.Join(",", row.Select(Cell)));
+        return "data:text/csv;charset=utf-8," + Uri.EscapeDataString(sb.ToString());
+    }
+
+    private static string Cell(object? v)
+    {
+        var s = v switch { null => "", IFormattable f => f.ToString(null, CultureInfo.InvariantCulture), _ => v.ToString() ?? "" };
+        return s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? $"\"{s.Replace("\"", "\"\"")}\"" : s;
+    }
+}
