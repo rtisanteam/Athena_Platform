@@ -98,6 +98,20 @@ CREATE OR ALTER VIEW CFG.Portal_Library AS
 SELECT * FROM CFG.Library_List_View WHERE CFG.Library_CanSeeContent(Playbooks_LibraryID) = 1;
 GO
 
+---------------------------------------------------------------------------------------------- a library playbook's question rules (the grid view)
+CREATE OR ALTER VIEW CFG.Library_Rules_View AS
+--[1.0  11/11/26  Rab / Claude  6.11.11.005: each library question with its kind of answer, unit, targets and impact]
+SELECT q.Playbooks_LibraryID, q.PlayBooks_Library_QuestionsID, QuestionOrder = q.pbqQOrder,
+       Section = q.pbqSection, SubSection = q.pbqSubSection, Reference = q.pbqQNumber,
+       AnswerType = ISNULL(r.AnswerType, 'Choice'), r.ParentReference, r.Unit, r.Direction, r.PassValue, r.WarnValue, r.MinValue, r.MaxValue,
+       r.EvidenceType, Impact = ISNULL(r.Impact, 'Medium'), r.RiskStatement
+FROM   CFG.PlayBooks_Library_Questions q
+LEFT JOIN CFG.Playbooks_Library_Question_Rules r ON r.Playbooks_LibraryID = q.Playbooks_LibraryID AND r.Reference = q.pbqQNumber;
+GO
+CREATE OR ALTER VIEW CFG.Portal_Library_Rules AS
+SELECT * FROM CFG.Library_Rules_View WHERE CFG.Library_CanSeeContent(Playbooks_LibraryID) = 1;
+GO
+
 SELECT ReportType, Step, RuleCode, RowsCounted, RowsLoaded FROM CFG.Data_Validation_View WHERE Step = 'Summary' ORDER BY ReportType, SortOrder;
 SELECT ReportType, Rows = COUNT(*) FROM CFG.Data_Rows_View GROUP BY ReportType;
 GO
