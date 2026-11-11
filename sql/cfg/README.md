@@ -10,7 +10,7 @@ CFGC (Cash for Growth Club) runs on the same platform as Athena-CE: business log
 | `02_CFG_identity_modules.sql` | Athena-CE's identity functions, views and procedures, rewritten to `CFG` (differences listed at the top of the script) |
 | `03_CFG_identity_seed.sql` | Settings, permissions, audit triggers, company codes, the organisations and the super admins |
 | `04_CFG_demo_people.sql` | A Finance Director and a Credit Controller for each demo client, with sign-ins |
-| `05_CFG_cfgc_structure.sql` | Cash for Growth Club, the clients below it, the Nova Forge offices, Nick and Rab as its Org Admins |
+| `05_CFG_cfgc_structure.sql` | Each organisation at the top of its own tree, Cash for Growth Club as the app admin organisation, Nova Forge's subsidiaries, Nick and Rab as its Org Admins |
 | `10_CFG_dhs_validation.sql` | Data Harvester validation: the rules table (`DHS_ConfigValidationRules`), the checks run by `DHS_BuildDataValidation`, the named raw-data views, the counts (`DHS_LogValidation`), and the changes to `DHS_DataStoreBuild`, `DHS_DataStoreLoad` and `DHS_ImportFile` |
 | `20_CFG_playbooks_tables.sql` | The playbook tables: library, collection, workbook (questions, answers, categories, workflows, rules), with `Transactions_` archives and audit triggers |
 | `21_CFG_playbooks_modules.sql` | Athena-CE's playbook engine rewritten to `CFG` (copy library → collection → workbook, answering, the views), plus CFGC's answer kinds: text, date, action, review, column mapping, sign-off |
@@ -35,18 +35,24 @@ Remove-Item Env:CFG_SQL_PASSWORD, Env:CFG_PASSWORD_PEPPER
 
 Every CFGC company code starts with `CFG` (Athena-CE `ACE`, QwikWins `QWK`, Locus `LOC`), so the hub can tell the product from the code. Codes ignore case.
 
-| Organisation | Code | Reports into |
-|---|---|---|
-| CFGC Administration | CFGAdmin | (top) |
-| Cash for Growth Club | CFGClub | CFGC Administration |
-| Nova Forge | CFGNova | Cash for Growth Club |
-| Nova Forge Spain | CFGNovaES | Nova Forge |
-| Nova Forge USA | CFGNovaUS | Nova Forge |
-| Seismic | CFGSeismic | Cash for Growth Club |
-| EXN | CFGEXN | Cash for Growth Club |
-| System | CFGSys | (internal) |
+| Organisation | Code | Reports into | Who works there |
+|---|---|---|---|
+| CFGC Administration | CFGAdmin | (its own) | Portal Admins: the whole system. No clients below it. |
+| Cash for Growth Club | CFGClub | (its own) | The app admins. Owns the master playbook library. |
+| Nova Forge | CFGNova | (its own) | Client |
+| Nova Forge Spain | CFGNovaES | Nova Forge | Subsidiary |
+| Nova Forge USA | CFGNovaUS | Nova Forge | Subsidiary |
+| Seismic | CFGSeismic | (its own) | Client |
+| EXN | CFGEXN | (its own) | Client |
+| System | CFGSys | (internal) | |
 
-Portal Admin (CFGC Administration): Rab Bassi (`rbassi`). Org Admins of Cash for Growth Club, with access to every client: Nick Wright (`nwright`) and Rab Bassi (`rbassi`).
+**Who can reach what** (`CFG.GetAccessLevel`):
+
+- **Portal Admins** (in CFGC Administration): every organisation. Rab Bassi (`CFGAdmin` / `rbassi`).
+- **Cash for Growth Club**, the app admin organisation (System setting `Security / AppAdminOrganisation` = `CFGCLUB`): its Org Admins have full access to every organisation except CFGC Administration and System (records, settings, view as their people); its Users can read them. Nick Wright (`nwright`) and Rab Bassi (`rbassi`), both Org Admins.
+- **Everyone else**: their own organisation, and for Org Admins the subsidiaries below it (Nova Forge's Org Admin works in Nova Forge Spain and USA).
+
+A client added from Cash for Growth Club's page is its own organisation; one added from a client's page is its subsidiary. CFGC Administration has no clients.
 
 ## Sign-ins
 

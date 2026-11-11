@@ -1,5 +1,14 @@
 # CFGC changelog
 
+## 6.11.11.004 (11 November 2026)
+
+**Each organisation is its own** (`sql/cfg/02`, `03`, `05`):
+
+- **CFGC Administration** has no clients below it. Its Portal Admins reach the whole system.
+- **Cash for Growth Club** is its own organisation and the **app admin organisation** (System setting `Security / AppAdminOrganisation`). Its Org Admins (Nick Wright, Rab Bassi) have full access to every organisation except CFGC Administration: records, settings, and view as their people. Its Users can read them. It still owns the master playbook library.
+- **Nova Forge** (with its subsidiaries Nova Forge Spain and Nova Forge USA), **Seismic** and **EXN** are each their own organisation. Nova Forge's Org Admin still works in its subsidiaries.
+- **Portal:** the dashboard and the organisation page list Cash for Growth Club's (and CFGC Administration's) clients as the organisations at the top of their own trees, with their subsidiaries. "Add client" on Cash for Growth Club creates a new organisation of its own; on a client it adds a subsidiary ("Add subsidiary"). CFGC Administration cannot have clients.
+
 ## 6.11.11.003 (11 November 2026)
 
 **Playbooks, and the first one: the Accounts Receivable Model.**

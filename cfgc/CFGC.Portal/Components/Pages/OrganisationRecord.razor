@@ -25,7 +25,10 @@ else
                        Href="@($"/org/{org.LoginCode}/users/new")">Add person</MudButton>
             <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.Settings"
                        Href="@($"/org/{org.LoginCode}/settings")">Organisation settings</MudButton>
-            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.AddBusiness" OnClick="AddBelowAsync">Add client</MudButton>
+            @if (tree?.IsAdminOrg != true)
+            {
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.AddBusiness" OnClick="AddBelowAsync">@(tree?.IsAppAdminOrg == true ? "Add client" : "Add subsidiary")</MudButton>
+            }
         </div>
     }
 
@@ -80,18 +83,18 @@ else
             </MudDataGrid>
         </MudTabPanel>
 
-        <MudTabPanel Text="Clients" BadgeData="@(tree?.Descendants > 0 ? tree.Descendants : null)" Icon="@Icons.Material.Outlined.AccountTree">
+        <MudTabPanel Text="@(Operator ? "Clients" : "Subsidiaries")" BadgeData="@(clientCount > 0 ? clientCount : null)" Icon="@Icons.Material.Outlined.AccountTree">
             @if (tabLoading)
             {
                 <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
             }
             else if (below.Count == 0)
             {
-                <MudText Class="ace-muted">No organisations report into @org.Organisation.</MudText>
+                <MudText Class="ace-muted">@(Operator ? $"{org.Organisation} has no clients yet." : $"No organisations report into {org.Organisation}.")</MudText>
             }
             else
             {
-                <MudText Typo="Typo.subtitle2" Class="mb-1">Organisations that report into @org.Organisation</MudText>
+                <MudText Typo="Typo.subtitle2" Class="mb-1">@(Operator ? $"The clients of {org.Organisation}, with their subsidiaries" : $"Organisations that report into {org.Organisation}")</MudText>
                 <MudPaper Outlined="true">
                     <MudSimpleTable Hover="true" Dense="true" Class="ace-report-table">
                         <thead><tr><th>Organisation</th><th>Type</th><th>Code</th><th class="num">People</th><th class="num">Below it</th><th>Your access</th></tr></thead>
@@ -99,8 +102,8 @@ else
                             @foreach (var o in below)
                             {
                                 <tr class="ace-row-link" @onclick="@(() => Nav.NavigateTo($"/org/{o.LoginCode}"))">
-                                    <td><span class="ace-tree" style="@($"padding-left:{(o.Level - tree!.Level - 1) * 22}px")">
-                                        @if (o.Level > tree.Level + 1) { <span class="ace-tree-branch">└</span> } <strong>@o.Organisation</strong></span></td>
+                                    <td><span class="ace-tree" style="@($"padding-left:{Math.Max(0, o.Level - BaseLevel) * 22}px")">
+                                        @if (o.Level > BaseLevel) { <span class="ace-tree-branch">└</span> } <strong>@o.Organisation</strong></span></td>
                                     <td>@o.OrgType</td>
                                     <td>@o.LoginCode</td>
                                     <td class="num">@o.Users</td>
@@ -130,6 +133,12 @@ else
     private List<BreadcrumbItem> crumbs = [];
     private int tabIndex;
     private bool tabLoading, canAdmin;
+    private int clientCount;
+
+    // CFGC Administration and Cash for Growth Club have no organisations below them: their clients are the
+    // organisations at the top of their own trees
+    private bool Operator => tree?.IsOperator == true;
+    private int BaseLevel => Operator ? 0 : (tree?.Level ?? 0) + 1;
     [Inject] private IDialogService DialogService { get; set; } = default!;
     private string? loadedTab;
 
@@ -172,15 +181,20 @@ else
             """) ?? new();
         crumbs = [new("Organisations", "/organisations"), new(org.Organisation ?? "", null, true)];
         tree = await Db.FirstAsync<OrgTreeRow>("select * from {S}.Portal_Organisations_Tree where OrganisationsID = @id", new { id = org.OrganisationsID });
+        clientCount = Operator ? await Db.FirstAsync<int>("select count(*) from {S}.Portal_Organisations_Tree where IsClient = 1") : tree?.Descendants ?? 0;
         canAdmin = Session.CanEdit && Session.IsOrgAdmin;
     }
 
-    // a new Customer organisation reporting into this one; then open it
+    // a new Customer organisation: from Cash for Growth Club a client at the top of its own tree, otherwise a subsidiary
+    // reporting into this one (the database decides); then open it
     private async Task AddBelowAsync()
     {
-        var dialog = await DialogService.ShowAsync<AddOrganisationDialog>("Add client", new DialogParameters<AddOrganisationDialog>
+        var explanation = tree?.IsAppAdminOrg == true
+            ? $"The new client is its own organisation, with its own company code and the standard groups. {org!.Organisation}'s Org Admins can manage it; add its Org Admin next."
+            : $"The new subsidiary reports into {org!.Organisation}. Your Org Admins can manage it; it gets the standard groups and its own company code.";
+        var dialog = await DialogService.ShowAsync<AddOrganisationDialog>(tree?.IsAppAdminOrg == true ? "Add client" : "Add subsidiary", new DialogParameters<AddOrganisationDialog>
         {
-            { d => d.Explanation, $"The new client reports into {org!.Organisation}. Your Org Admins can manage it; it gets the standard groups and its own company code." },
+            { d => d.Explanation, explanation },
             { d => d.ParentCode, org.LoginCode }
         }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
         if (await dialog.Result is { Canceled: false, Data: OrgTreeRow added })
@@ -210,8 +224,13 @@ else
                 case "groups": groups = await Db.QueryAsync<GroupRow>("select * from {S}.Portal_Groups order by GroupName"); break;
                 case "below":
                     var path = tree?.Path ?? org?.Organisation ?? "";
-                    below = await Db.QueryAsync<OrgTreeRow>(
-                        "select * from {S}.Portal_Organisations_Tree where Path like @p order by Path", new { p = path.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]") + " > %" });
+                    // below this organisation, or (CFGC Administration, Cash for Growth Club) each client's whole tree
+                    below = await Db.QueryAsync<OrgTreeRow>("""
+                        select * from {S}.Portal_Organisations_Tree
+                        where  Path like @p
+                           or  AccountOrganisationsID in (select c.OrganisationsID from {S}.Portal_Organisations_Tree c where c.IsClient = 1 and c.Level = 0)
+                        order by Path
+                        """, new { p = path.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]") + " > %" });
                     break;
             }
             loadedTab = tab;

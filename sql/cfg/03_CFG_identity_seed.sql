@@ -8,8 +8,9 @@
     3. Task queue: the session and task purge types and their daily schedules
     4. MasterTriggers (audit to Transactions_) for the new tables, from the CodeStore template
     5. Company codes start with CFG: the System organisation becomes CFGSYS; a CHECK constraint refuses any other prefix
-    6. Organisations: CFGC Administration (CFGADMIN) with the demo clients below it -
-       Nova Forge (CFGNOVA), Seismic (CFGSEISMIC), EXN (CFGEXN)
+    6. Organisations, each at the top of its own tree: CFGC Administration (CFGADMIN, no clients below it), Cash for Growth
+       Club (CFGCLUB, the app admins: setting Security / AppAdminOrganisation) and the demo clients Nova Forge (CFGNOVA),
+       Seismic (CFGSEISMIC), EXN (CFGEXN)
     7. Super admin (PortalAdmin) in CFGC Administration: Rab Bassi (Nick Wright: see 05_CFG_cfgc_structure.sql).
     8. Logos: the CFGC logo for CFGC Administration, a simple one for each demo client (static files in the portal).
        Sign-ins (logins and passwords) are created separately - see README.md.
@@ -50,6 +51,7 @@ INSERT @kw VALUES
     ('Security',     'SessionPurgeHours',    'Hours between automatic session purges',          5, 24,   'CFG.Sessions'),
     ('Security',     'TaskQRetentionDays',   'Days to keep finished tasks before deleting',     6, 30,   'CFG.TaskQ'),
     ('Security',     'PasswordMinLength',    'Minimum number of characters in a password',      7, 10,   'CFG.Logins'),
+    ('Security',     'AppAdminOrganisation', 'CFGCLUB',                                         8, NULL, 'CFG.GetAccessLevel'),
     ('UserRole',     'PortalAdmin',          'Rtisan portal administrator',                     1, NULL, 'Users.uRoleID'),
     ('UserRole',     'OrgAdmin',             'Manages users, groups and settings',              2, NULL, 'Users.uRoleID'),
     ('UserRole',     'User',                 'Works with the organisation''s data',             3, NULL, 'Users.uRoleID'),
@@ -156,17 +158,16 @@ IF CFG.GETOrganisationID('GETID', '/CFGC Administration') IS NULL
          @inNotes = 'The operator: holds the CFGC super admins, and builds the Data Harvester templates.';
 IF CFG.GETOrganisationID('GETID', '/Nova Forge') IS NULL
     EXEC CFG.Organisations_Manage 'ADD', @inName = 'Nova Forge', @inType = 'Customer', @inSchema = 'CFG', @inCode = 'CFGNOVA',
-         @inParent = '/CFGC Administration', @inNotes = 'Demo client.';
+         @inNotes = 'Demo client.';
 IF CFG.GETOrganisationID('GETID', '/Seismic') IS NULL
     EXEC CFG.Organisations_Manage 'ADD', @inName = 'Seismic', @inType = 'Customer', @inSchema = 'CFG', @inCode = 'CFGSEISMIC',
-         @inParent = '/CFGC Administration', @inNotes = 'Demo client.';
+         @inNotes = 'Demo client.';
 IF CFG.GETOrganisationID('GETID', '/EXN') IS NULL
     EXEC CFG.Organisations_Manage 'ADD', @inName = 'EXN', @inType = 'Customer', @inSchema = 'CFG', @inCode = 'CFGEXN',
-         @inParent = '/CFGC Administration', @inNotes = 'Demo client.';
--- 11 Nov 2026: the Cash for Growth Club business - owns the master library of playbooks
+         @inNotes = 'Demo client.';
+-- 11 Nov 2026: the Cash for Growth Club business - owns the master library of playbooks; its Org Admins are the app admins
 IF CFG.GETOrganisationID('GETID', '/Cash for Growth Club') IS NULL
     EXEC CFG.Organisations_Manage 'ADD', @inName = 'Cash for Growth Club', @inType = 'Admin', @inSchema = 'CFG', @inCode = 'CFGCLUB',
-         @inParent = '/CFGC Administration',
          @inNotes = 'Cash for Growth Club (CFGC): owns the master library of playbooks (e.g. the Accounts Receivable Model).';
 GO
 
