@@ -18,7 +18,8 @@
 param(
   [Parameter(Mandatory)][string]$Schema,
   [string]$Server   = 'localhost\SQLEXPRESS',
-  [string]$Database = 'Rtisan_Live'
+  [string]$Database = 'Rtisan_Live',
+  [string]$LibraryOwner                 # company code of the library's owner (default ACE: ACEADMIN, CFG: CFGCLUB)
 )
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
@@ -59,6 +60,26 @@ ELSE
 EXEC $Schema.CodeStore_InstallTable '$name';
 "@
   Invoke-Sql $sql "$($file.BaseName).sql"
+}
+"== $Schema : modules"
+foreach ($file in Get-ChildItem (Join-Path $here 'modules') -Filter *.sql | Sort-Object Name) {
+  Invoke-Sql (Expand (Get-Content $file.FullName -Raw)) $file.Name
+}
+
+# the library's owner (System setting Library / Owner = its company code)
+if (-not $LibraryOwner) { $LibraryOwner = @{ ACE = 'ACEADMIN'; CFG = 'CFGCLUB' }[$Schema] }
+if ($LibraryOwner) {
+  Invoke-Sql @"
+SET NOCOUNT ON;
+DECLARE @Sys nvarchar(20) = $Schema.GETOrganisationID('GETID', '/System');
+IF $Schema.GETOrganisationID('GETID', '$LibraryOwner') IS NULL RAISERROR('Library owner $LibraryOwner not found in $Schema.', 16, 1);
+ELSE IF EXISTS (SELECT 1 FROM $Schema.Keywords WHERE OrganisationsID = @Sys AND kCategoryName = 'Library' AND kName = 'Owner')
+    UPDATE $Schema.Keywords SET kDescription = '$LibraryOwner', Modified = GETDATE(), ModifiedBy = 'install-shared'
+    WHERE  OrganisationsID = @Sys AND kCategoryName = 'Library' AND kName = 'Owner' AND kDescription <> '$LibraryOwner';
+ELSE
+    INSERT INTO $Schema.Keywords (OrganisationsID, StatusID, kFieldName, kCategoryName, kName, kDescription, kOrder, Created, CreatedBy)
+    VALUES (@Sys, $Schema.GETKeywordID('GETID', '/System', 'RecordState', 'Active'), 'Playbooks', 'Library', 'Owner', '$LibraryOwner', 1, GETDATE(), 'install-shared');
+"@ 'library_owner.sql'
 }
 Remove-Item $tmp -Recurse -Force
 "Done: shared playbook engine installed in $Schema."

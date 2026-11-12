@@ -189,19 +189,23 @@ history never changes).
 
 ## 5. Processes (procedures)
 
-| Process | What it does |
-|---|---|
-| `Playbook_Copy` | library -> collection (download, records `OriginPlaybooksID`), or collection -> collection; new name; copies sections, questions, options, categories, RACI, conditions, report links |
-| `Playbook_Edit` | add / change / exclude sections, questions, options, RACI ... **refused when locked**: use `NEWVERSION` |
-| `Playbook_NewVersion` | a draft copy of a locked playbook, `PreviousVersionID` set; publish makes the old one Superseded |
-| `Playbook_Publish` | collection -> library (only if `OriginPlaybooksID` is empty); library entries owned by the admin org with the publisher recorded |
-| `Playbook_Upgrade` | a collection playbook moves to the source's newer version, keeping its customisations (include / exclude, overrides, local questions, matched by key) |
-| `Workbook_Create` | push a collection playbook into a workbook (included questions only; excluded ones are left out or shown Not applicable for the SoA) |
-| `Workbook_Sync` | **preview** then **apply**: new questions added, changed wording / options updated (answers kept; answered questions whose options changed are flagged for review), removed ones marked not applicable; local questions untouched |
-| `Workbook_Question_Add` / `SetApplicable` | local questions; applicability with a reason |
-| `Workbook_Answer`, `Workbook_Answer_Value` | as today, all answer types, writing the snapshot score |
-| `Workbook_Review` | a review snapshot (live workbooks, risks) |
-| `Evidence_Submit` / `Evidence_Validate` | upload with hash and age check; data reports run through the Data Harvester and their rules |
+Built 12 Nov 2026 in `sql/shared/modules` (installed by `install-shared.ps1`; tested end to end in ACE).
+
+| Procedure | Commands | Who (portal) |
+|---|---|---|
+| `Playbook_Manage` | `DOWNLOAD` library -> collection (records `OriginPlaybooksID`; free only for now; refuses a second copy) · `COPY` collection -> collection with a new name · `NEWVERSION` a draft of a locked playbook · `RELEASE` draft -> Published, the previous version Superseded · `RETIRE` · `PUBLISH` own playbook -> library (owner = `Library_OwnerID()`, publisher = the organisation; later publishes are new versions) · `UPGRADE` to the source's newer version as a new draft, keeping the organisation's changes, own rows, RACI and notes | Org Admin |
+| `Playbook_Edit` | `ADD` / `UPDATE` / `DELETE` / `INCLUDE` / `EXCLUDE` (with a reason) on Playbook, Section, Question, Option, RACI, Category, Condition, Report; fields as JSON by column name (keywords by name); refused once locked | Org Admin |
+| `Workbook_Create` | push a collection playbook into a workbook (`@inIsLive` for a standing one); excluded questions go in Not applicable + `AdminOnly`; locks the playbook | Org Admin |
+| `Workbook_Sync` | `PREVIEW` / `APPLY`: Add, Update (answers kept; answered ones `NeedsReview`), Exclude, Include, Remove (kept as Not applicable); own questions untouched | preview: Write; apply: Org Admin |
+| `Workbook_Question` | `ADD` / `UPDATE` / `DELETE` a workbook's own question (answers as JSON; a Risk question gets the standard ratings and 1-5 scales); `SETAPPLICABLE` with a reason | Write; delete and applicability: Org Admin |
+| `Workbook_Answer` | `ANSWER` every type (Choice, Number -> Pass/Warn/Fail, Text, Date, MultiChoice, Risk = likelihood x impact -> Low/Medium/High/Critical, plus any ResponseField value); `CLEAR`; `REVIEW` accept / send back | Write; review: Org Admin |
+| `Workbook_Review` | a review snapshot of a workbook or one question (score, rating, status, values, note, next review) | Write |
+| `Workbook_Evidence` | `ADD` (hash, age check against the report's MaxAgeDays) · `VALIDATE` Valid / Rejected · `FINDINGS` (system only) | Write; validate: Org Admin |
+| `Notes_Save` v2 | a note on any record of any table, into its journal | per record type |
+
+Internal (no portal access): `Playbook_CopyContent` (by key), `Playbook_CopyInternal`, `Workbook_AddQuestions`, `Workbook_Recount`,
+`CodeStore_InstallTable`. Helpers: `KW`, `KWName`, `Library_OwnerID`, `Playbook_IsLocked`, `Playbook_QuestionHash`, `Risk_Level`,
+`Playbook_VersionChain`; views `Playbooks_View`, `Playbooks_Questions_View`, `Workbooks_Questions_View`.
 
 Security is as today: every procedure checks `Session_Check`; the portal reads only `Portal_` views.
 
