@@ -1,10 +1,10 @@
-@page "/org"
+﻿@page "/org"
 @page "/org/{Code}"
 @page "/org/{Code}/{Tab}"
 @inherits AcePage
 @inject LayoutState LayoutState
 
-<PageTitle>@(org?.Organisation ?? "Organisation") · Athena-CE</PageTitle>
+<PageTitle>@(org?.Organisation ?? "Organisation") Â· Athena-CE</PageTitle>
 
 @if (org is null)
 {
@@ -13,7 +13,7 @@
 else
 {
     <PageHeading Title="@org.Organisation" Crumbs="crumbs"
-                 Subtitle="@($"{org.OrgType}{(tree?.ReportsInto is { } up ? $" · reports into {up}" : "")}{(tree?.Account is { } acc && acc != org.Organisation ? $" · account {acc}" : "")} · company code {org.LoginCode}")" />
+                 Subtitle="@($"{org.OrgType}{(tree?.ReportsInto is { } up ? $" Â· reports into {up}" : "")}{(tree?.Account is { } acc && acc != org.Organisation ? $" Â· account {acc}" : "")} Â· company code {org.LoginCode}")" />
     @if (tree?.Path is { } path && tree.Level > 0)
     {
         <div class="ace-path mb-3"><MudIcon Icon="@Icons.Material.Outlined.AccountTree" Size="Size.Small" /> @path</div>
@@ -137,7 +137,7 @@ else
                             {
                                 <tr class="ace-row-link" @onclick="@(() => Nav.NavigateTo($"/org/{o.LoginCode}"))">
                                     <td><span class="ace-tree" style="@($"padding-left:{(o.Level - tree!.Level - 1) * 22}px")">
-                                        @if (o.Level > tree.Level + 1) { <span class="ace-tree-branch">└</span> } <strong>@o.Organisation</strong></span></td>
+                                        @if (o.Level > tree.Level + 1) { <span class="ace-tree-branch">â””</span> } <strong>@o.Organisation</strong></span></td>
                                     <td>@o.OrgType</td>
                                     <td>@o.LoginCode</td>
                                     <td class="num">@o.Users</td>
@@ -195,7 +195,7 @@ else
     private List<LoginRow> logins = [];
     private List<GroupRow> groups = [];
     private List<CollectionRow> collections = [];
-    private List<WorkbookRow> workbooks = [];
+    private List<WorkbookV2Row> workbooks = [];
     private List<EvidenceUploadRow> evidence = [];
     private List<PartnerAccessRow> partners = [];
 
@@ -232,7 +232,7 @@ else
                    Logins      = (select count(*) from {S}.Portal_Logins),
                    Groups      = (select count(*) from {S}.Portal_Groups),
                    Collections = (select count(*) from {S}.Portal_Collections where Retired is null),
-                   Workbooks   = (select count(*) from {S}.Portal_Workbooks),
+                   Workbooks   = (select count(*) from {S}.Portal_Workbooks_V2),
                    Evidence    = (select count(*) from {S}.Portal_Evidence_Uploads),
                    Partners    = (select count(*) from {S}.Portal_Partner_Access)
             """) ?? new();
@@ -275,7 +275,7 @@ else
                 case "logins": logins = await Db.QueryAsync<LoginRow>("select * from {S}.Portal_Logins order by LoginAccount"); break;
                 case "groups": groups = await Db.QueryAsync<GroupRow>("select * from {S}.Portal_Groups order by GroupName"); break;
                 case "collections": collections = await Db.QueryAsync<CollectionRow>("select * from {S}.Portal_Collections order by Retired, Title"); break;
-                case "workbooks": workbooks = await Db.QueryAsync<WorkbookRow>("select * from {S}.Portal_Workbooks order by StartDate desc"); break;
+                case "workbooks": workbooks = await Db.QueryAsync<WorkbookV2Row>("select * from {S}.Portal_Workbooks_V2 order by StartDate desc"); break;
                 case "evidence": evidence = await Db.QueryAsync<EvidenceUploadRow>("select * from {S}.Portal_Evidence_Uploads order by Submitted desc"); break;
                 case "partners": partners = await Db.QueryAsync<PartnerAccessRow>("select * from {S}.Portal_Partner_Access order by GrantedDate desc"); break;
                 case "below":

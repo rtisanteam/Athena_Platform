@@ -2,7 +2,7 @@
 
     1. Branding
        - Organisations.oLogoPath: the organisation's logo (a URL / blob path); ACE.Organisations_SetLogo (Org Admin)
-       - keywords Branding / ProductName 'Athena-CE', Tagline 'Compliance. Clarity. Confidence.',
+       - keywords Branding / ProductName 'Athena-CE', Tagline 'Where Checklists Become Workflows.',
          DefaultLogo (shown when the organisation has no logo of its own)
 
     2. Persona: an Org Admin (own organisation, or Full partner access) or a Portal Admin can see the portal as one of
@@ -44,7 +44,7 @@ DECLARE @SysOrg varchar(20) = ACE.GETOrganisationID('GETID', '/System'),
 INSERT INTO ACE.Keywords (OrganisationsID, StatusID, kFieldName, kCategoryName, kName, kDescription, kOrder, Created, CreatedBy)
 SELECT @SysOrg, @Active, 'Portal', 'Branding', k.kName, k.kValue, k.kOrder, GETDATE(), 'System'
 FROM   (VALUES ('ProductName', 'Athena-CE',                          1),
-               ('Tagline',     'Compliance. Clarity. Confidence.',   2),
+               ('Tagline',     'Where Checklists Become Workflows.', 2),
                ('DefaultLogo', '/images/athena-ce-logo.svg',         3)) k (kName, kValue, kOrder)
 WHERE  NOT EXISTS (SELECT 1 FROM ACE.Keywords x WHERE x.OrganisationsID = @SysOrg AND x.kCategoryName = 'Branding' AND x.kName = k.kName);
 GO

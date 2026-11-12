@@ -1,17 +1,55 @@
 @page "/collections"
 @inherits AcePage
 
-<PageTitle>Collections · Athena-CE</PageTitle>
+<PageTitle>Collection · Athena-CE</PageTitle>
 
-<PageHeading Title="Collections" Subtitle="Your organisation's collection of playbooks. Select one to create a workbook." />
+<PageHeading Title="Collection" Subtitle="Your playbooks: downloaded from the library or your own. Choose the questions you need, then push them into workbooks.">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Storefront" Href="/store">Library</MudButton>
+    </Actions>
+</PageHeading>
 
-<MudPaper Outlined="true" Class="pa-2">
-    <CollectionGrid Items="collections" Loading="Loading" />
-</MudPaper>
+@if (Loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <div class="d-flex gap-3 align-center mb-2">
+        <MudCheckBox T="bool" @bind-Value="showOld" Label="Show earlier and retired versions" Dense="true" />
+    </div>
+    <MudPaper Outlined="true">
+        <MudDataGrid T="PlaybookRow" Items="Visible" Dense="true" Hover="true" RowClass="ace-row-link" RowClick="@(e => Nav.NavigateTo($"/collection/{e.Item.PlaybooksID}"))">
+            <Columns>
+                <PropertyColumn Property="x => x.DisplayName" Title="Playbook" />
+                <PropertyColumn Property="x => x.Version" Title="Version" />
+                <TemplateColumn Title="State">
+                    <CellTemplate>
+                        <StateChip State="@context.Item.State" />
+                        @if (context.Item.IsLocked && context.Item.IsCurrent) { <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Icon="@Icons.Material.Outlined.Lock">in use</MudChip> }
+                        @if (context.Item.CanUpgrade) { <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Text">newer version available</MudChip> }
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Title="From">
+                    <CellTemplate>@(context.Item.OriginPlaybooksID is null ? "Your own" : $"{context.Item.SourceName} · {context.Item.Publisher}")</CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Title="Questions">
+                    <CellTemplate>@context.Item.Included of @context.Item.Questions</CellTemplate>
+                </TemplateColumn>
+                <PropertyColumn Property="x => x.Workbooks" Title="Workbooks" />
+                <PropertyColumn Property="x => x.Modified" Title="Changed" Format="d MMM yyyy" />
+            </Columns>
+            <NoRecordsContent>Nothing in your collection yet. Download a playbook from the library to start.</NoRecordsContent>
+        </MudDataGrid>
+    </MudPaper>
+}
 
 @code {
-    private List<CollectionRow> collections = [];
+    private List<PlaybookRow> playbooks = [];
+    private bool showOld;
+
+    private IEnumerable<PlaybookRow> Visible => playbooks.Where(p => showOld || p.IsCurrent);
 
     protected override Task OnInitializedAsync() => LoadAsync(async () =>
-        collections = await Db.QueryAsync<CollectionRow>("select * from {S}.Portal_Collections order by Retired, Title"));
+        playbooks = await Db.QueryAsync<PlaybookRow>("select * from {S}.Portal_Playbooks order by DisplayName, Version desc"));
 }

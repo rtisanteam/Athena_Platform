@@ -1,0 +1,56 @@
+@* Records a review of a workbook question (e.g. a risk) or of the whole workbook (Workbook_Review): a snapshot of its
+   score, rating, status and values goes into the review log, with the note and the next review date. *@
+@inject AceDb Db
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent><MudText Typo="Typo.h6">Record a review</MudText></TitleContent>
+    <DialogContent>
+        <MudText Typo="Typo.subtitle1" Class="mb-1"><strong>@Title</strong></MudText>
+        @if (Rating is not null) { <div class="mb-2">Now <RiskRating Rating="@Rating" /></div> }
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">The review records the answer as it is now: update it first if anything has changed.</MudAlert>
+        <MudForm @ref="form">
+            <MudTextField @bind-Value="note" Label="What was reviewed and decided" Variant="Variant.Outlined" Lines="3" MaxLength="2000" Required="true"
+                          RequiredError="Say briefly what was reviewed and decided." />
+            <MudDatePicker @bind-Date="next" Label="Next review" Variant="Variant.Outlined" DateFormat="d MMM yyyy" Required="true" MinDate="DateTime.Today" Class="mt-3"
+                           HelperText="@($"Suggested for a {Rating ?? "new"} rating: {Months} month(s)")" />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()" Disabled="saving">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="saving">@(saving ? "Saving…" : "Record review")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter] public string? WorkbookID { get; set; }
+    [Parameter] public string? QuestionID { get; set; }
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Rating { get; set; }
+
+    private MudForm? form;
+    private string? note;
+    private DateTime? next;
+    private bool saving;
+
+    // the higher the risk, the sooner it is looked at again
+    private int Months => Rating switch { "Critical" => 1, "High" => 3, "Medium" => 6, "Low" => 12, _ => 3 };
+    protected override void OnInitialized() => next = DateTime.Today.AddMonths(Months);
+
+    private async Task SaveAsync()
+    {
+        if (form is null) return;
+        await form.ValidateAsync();
+        if (!form.IsValid) return;
+        saving = true;
+        try
+        {
+            await Db.ProcAsync("Workbook_Review", new { inWorkbookID = WorkbookID, inQuestionID = QuestionID, inNote = note?.Trim(), inNextReview = next });
+            Snackbar.Add($"Review recorded. Next review {next:d MMM yyyy}.", Severity.Success);
+            Dialog.Close(DialogResult.Ok(true));
+        }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
+        saving = false;
+    }
+}

@@ -1,0 +1,240 @@
+@* Answers one workbook question (engine v2, Workbook_Answer): every answer type, comments, applicability (Org Admins),
+   reviewer sign-off, notes. Raises Saved after any change so the page reloads the question. *@
+@using System.Text.Json
+@inject AceDb Db
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<div class="ace-record-kind d-flex align-center gap-2 flex-wrap">
+    <span>@Q.SectionLabel</span>
+    @if (Q.IsLocal) { <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Info">own question</MudChip> }
+    @if (Q.AdminOnly) { <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Warning" Icon="@Icons.Material.Outlined.AdminPanelSettings">Org Admins only</MudChip> }
+    @if (Q.NeedsReview) { <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Warning">changed in the playbook: check the answer</MudChip> }
+    <MudSpacer />
+    <StateChip State="@Q.ResponseStatus" />
+</div>
+<h2 class="ace-qheading">@Q.Reference · @Q.Heading</h2>
+<p class="ace-qplain">@(Q.QuestionPlain ?? Q.Question)</p>
+<details class="ace-details">
+    <summary>Full wording and guidance</summary>
+    <p>@Q.Question</p>
+    <p class="ace-muted">@Q.Guidance</p>
+    @if (Q.RiskStatement is not null) { <p><strong>If not met:</strong> @Q.RiskStatement (@Q.Impact impact)</p> }
+</details>
+<div class="ace-muted mt-2 mb-3" style="font-size:.85rem">
+    @(Q.GroupName is null ? "" : $"Group: {Q.GroupName} · ")Responsible: @(Q.Responsible ?? "—") · Accountable: @(Q.Accountable ?? "—")
+</div>
+
+@if (!Q.IsApplicable)
+{
+    <MudAlert Severity="Severity.Normal" Icon="@Icons.Material.Outlined.Block" Class="mb-3">
+        Not applicable: @(Q.NotApplicableReason ?? "no reason given").
+        @if (CanAdmin) { <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => SetApplicableAsync(true))">Make it applicable</MudButton> }
+    </MudAlert>
+}
+else
+{
+    <MudPaper Outlined="true" Class="pa-4 mb-3">
+        @switch (Q.AnswerType)
+        {
+            case "Number":
+                <MudNumericField T="decimal?" @bind-Value="number" Label="@($"Value{(Q.Unit is null ? "" : $" ({Q.Unit})")}")" Variant="Variant.Outlined" ReadOnly="!CanEdit"
+                                 HelperText="@(Q.PassValue is null ? null : $"Target: {(Q.Direction == "Lower" ? "at most" : "at least")} {Q.PassValue:0.##} {Q.Unit}")" />
+                break;
+            case "Text":
+                <MudTextField @bind-Value="text" Label="Answer" Variant="Variant.Outlined" Lines="4" ReadOnly="!CanEdit" />
+                break;
+            case "Date":
+                <MudDatePicker @bind-Date="date" Label="Date" Variant="Variant.Outlined" DateFormat="d MMM yyyy" ReadOnly="!CanEdit" />
+                break;
+            case "MultiChoice":
+                @foreach (var o in MainOptions)
+                {
+                    <MudCheckBox T="bool" Value="picked.Contains(o.Workbooks_Answer_OptionsID!)" ValueChanged="@(v => Pick(o, v))" Label="@o.AnswerText" Dense="true" ReadOnly="!CanEdit" />
+                }
+                break;
+            case "Risk":
+                <div class="ace-risk-grid">
+                    <div></div><div class="ace-muted">Likelihood</div><div class="ace-muted">Impact</div><div class="ace-muted">Score</div>
+                    <div><strong>Before controls</strong></div>
+                    <ScaleSelect @bind-Value="il" Names="RiskRatings.Likelihood" ReadOnly="!CanEdit" />
+                    <ScaleSelect @bind-Value="ii" Names="RiskRatings.Impact" ReadOnly="!CanEdit" />
+                    <div><RiskRating Score="@(il * ii)" Rating="@RiskRatings.For(il * ii)" /></div>
+                    <div><strong>After controls</strong></div>
+                    <ScaleSelect @bind-Value="rl" Names="RiskRatings.Likelihood" ReadOnly="!CanEdit" />
+                    <ScaleSelect @bind-Value="ri" Names="RiskRatings.Impact" ReadOnly="!CanEdit" />
+                    <div><RiskRating Score="@(rl * ri)" Rating="@RiskRatings.For(rl * ri)" /></div>
+                </div>
+                <div class="d-flex gap-3 mt-3 flex-wrap">
+                    <MudTextField @bind-Value="owner" Label="Owner" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="!CanEdit" Style="max-width:260px" />
+                    <MudSelect T="string" @bind-Value="treatment" Label="Treatment" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="!CanEdit" Clearable="true" Style="max-width:200px">
+                        @foreach (var t in new[] { "Reduce", "Accept", "Avoid", "Transfer" }) { <MudSelectItem T="string" Value="@t">@t</MudSelectItem> }
+                    </MudSelect>
+                </div>
+                break;
+            default:
+                <MudRadioGroup T="string" @bind-Value="optionId" ReadOnly="!CanEdit">
+                    @foreach (var o in MainOptions)
+                    {
+                        <MudRadio T="string" Value="@o.Workbooks_Answer_OptionsID" Dense="true">@o.AnswerText</MudRadio>
+                    }
+                </MudRadioGroup>
+                break;
+        }
+        <MudTextField @bind-Value="comment" Label="@(NeedsComment ? "Comment (needed for this answer)" : "Comment")" Variant="Variant.Outlined" Lines="2" Class="mt-3" ReadOnly="!CanEdit" />
+        <div class="d-flex gap-2 mt-3 flex-wrap align-center">
+            @if (CanEdit)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Check" OnClick="SaveAsync" Disabled="busy">Save answer</MudButton>
+                @if (Q.IsAnswered) { <MudButton Variant="Variant.Text" OnClick="ClearAsync" Disabled="busy">Clear</MudButton> }
+            }
+            @if (CanAdmin && Q.IsAnswered && Q.ResponseStatus != "Accepted")
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Success" StartIcon="@Icons.Material.Outlined.Verified" OnClick="@(() => ReviewAsync(true))" Disabled="busy">Accept</MudButton>
+                <MudButton Variant="Variant.Text" Color="Color.Warning" OnClick="@(() => ReviewAsync(false))" Disabled="busy">Send back</MudButton>
+            }
+            <MudSpacer />
+            @if (CanAdmin) { <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => SetApplicableAsync(false))">Not applicable…</MudButton> }
+            @if (Live && CanEdit) { <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.EventAvailable" OnClick="RecordReviewAsync">Record a review</MudButton> }
+        </div>
+        @if (Q.IsAnswered)
+        {
+            <MudText Typo="Typo.caption" Class="ace-muted d-block mt-2">
+                @(Q.AnswerText is null ? "" : $"{Q.AnswerText}{(Q.Score is null ? "" : $" · score {Q.Score:0}")} · ")answered by @Q.AnsweredBy @Q.AnsweredDate?.ToString("d MMM yyyy HH:mm")
+                @(Q.ReviewedBy is null ? "" : $" · {Q.ResponseStatus?.ToLowerInvariant()} by {Q.ReviewedBy} {Q.ReviewedDate:d MMM yyyy}")
+                @(Q.ReviewerComment is null ? "" : $": {Q.ReviewerComment}")
+            </MudText>
+        }
+    </MudPaper>
+}
+
+<MudText Typo="Typo.subtitle2" Class="mb-1">Notes</MudText>
+<RowNotes Table="Workbooks_Questions" RecordId="@Q.Workbooks_QuestionsID" Notes="@Q.Notes" History="@Q.Notes_History" Editable="CanEdit" Saved="() => Saved.InvokeAsync()" />
+
+@code {
+    [Parameter, EditorRequired] public WQuestionRow Q { get; set; } = new();
+    [Parameter] public List<WOptionRow> Options { get; set; } = [];
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public bool CanAdmin { get; set; }
+    [Parameter] public bool Live { get; set; }
+    [Parameter] public EventCallback Saved { get; set; }
+
+    private string? optionId, text, comment, owner, treatment, loadedFor;
+    private decimal? number;
+    private DateTime? date;
+    private int? il, ii, rl, ri;
+    private HashSet<string> picked = [];
+    private bool busy;
+
+    private IEnumerable<WOptionRow> MainOptions => Options.Where(o => o.Workbooks_QuestionsID == Q.Workbooks_QuestionsID && o.Dimension is null).OrderBy(o => o.SortOrder);
+    private bool NeedsComment => Q.CommentRequired || MainOptions.Any(o => o.Workbooks_Answer_OptionsID == optionId && o.RequiresComment)
+                                 || (Q.AnswerType == "Risk" && RiskRatings.For(rl * ri ?? il * ii) is "High" or "Critical");
+
+    protected override void OnParametersSet()
+    {
+        var key = $"{Q.Workbooks_QuestionsID}|{Q.AnsweredDate:O}|{Q.IsApplicable}";
+        if (loadedFor == key) return;
+        loadedFor = key;
+        optionId = Q.Workbooks_Answer_OptionsID; text = Q.TextValue; comment = Q.Comment; number = Q.NumberValue; date = Q.DateValue;
+        il = ii = rl = ri = null; owner = treatment = null; picked = [];
+        if (string.IsNullOrEmpty(Q.ValuesJson)) return;
+        foreach (var v in JsonSerializer.Deserialize<List<ValueRow>>(Q.ValuesJson) ?? [])
+        {
+            switch (v.Field)
+            {
+                case "InherentLikelihood": il = (int?)v.NumberValue; break;
+                case "InherentImpact": ii = (int?)v.NumberValue; break;
+                case "ResidualLikelihood": rl = (int?)v.NumberValue; break;
+                case "ResidualImpact": ri = (int?)v.NumberValue; break;
+                case "Owner": owner = v.TextValue; break;
+                case "Treatment": treatment = v.TextValue; break;
+                case null when v.Option is not null:
+                    var o = MainOptions.FirstOrDefault(x => x.AnswerText == v.Option);
+                    if (o?.Workbooks_Answer_OptionsID is { } id) picked.Add(id);
+                    break;
+            }
+        }
+    }
+
+    private void Pick(WOptionRow o, bool on) { if (on) picked.Add(o.Workbooks_Answer_OptionsID!); else picked.Remove(o.Workbooks_Answer_OptionsID!); }
+
+    private async Task SaveAsync()
+    {
+        string? values = Q.AnswerType switch
+        {
+            "Risk" => JsonSerializer.Serialize(new Dictionary<string, object?>
+            {
+                ["InherentLikelihood"] = il, ["InherentImpact"] = ii, ["ResidualLikelihood"] = rl, ["ResidualImpact"] = ri,
+                ["Owner"] = string.IsNullOrWhiteSpace(owner) ? null : owner.Trim(), ["Treatment"] = treatment
+            }.Where(p => p.Value is not null).ToDictionary()),
+            "MultiChoice" => JsonSerializer.Serialize(new { Options = picked.ToArray() }),
+            _ => null
+        };
+        await RunAsync(new
+        {
+            inCmd = "ANSWER", inQuestionID = Q.Workbooks_QuestionsID,
+            inOptionID = Q.AnswerType is "Number" or "Text" or "Date" or "MultiChoice" or "Risk" ? null : optionId,
+            inText = Q.AnswerType == "Text" ? text : null, inNumber = Q.AnswerType == "Number" ? number : null, inDate = Q.AnswerType == "Date" ? date : null,
+            inComment = comment, inValuesJson = values
+        }, "Answer saved.");
+    }
+
+    private Task ClearAsync() => RunAsync(new { inCmd = "CLEAR", inQuestionID = Q.Workbooks_QuestionsID }, "Answer cleared.");
+
+    private async Task ReviewAsync(bool accept)
+    {
+        string? why = null;
+        if (!accept)
+        {
+            why = await ReasonDialog.AskAsync(DialogService, "Send the answer back", "What needs to change", null, "Send back");
+            if (why is null) return;
+        }
+        await RunAsync(new { inCmd = "REVIEW", inQuestionID = Q.Workbooks_QuestionsID, inAccept = accept, inComment = why }, accept ? "Accepted." : "Sent back.");
+    }
+
+    private async Task RunAsync(object args, string done)
+    {
+        busy = true;
+        try { await Db.ProcAsync("Workbook_Answer", args); Snackbar.Add(done, Severity.Success); await Saved.InvokeAsync(); }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
+        busy = false;
+    }
+
+    private async Task SetApplicableAsync(bool applicable)
+    {
+        string? reason = null;
+        if (!applicable)
+        {
+            reason = await ReasonDialog.AskAsync(DialogService, $"{Q.Reference} is not applicable", "Why it does not apply", "Only Org Admins can change this back.", "Mark not applicable");
+            if (reason is null) return;
+        }
+        busy = true;
+        try
+        {
+            await Db.ProcAsync("Workbook_Question", new { inCmd = "SETAPPLICABLE", inQuestionID = Q.Workbooks_QuestionsID, inApplicable = applicable, inReason = reason });
+            Snackbar.Add(applicable ? "It applies again." : "Marked not applicable.", Severity.Success);
+            await Saved.InvokeAsync();
+        }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
+        busy = false;
+    }
+
+    private async Task RecordReviewAsync()
+    {
+        var d = await DialogService.ShowAsync<WorkbookReviewDialog>("Record a review", new DialogParameters<WorkbookReviewDialog>
+        {
+            { x => x.WorkbookID, Q.WorkbooksID }, { x => x.QuestionID, Q.Workbooks_QuestionsID }, { x => x.Title, $"{Q.Reference} · {Q.Heading}" },
+            { x => x.Rating, Q.RiskLevel }
+        }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        if (await d.Result is { Canceled: false }) await Saved.InvokeAsync();
+    }
+
+    private sealed class ValueRow
+    {
+        public string? Field { get; set; }
+        public string? TextValue { get; set; }
+        public decimal? NumberValue { get; set; }
+        public DateTime? DateValue { get; set; }
+        public string? Option { get; set; }
+    }
+}

@@ -1,9 +1,9 @@
 @page "/store"
 @inherits AcePage
 
-<PageTitle>Library store · Athena-CE</PageTitle>
+<PageTitle>Library · Athena-CE</PageTitle>
 
-<PageHeading Title="Library store" Subtitle="Playbooks published by AthenaCE and by other organisations" />
+<PageHeading Title="Library" Subtitle="Master playbooks you can download into your collection, customise and push into workbooks. Each shows who publishes it." />
 
 @if (Loading)
 {
@@ -11,27 +11,26 @@
 }
 else
 {
-    <MudTextField @bind-Value="search" Placeholder="Search the store" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+    <MudTextField @bind-Value="search" Placeholder="Search the library" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
                   Immediate="true" Clearable="true" Variant="Variant.Outlined" Class="mb-4 ace-search-wide" />
     <MudGrid Spacing="3">
         @foreach (var p in Visible)
         {
             <MudItem xs="12" md="6" lg="4">
-                <MudCard Elevation="0" Outlined="true" Class="ace-card-link ace-store-card" @onclick="@(() => Nav.NavigateTo($"/store/{p.Playbooks_LibraryID}"))">
+                <MudCard Elevation="0" Outlined="true" Class="ace-card-link ace-store-card" @onclick="@(() => Nav.NavigateTo($"/store/{p.PlaybooksID}"))">
                     <MudCardContent>
                         <div class="d-flex justify-space-between align-start gap-2">
                             <div>
                                 <MudText Typo="Typo.subtitle1"><strong>@p.Name</strong></MudText>
-                                <MudText Typo="Typo.caption" Class="ace-muted">@p.Publisher · version @p.Version · @p.Questions questions</MudText>
+                                <MudText Typo="Typo.caption" Class="ace-muted">Published by @p.Publisher · version @p.Version · @p.Questions questions</MudText>
                             </div>
-                            @if (p.YouHaveIt == true) { <MudChip T="string" Size="Size.Small" Color="Color.Success">You have it</MudChip> }
-                            else if (p.YouHaveOlderVersion == true) { <MudChip T="string" Size="Size.Small" Color="Color.Info">Upgrade</MudChip> }
-                            else if (p.IsMine == true) { <MudChip T="string" Size="Size.Small">Yours</MudChip> }
+                            @if (p.MyCopyID is not null) { <MudChip T="string" Size="Size.Small" Color="Color.Success">In your collection</MudChip> }
+                            else if (p.IsMine) { <MudChip T="string" Size="Size.Small">Yours</MudChip> }
                         </div>
                         <MudText Typo="Typo.body2" Class="my-2">@(p.Summary ?? "No summary yet.")</MudText>
                         <div class="d-flex justify-space-between align-center">
-                            <MudRating ReadOnly="true" SelectedValue="@((int)Math.Round(p.AverageRating ?? 0))" Size="Size.Small" />
-                            <span class="ace-price">@Price(p)</span>
+                            <span class="ace-muted">@(p.StandardName is null ? "" : $"{p.StandardName} {p.StandardVersion}")</span>
+                            <span class="ace-price">@(p.IsFree ? "Free" : $"£{p.DownloadPrice:0.00}")</span>
                         </div>
                     </MudCardContent>
                 </MudCard>
@@ -41,16 +40,12 @@ else
 }
 
 @code {
-    private List<StoreRow> listings = [];
+    private List<LibraryEntry> entries = [];
     private string? search;
 
-    private IEnumerable<StoreRow> Visible => listings.Where(p => string.IsNullOrWhiteSpace(search)
-        || $"{p.Name} {p.Publisher} {p.Summary}".Contains(search, StringComparison.OrdinalIgnoreCase));
+    private IEnumerable<LibraryEntry> Visible => entries.Where(p => string.IsNullOrWhiteSpace(search)
+        || $"{p.Name} {p.Publisher} {p.Summary} {p.StandardName}".Contains(search, StringComparison.OrdinalIgnoreCase));
 
     protected override Task OnInitializedAsync() => LoadAsync(async () =>
-        listings = await Db.QueryAsync<StoreRow>("select * from {S}.Portal_Library_Store where IsLatestVersion = 1 or IsMine = 1 order by Name, Version desc"));
-
-    public static string Price(StoreRow p) =>
-        (p.DownloadPrice ?? 0) == 0 && (p.ExecutionPrice ?? 0) == 0 ? "Free"
-        : $"£{p.DownloadPrice:0.00} to download · £{p.ExecutionPrice:0.00} per workbook";
+        entries = await Db.QueryAsync<LibraryEntry>("select * from {S}.Portal_Library where State = 'Published' or IsMine = 1 order by Name, Version desc"));
 }

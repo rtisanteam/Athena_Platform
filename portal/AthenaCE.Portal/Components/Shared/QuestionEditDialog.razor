@@ -1,0 +1,208 @@
+@* Edits a question in a collection playbook (or adds one), with its answers, through Playbook_Edit. Only while the
+   playbook is not in use; the database refuses otherwise. Returns true when something was saved. *@
+@using System.Text.Json
+@inject AceDb Db
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent><MudText Typo="Typo.h6">@(Question is null ? "Add a question" : $"Edit {Question.Reference}")</MudText></TitleContent>
+    <DialogContent>
+        <MudGrid Spacing="2">
+            <MudItem xs="12" sm="3"><MudTextField @bind-Value="f.Reference" Label="Reference" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="50" /></MudItem>
+            <MudItem xs="12" sm="9"><MudTextField @bind-Value="f.Title" Label="Title" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="200" /></MudItem>
+            <MudItem xs="12">
+                <MudSelect T="string" @bind-Value="f.SectionID" Label="Section" Variant="Variant.Outlined" Margin="Margin.Dense">
+                    @foreach (var s in Sections.OrderBy(s => s.SortOrder))
+                    {
+                        <MudSelectItem T="string" Value="@s.Playbooks_SectionsID">@s.Label</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="f.Question" Label="Question" Variant="Variant.Outlined" Lines="3" Required="true" MaxLength="2000" /></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="f.QuestionPlain" Label="In plain English" Variant="Variant.Outlined" Lines="2" MaxLength="2000" /></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="f.Guidance" Label="Guidance" Variant="Variant.Outlined" Lines="2" /></MudItem>
+            <MudItem xs="12" sm="4">
+                <MudSelect T="string" @bind-Value="f.AnswerType" Label="Answered as" Variant="Variant.Outlined" Margin="Margin.Dense">
+                    @foreach (var t in AnswerTypes) { <MudSelectItem T="string" Value="@t">@t</MudSelectItem> }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="4"><MudTextField @bind-Value="f.Group" Label="Group" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="60" /></MudItem>
+            <MudItem xs="12" sm="4">
+                <MudSelect T="string" @bind-Value="f.Impact" Label="Impact if not met" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true">
+                    <MudSelectItem T="string" Value="@("Low")">Low</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Medium")">Medium</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("High")">High</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+            @if (f.AnswerType == "Number")
+            {
+                <MudItem xs="6" sm="3"><MudTextField @bind-Value="f.Unit" Label="Unit" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="20" /></MudItem>
+                <MudItem xs="6" sm="3">
+                    <MudSelect T="string" @bind-Value="f.Direction" Label="Better when" Variant="Variant.Outlined" Margin="Margin.Dense">
+                        <MudSelectItem T="string" Value="@("Lower")">Lower</MudSelectItem>
+                        <MudSelectItem T="string" Value="@("Higher")">Higher</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="6" sm="3"><MudNumericField @bind-Value="f.PassValue" Label="Target (pass)" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="6" sm="3"><MudNumericField @bind-Value="f.WarnValue" Label="Close (warn)" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+            }
+            <MudItem xs="12"><MudTextField @bind-Value="f.RiskStatement" Label="The risk if it is not met" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="1000" /></MudItem>
+            <MudItem xs="12" sm="4"><MudNumericField @bind-Value="f.Weighting" Label="Weighting" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0m" /></MudItem>
+            <MudItem xs="12" sm="8" Class="d-flex gap-4 align-center flex-wrap">
+                <MudCheckBox T="bool" @bind-Value="f.CommentRequired" Label="Comment required" Dense="true" />
+                <MudCheckBox T="bool" @bind-Value="f.EvidenceRequired" Label="Evidence required" Dense="true" />
+                <MudCheckBox T="bool" @bind-Value="f.AllowNA" Label="Can be not applicable" Dense="true" />
+            </MudItem>
+        </MudGrid>
+
+        @if (f.AnswerType is not ("Text" or "Date" or "Number" or "Risk"))
+        {
+            <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Answers</MudText>
+            <MudSimpleTable Dense="true" Bordered="true">
+                <thead><tr><th>Answer</th><th style="width:90px">Score</th><th style="width:120px">Needs a comment</th><th style="width:48px"></th></tr></thead>
+                <tbody>
+                    @foreach (var o in answers.Where(a => !a.Deleted))
+                    {
+                        <tr>
+                            <td><MudTextField @bind-Value="o.Text" Variant="Variant.Text" Margin="Margin.Dense" /></td>
+                            <td><MudNumericField @bind-Value="o.Score" Variant="Variant.Text" Margin="Margin.Dense" Min="0m" Max="100m" /></td>
+                            <td><MudCheckBox T="bool" @bind-Value="o.Comment" Dense="true" /></td>
+                            <td><MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="@(() => o.Deleted = true)" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+            <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" Class="mt-1" OnClick="@(() => answers.Add(new()))">Add an answer</MudButton>
+        }
+        else if (f.AnswerType == "Risk")
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3">
+                A risk is scored likelihood × impact (1 – 5 each) before and after controls, and rated Low, Medium, High or Critical.
+                @(Question is null ? "The standard ratings are added for you." : "")
+            </MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()" Disabled="saving">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="@(saving || string.IsNullOrWhiteSpace(f.Question))">@(saving ? "Saving…" : "Save")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter] public string PlaybookID { get; set; } = "";
+    [Parameter] public PQuestionRow? Question { get; set; }
+    [Parameter] public List<POptionRow> Options { get; set; } = [];
+    [Parameter] public List<PSectionRow> Sections { get; set; } = [];
+    [Parameter] public string? DefaultSectionID { get; set; }
+
+    private static readonly string[] AnswerTypes = ["Choice", "YesNo", "MultiChoice", "Number", "Text", "Date", "Document", "Report", "Review", "SignOff", "Risk"];
+    private Form f = new();
+    private List<Answer> answers = [];
+    private bool saving;
+
+    private sealed class Form
+    {
+        public string? Reference, Title, SectionID, Question, QuestionPlain, Guidance, AnswerType = "Choice", Group, Impact, Unit, Direction, RiskStatement;
+        public decimal? PassValue, WarnValue, Weighting = 1;
+        public bool CommentRequired, EvidenceRequired, AllowNA;
+    }
+    private sealed class Answer
+    {
+        public string? ID, Text, OrigText;
+        public decimal? Score = 100, OrigScore;
+        public bool Comment, OrigComment, Deleted;
+    }
+
+    protected override void OnInitialized()
+    {
+        if (Question is { } q)
+            f = new Form
+            {
+                Reference = q.Reference, Title = q.Title, SectionID = q.Playbooks_SectionsID, Question = q.Question, QuestionPlain = q.QuestionPlain,
+                Guidance = q.Guidance, AnswerType = q.AnswerType ?? "Choice", Group = q.DefaultGroupName, Impact = q.Impact, Unit = q.Unit, Direction = q.Direction,
+                RiskStatement = q.RiskStatement, PassValue = q.PassValue, WarnValue = q.WarnValue, Weighting = q.Weighting,
+                CommentRequired = q.CommentRequired, EvidenceRequired = q.EvidenceRequired, AllowNA = q.AllowNA
+            };
+        else f.SectionID = DefaultSectionID ?? Sections.OrderBy(s => s.SortOrder).FirstOrDefault()?.Playbooks_SectionsID;
+        answers = Options.Where(o => o.Playbooks_QuestionsID == Question?.Playbooks_QuestionsID && o.Dimension is null).OrderBy(o => o.SortOrder)
+            .Select(o => new Answer { ID = o.Playbooks_Answer_OptionsID, Text = o.AnswerText, OrigText = o.AnswerText, Score = o.Score, OrigScore = o.Score,
+                                      Comment = o.RequiresComment, OrigComment = o.RequiresComment }).ToList();
+    }
+
+    private string QuestionJson()
+    {
+        var d = new Dictionary<string, object?>
+        {
+            ["Reference"] = Blank(f.Reference), ["Title"] = Blank(f.Title), ["Playbooks_SectionsID"] = f.SectionID, ["Question"] = f.Question?.Trim(),
+            ["QuestionPlain"] = Blank(f.QuestionPlain), ["Guidance"] = Blank(f.Guidance), ["AnswerType"] = f.AnswerType, ["DefaultGroupName"] = Blank(f.Group),
+            ["Impact"] = Blank(f.Impact), ["RiskStatement"] = Blank(f.RiskStatement), ["Weighting"] = f.Weighting ?? 1,
+            ["CommentRequired"] = f.CommentRequired, ["EvidenceRequired"] = f.EvidenceRequired, ["AllowNA"] = f.AllowNA,
+            ["Unit"] = f.AnswerType == "Number" ? Blank(f.Unit) : null, ["Direction"] = f.AnswerType == "Number" ? f.Direction : null,
+            ["PassValue"] = f.AnswerType == "Number" ? f.PassValue : null, ["WarnValue"] = f.AnswerType == "Number" ? f.WarnValue : null
+        };
+        return JsonSerializer.Serialize(d);
+    }
+    private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    private async Task SaveAsync()
+    {
+        saving = true;
+        try
+        {
+            var qid = Question?.Playbooks_QuestionsID;
+            if (qid is null)
+            {
+                var added = await Db.ProcAsync<EditResult>("Playbook_Edit", new { inWhat = "Question", inCmd = "ADD", inParentID = PlaybookID, inJson = QuestionJson() });
+                qid = added.FirstOrDefault()?.ID;
+                if (f.AnswerType == "Risk") await AddRiskScaleAsync(qid);
+            }
+            else await Db.ProcAsync("Playbook_Edit", new { inWhat = "Question", inCmd = "UPDATE", inID = qid, inJson = QuestionJson() });
+
+            if (f.AnswerType is not ("Text" or "Date" or "Number" or "Risk"))
+            {
+                var order = 0;
+                foreach (var a in answers)
+                {
+                    if (a.Deleted) { if (a.ID is not null) await Db.ProcAsync("Playbook_Edit", new { inWhat = "Option", inCmd = "DELETE", inID = a.ID }); continue; }
+                    order++;
+                    if (string.IsNullOrWhiteSpace(a.Text)) continue;
+                    var json = JsonSerializer.Serialize(new Dictionary<string, object?> { ["AnswerText"] = a.Text.Trim(), ["Score"] = a.Score, ["RequiresComment"] = a.Comment, ["SortOrder"] = order });
+                    if (a.ID is null) await Db.ProcAsync("Playbook_Edit", new { inWhat = "Option", inCmd = "ADD", inParentID = qid, inJson = json });
+                    else if (a.Text != a.OrigText || a.Score != a.OrigScore || a.Comment != a.OrigComment)
+                        await Db.ProcAsync("Playbook_Edit", new { inWhat = "Option", inCmd = "UPDATE", inID = a.ID, inJson = json });
+                }
+            }
+            Dialog.Close(DialogResult.Ok(true));
+        }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
+        saving = false;
+    }
+
+    // a new Risk question: the ratings and the 1 - 5 scales
+    private async Task AddRiskScaleAsync(string? qid)
+    {
+        object[] rows =
+        [
+            new { AnswerText = "Low", AnswerValue = "Low", Score = 100, RiskLevel = "Low", SortOrder = 1 },
+            new { AnswerText = "Medium", AnswerValue = "Medium", Score = 60, RiskLevel = "Medium", SortOrder = 2 },
+            new { AnswerText = "High", AnswerValue = "High", Score = 30, RiskLevel = "High", SortOrder = 3, RequiresComment = true },
+            new { AnswerText = "Critical", AnswerValue = "Critical", Score = 0, RiskLevel = "Critical", SortOrder = 4, RequiresComment = true },
+        ];
+        foreach (var r in rows) await Db.ProcAsync("Playbook_Edit", new { inWhat = "Option", inCmd = "ADD", inParentID = qid, inJson = JsonSerializer.Serialize(r) });
+        for (var i = 1; i <= 5; i++)
+        {
+            await Db.ProcAsync("Playbook_Edit", new { inWhat = "Option", inCmd = "ADD", inParentID = qid,
+                inJson = JsonSerializer.Serialize(new { AnswerText = $"{i} - {RiskRatings.Likelihood[i]}", AnswerValue = i.ToString(), Dimension = "Likelihood", SortOrder = i }) });
+            await Db.ProcAsync("Playbook_Edit", new { inWhat = "Option", inCmd = "ADD", inParentID = qid,
+                inJson = JsonSerializer.Serialize(new { AnswerText = $"{i} - {RiskRatings.Impact[i]}", AnswerValue = i.ToString(), Dimension = "Impact", SortOrder = i }) });
+        }
+    }
+
+    public sealed class EditResult
+    {
+        public string? What { get; set; }
+        public string? ID { get; set; }
+        public string? PlaybooksID { get; set; }
+    }
+}

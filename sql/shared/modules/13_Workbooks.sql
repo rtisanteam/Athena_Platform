@@ -105,7 +105,7 @@ if @Kind <> 'Collection' BEGIN raiserror('Workbooks are made from a playbook in 
 if @State in ('Superseded', 'Retired') BEGIN raiserror('That version of the playbook is %s; use the latest.', 16, 1, @State); return 1; END
 set @inName = nullif(trim(@inName), '')
 if @inName is null BEGIN raiserror('Give the workbook a name.', 16, 1); return 1; END
-if exists (select 1 from {[SchemaName]}.Workbooks where OrganisationsID = @Org and WorkBookName = @inName) BEGIN
+if exists (select 1 from {[SchemaName]}.Workbooks where OrganisationsID = @Org and WorkBookName = @inName and PlaybooksID is not null) BEGIN
     raiserror('There is already a workbook called "%s".', 16, 1, @inName); return 1;
 END
 if @inDueDate < @inStartDate BEGIN raiserror('The due date is before the start date.', 16, 1); return 1; END
