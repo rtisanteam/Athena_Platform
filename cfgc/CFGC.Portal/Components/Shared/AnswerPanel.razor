@@ -90,6 +90,14 @@ else
                 {
                     <MudText Class="ace-muted">No file uploaded yet. CSV or Excel, one row per invoice.</MudText>
                 }
+                @if (!CanEdit && IsDataFile)
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3">
+                        @(Db.Session.Current?.IsPersona == true
+                            ? $"You are viewing as {Db.Session.Current!.UserID}, which is read only: switch back to yourself to upload a file."
+                            : "Your access is read only, so you cannot upload a file here.")
+                    </MudAlert>
+                }
                 @if (CanEdit && !uploading && IsDataFile)
                 {
                     <div class="d-flex gap-3 mt-3 flex-wrap align-center">

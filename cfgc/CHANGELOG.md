@@ -1,5 +1,10 @@
 # CFGC changelog
 
+## 6.11.13.005 (13 November 2026)
+
+- **Upload question, read-only access:** the transaction file question now says why there is no upload button when you are viewing as someone else or have read-only access. It used to just hide the button.
+- **Column map:** the harvester's 7 System columns were added to the map again each time a raw table was created, so they appeared twice. `DHS_ImportFile` now keeps only the first of each, and the existing duplicates are removed. The workbook's column list shows only the file's own 26 columns (`Data_Columns_View` 1.1).
+
 ## 6.11.13.004 (13 November 2026)
 
 **Client data upload in the workbook, into the Data Harvester (import test, Phase 2)**
