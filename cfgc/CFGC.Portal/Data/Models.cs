@@ -405,3 +405,23 @@ public sealed class DataRowRow
     public string? Terms_of_Payment { get; set; }
     public string? Payment_Method { get; set; }
 }
+
+// ---------------------------------------------------------------------------- app settings (sql/cfg/24, CFGC Administration only)
+
+public sealed class AppSettingRow
+{
+    public string? App_SettingsID { get; set; }
+    public string? Area { get; set; }
+    public string? SettingKey { get; set; }
+    public string? Label { get; set; }
+    public string? Description { get; set; }
+    public string ValueType { get; set; } = "Text";
+    public string? Choices { get; set; }
+    public string? Value { get; set; }
+    public bool HasSecret { get; set; }
+    public DateTime? SecretSet { get; set; }
+    public string? SecretSetBy { get; set; }
+    public int SortOrder { get; set; }
+    public DateTime? Modified { get; set; }
+    public string? ModifiedBy { get; set; }
+}

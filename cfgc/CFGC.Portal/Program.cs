@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using CFGC.Portal.Components;
 using CFGC.Portal.Data;
 using CFGC.Portal.Services;
@@ -20,6 +21,15 @@ builder.Services.AddScoped<AccountService>();
 builder.Services.Configure<DocumentStoreOptions>(builder.Configuration.GetSection("Documents"));
 builder.Services.AddSingleton<IDocumentStore, LocalDocumentStore>();
 builder.Services.AddSingleton<LogoStore>();
+
+// app setting secrets (and antiforgery) are encrypted with keys kept outside the app and the repo, in the user's
+// profile (not AppData, which the Claude desktop app virtualises), protected with Windows DPAPI
+builder.Services.AddDataProtection()
+    .SetApplicationName("CFGC.Portal")
+    .PersistKeysToFileSystem(new DirectoryInfo(builder.Configuration["DataProtection:KeysFolder"]
+        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "CFGC", "keys")))
+    .ProtectKeysWithDpapi();
+builder.Services.AddSingleton<AppSecrets>();
 
 builder.Services.Configure<WorkerOptions>(builder.Configuration.GetSection("Worker"));
 builder.Services.AddHostedService<TaskQueueWorker>();

@@ -1,5 +1,23 @@
 # CFGC changelog
 
+## 6.11.13.001 (13 November 2026)
+
+**App settings, managed by CFGC Administration** (`sql/cfg/24_CFG_app_settings.sql`, Admin → **App settings**).
+
+- **Where the settings live:**
+  - A place for the app's own configuration, grouped by area, so email, payments and other services can be added later the same way.
+  - Only **Portal Admins working in CFGC Administration** can see or change them: not Cash for Growth Club, not Org Admins, not while viewing as someone else.
+  - Values are checked against their type (web address, email, number, yes/no, choice), and every change is kept in the audit history.
+- **Secrets (passwords, client secrets):**
+  - The portal encrypts them before they are saved, using ASP.NET Data Protection.
+  - The keys are in `%USERPROFILE%\CFGC\keys`, protected with Windows DPAPI.
+  - They are never shown again: the page only says whether one is set, when and by whom.
+- **First area: File storage (SharePoint).** CFGC files will be kept in the shared folder `CFGC_App` (site RtisanApplicationHub, library Rtisan_App_Hub):
+  - the shared link, site, library and folder;
+  - sign in as a **user account** (rab@rtisan.co.uk for now; the password is set on the page) or an **app registration** (tenant, client ID, client secret), which is recommended for the service account;
+  - an on/off switch, off until the connection is built and tested.
+- **Built on the shared engine:** the table's definition is kept in CodeStore and installed by `CodeStore_InstallTable`, with Notes, Notes history and a `Transactions_` archive. `build_cfg.ps1` now installs the shared playbook engine and runs script 24.
+
 ## 6.11.11.005 (11 November 2026)
 
 **Grid view of a library playbook.** A **Document / Grid** toggle on a playbook in the library (`?view=grid`). Grid shows the playbook as spreadsheet-style tabs:
