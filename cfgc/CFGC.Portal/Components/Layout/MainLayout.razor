@@ -27,6 +27,14 @@ else
 
             <MudSpacer />
 
+            @if (header.IsPersona)
+            {
+                @* one click back to yourself, staying in this organisation and on this page *@
+                <MudTooltip Text="@($"You are viewing as {header.ActiveUser} (read only). Switch off to be yourself again, here in {header.ActiveOrganisation}.")">
+                    <MudSwitch T="bool" Value="true" ValueChanged="@(on => on ? Task.CompletedTask : EndPersona())" Color="Color.Error"
+                               Label="@($"Viewing as {header.ActiveUser}")" Class="ace-persona-toggle" Disabled="endingPersona" />
+                </MudTooltip>
+            }
             @if (Session.PersonaOn)
             {
                 <MudTooltip Text="Show your own, unfiltered view of this screen">
@@ -139,13 +147,25 @@ else
         await LoadHeaderAsync();
     }
 
+    private bool endingPersona;
+
+    // back to yourself; stay in the organisation you were viewing (if you have access to it) and on the same page
     private async Task EndPersona()
     {
+        endingPersona = true;
+        var org = Session.Current?.OrganisationsID;
         await Db.ProcAsync("Session_EndPersona", new { inToken = Session.Token });
         Session.ShowAll = false;
+        var stayed = false;
+        if (org is not null)
+        {
+            try { await Db.ProcAsync("Session_SwitchOrganisation", new { inToken = Session.Token, inOrg = org }); stayed = true; }
+            catch (Exception) { /* no access of your own to that organisation: back to your home organisation */ }
+        }
         refreshKey++;
         await LoadHeaderAsync();
-        Nav.NavigateTo("/");
+        endingPersona = false;
+        if (!stayed) Nav.NavigateTo("/");
     }
 
     public static string RoleName(string? role) => role switch
