@@ -36,6 +36,7 @@ function Expand([string]$Text) { $Text.Replace('{[SchemaName]}', $Schema) }
 
 "== $Schema : installer and keywords"
 Invoke-Sql (Expand (Get-Content (Join-Path $here '00_CodeStore_InstallTable.sql') -Raw)) '00_installer.sql'
+Invoke-Sql (Expand (Get-Content (Join-Path $here '00_CodeStore_InstallCode.sql') -Raw)) '00_code_installer.sql'
 Invoke-Sql (Expand (Get-Content (Join-Path $here '01_Playbooks_keywords.sql') -Raw)) '01_keywords.sql'
 
 foreach ($file in Get-ChildItem (Join-Path $here 'tables') -Filter *.sql | Sort-Object Name) {

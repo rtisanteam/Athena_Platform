@@ -24,6 +24,13 @@ public sealed class AceDb(AceConnections connections, UserSession session)
     public Task<List<T>> ProcAsync<T>(string procedure, object? args = null) =>
         RunAsync(async c => (await c.QueryAsync<T>(Proc(procedure), args, commandType: CommandType.StoredProcedure)).AsList());
 
+    /// <summary>Run a long procedure (e.g. a Data Harvester import or check) with its own timeout, in seconds.</summary>
+    public Task<List<T>> ProcAsync<T>(string procedure, object? args, int timeoutSeconds) =>
+        RunAsync(async c => (await c.QueryAsync<T>(Proc(procedure), args, commandType: CommandType.StoredProcedure, commandTimeout: timeoutSeconds)).AsList());
+
+    /// <summary>A user-defined table type in the session's schema, for a table-valued parameter.</summary>
+    public string TypeName(string name) => $"[{session.Schema}].[{name}]";
+
     /// <summary>Run a procedure in the session's schema, ignoring any rows it returns.</summary>
     public Task ProcAsync(string procedure, object? args = null) =>
         RunAsync(c => c.ExecuteAsync(Proc(procedure), args, commandType: CommandType.StoredProcedure));

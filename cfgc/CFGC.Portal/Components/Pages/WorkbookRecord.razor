@@ -153,8 +153,10 @@ else
         }
 
         <MudTabPanel Text="Data" Icon="@Icons.Material.Outlined.TableChart">
-            <MudText Typo="Typo.body2" Class="ace-muted mb-3">The client's data in the Data Harvester: the latest checks, the rows per rule, and each row with why it was flagged.</MudText>
-            <DataPanel ShowRows="true" />
+            <MudText Typo="Typo.body2" Class="ace-muted mb-3">The client's data in the Data Harvester: the files uploaded, the column map, the checks, the rows per rule with why each was flagged, and the load.</MudText>
+            <DataImportPanel WorkbookId="@Id" Changed_="@(() => dataPanel?.RefreshAsync() ?? Task.CompletedTask)" />
+            <MudText Typo="Typo.subtitle2" Class="mb-1">Checks and rows</MudText>
+            <DataPanel @ref="dataPanel" ShowRows="true" AllowAccept="@(Session.CanEdit)" WorkbookId="@Id" />
         </MudTabPanel>
 
         <MudTabPanel Text="Evidence" BadgeData="@evidence.Count" Icon="@Icons.Material.Outlined.Description">
@@ -198,6 +200,7 @@ else
 
     private string[] Tabs => wb?.HasRisks == true ? ["questions", "risks", "data", "evidence", "notes"] : ["questions", "data", "evidence", "notes"];
     private WorkbookV2Row? wb;
+    private DataPanel? dataPanel;
     private List<BreadcrumbItem> crumbs = [];
     private List<WQuestionRow> questions = [];
     private List<WOptionRow> options = [];

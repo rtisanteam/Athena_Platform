@@ -388,8 +388,67 @@ public sealed class DataColumnRow
     public string? FieldType { get; set; }
 }
 
+// ---------------------------------------------------------------------------- client data uploads (sql/cfg/28, sql/cfg/code)
+
+public sealed class DataSetRow
+{
+    public string? OrganisationsID { get; set; }
+    public string? Organisation { get; set; }
+    public string? ReportOwner { get; set; }
+    public string? ReportType { get; set; }
+    public string? FieldSeparator { get; set; }
+    public int HeaderLine { get; set; } = 1;
+    public int CodePage { get; set; } = 850;
+}
+
+public sealed class DataUploadRow
+{
+    public string? Data_UploadsID { get; set; }
+    public string? WorkbooksID { get; set; }
+    public string? WorkBookName { get; set; }
+    public string? ReportType { get; set; }
+    public string? SourceFileName { get; set; }
+    public string? StorageURI { get; set; }
+    public DateTime? PeriodStart { get; set; }
+    public DateTime? PeriodEnd { get; set; }
+    public int? LinesStaged { get; set; }
+    public int? RowsImported { get; set; }
+    public string? UploadStatus { get; set; }
+    public string? Message { get; set; }
+    public string? UploadedBy { get; set; }
+    public DateTime? UploadedDate { get; set; }
+    public int Overrides { get; set; }
+}
+
+public sealed class ColumnMapRow
+{
+    public string? DataKey { get; set; }
+    public string? ColumnType { get; set; }
+    public int? SourceColumnNumber { get; set; }
+    public string? SourceColumnName { get; set; }
+    public string? DHRAWColumnName { get; set; }
+    public int? ForDataHub { get; set; }
+    public string? DesiredTitle { get; set; }
+    public string? DesiredType { get; set; }
+    public int? DesiredLength { get; set; }
+    public string? DeDuplicateField { get; set; }
+    public string? LoadIfNotNULL { get; set; }
+    public bool IsSystem { get; set; }
+    public bool Load { get => ForDataHub == 1; set => ForDataHub = value ? 1 : 0; }
+    public ColumnMapRow Copy() => (ColumnMapRow)MemberwiseClone();
+}
+
+public sealed class DataLoadRow
+{
+    public string? ReportType { get; set; }
+    public int? RowsLoaded { get; set; }
+    public DateTime? LoadedDate { get; set; }
+}
+
 public sealed class DataRowRow
 {
+    public int? RawRowID { get; set; }
+    public string? SourceFileName { get; set; }
     public string? DataValidationStatus { get; set; }
     public string? DataValidation { get; set; }
     public string? Invoice_Number { get; set; }

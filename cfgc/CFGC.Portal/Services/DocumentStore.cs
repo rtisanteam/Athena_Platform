@@ -61,7 +61,7 @@ public sealed partial class FileStorage(AceDb db, UserSession session, IOptions<
     public const string SharePointPrefix = "sharepoint-sync:";
     private readonly DocumentStoreOptions o = options.Value;
 
-    public sealed record Saved(string StorageUri, bool InSharePoint, string Where, string? Note);
+    public sealed record Saved(string StorageUri, bool InSharePoint, string Where, string? Note, string FullPath);
 
     private sealed class StorageRow { public bool UseSharePoint { get; set; } public string? SyncFolder { get; set; } }
 
@@ -109,7 +109,7 @@ public sealed partial class FileStorage(AceDb db, UserSession session, IOptions<
                 progress?.Report(total);
             }
         }
-        return new Saved(prefix + relative.Replace('\\', '/'), prefix.Length > 0, where, note);
+        return new Saved(prefix + relative.Replace('\\', '/'), prefix.Length > 0, where, note, full);
     }
 
     private static string Safe(string part) => SafeName().Replace(part, "_").Trim();

@@ -21,6 +21,8 @@ builder.Services.AddScoped<AccountService>();
 builder.Services.Configure<DocumentStoreOptions>(builder.Configuration.GetSection("Documents"));
 builder.Services.AddSingleton<IDocumentStore, LocalDocumentStore>();
 builder.Services.AddScoped<FileStorage>();      // uploads: SharePoint or this server, per App settings at each upload
+builder.Services.AddScoped<DataUploader>();     // a client data file into the Data Harvester (CFG.Data_Upload)
+System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);   // code page 850, as BULK INSERT read the files
 builder.Services.AddSingleton<LogoStore>();
 
 // app setting secrets (and antiforgery) are encrypted with keys kept outside the app and the repo, in the user's

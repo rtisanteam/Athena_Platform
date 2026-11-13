@@ -1,6 +1,9 @@
-@* The organisation's data in the Data Harvester, read only: the latest validation run (counts and rules) and, optionally,
-   the rows with their validation result. In the demo, accepting a rejected row is shown but not saved. *@
+@* The organisation's data in the Data Harvester: the latest validation run (counts and rules) and, optionally, the rows
+   with their validation result. With AllowAccept and a workbook, a row can be accepted (loaded anyway), excluded (kept
+   out) or put back, with a reason (Data_Upload OVERRIDE); the decision is kept across checks until the file is uploaded again. *@
 @inherits AcePage
+@inject IDialogService DialogService
+@inject CFGC.Portal.Services.DataUploader Uploader
 
 @if (summary is null)
 {
@@ -49,6 +52,7 @@ else
                 <MudSelectItem T="string" Value="@("Flagged")">Rejected and warned</MudSelectItem>
                 <MudSelectItem T="string" Value="@("Rejected")">Rejected</MudSelectItem>
                 <MudSelectItem T="string" Value="@("Warned")">Warned</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Accepted")">Accepted by a user</MudSelectItem>
                 <MudSelectItem T="string" Value="@("Passed")">Passed</MudSelectItem>
             </MudSelect>
             <MudSelect T="string" Value="rule" ValueChanged="RuleChanged" Label="Rule" Dense="true" Variant="Variant.Outlined" Clearable="true" Style="max-width:320px">
@@ -60,23 +64,31 @@ else
             <MudTextField T="string" Value="search" ValueChanged="SearchChanged" Placeholder="Invoice or customer" Margin="Margin.Dense" Clearable="true"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="400" Style="max-width:260px" />
             <MudSpacer />
-            @if (AllowAccept && accepted.Count > 0)
+            @if (changedSinceCheck > 0)
             {
-                <MudChip T="string" Color="Color.Success" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Check">
-                    @accepted.Count rejected row(s) accepted to load
+                <MudChip T="string" Color="Color.Info" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Info">
+                    @changedSinceCheck row(s) changed: load again to include them
                 </MudChip>
             }
         </div>
         <MudDataGrid T="DataRowRow" Items="rows" Dense="true" Hover="true" Loading="rowsLoading" FixedHeader="true" Height="440px" Class="cfg-rows">
             <Columns>
-                @if (AllowAccept)
+                @if (CanOverride)
                 {
-                    <TemplateColumn Title="Load" Sortable="false">
+                    <TemplateColumn Title="Decision" Sortable="false">
                         <CellTemplate>
-                            @if (context.Item.DataValidationStatus == "Rejected")
+                            @if (context.Item.RawRowID is null) { }
+                            else if (context.Item.DataValidation?.Contains("[Accepted by") == true || context.Item.DataValidation?.Contains("[Excluded by") == true)
                             {
-                                <MudCheckBox T="bool" Dense="true" Size="Size.Small" Disabled="!Session.CanEdit"
-                                             Value="@accepted.Contains(Key(context.Item))" ValueChanged="@(v => Accept(context.Item, v))" />
+                                <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="busy" OnClick="@(() => OverrideAsync(context.Item, "Clear"))">Undo</MudButton>
+                            }
+                            else if (context.Item.DataValidationStatus == "Rejected")
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success" Disabled="busy" OnClick="@(() => OverrideAsync(context.Item, "Accept"))">Accept</MudButton>
+                            }
+                            else
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" Disabled="busy" OnClick="@(() => OverrideAsync(context.Item, "Exclude"))">Exclude</MudButton>
                             }
                         </CellTemplate>
                     </TemplateColumn>
@@ -85,7 +97,7 @@ else
                     <CellTemplate>
                         @if (context.Item.DataValidationStatus is { Length: > 0 } st)
                         {
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@(st == "Rejected" ? Color.Error : Color.Warning)">@st</MudChip>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@(st == "Rejected" ? Color.Error : st == "Accepted" ? Color.Success : Color.Warning)">@st</MudChip>
                         }
                         else { <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Success">Passed</MudChip> }
                     </CellTemplate>
@@ -104,21 +116,26 @@ else
             <NoRecordsContent>No rows match.</NoRecordsContent>
             <PagerContent><MudDataGridPager T="DataRowRow" PageSizeOptions="[25, 50, 100]" /></PagerContent>
         </MudDataGrid>
-        <MudText Typo="Typo.caption" Class="ace-muted">Showing up to 500 rows. @(AllowAccept ? "Demo: accepting a rejected row is not saved yet." : "")</MudText>
+        <MudText Typo="Typo.caption" Class="ace-muted">
+            Showing up to 500 rows. @(CanOverride ? "Accept loads a rejected row anyway; Exclude keeps a row out. Each needs a reason, is kept when the checks run again, and is cleared when the file is uploaded again." : "")
+        </MudText>
     }
 }
 
 @code {
     [Parameter] public bool ShowRows { get; set; }
     [Parameter] public bool AllowAccept { get; set; }
+    /// <summary>The workbook the data belongs to (needed to accept or exclude rows).</summary>
+    [Parameter] public string? WorkbookId { get; set; }
 
     private List<DataValidationRow>? summary;
     private List<DataValidationRow> rules = [];
     private List<DataRowRow> rows = [];
-    private readonly HashSet<string> accepted = [];
     private string status = "Flagged";
     private string? rule, search;
-    private bool rowsLoading;
+    private bool rowsLoading, busy;
+    private int changedSinceCheck;
+    private bool CanOverride => AllowAccept && WorkbookId is not null && Session.CanEdit;
 
     protected override async Task OnInitializedAsync()
     {
@@ -138,15 +155,15 @@ else
     {
         rowsLoading = true;
         await TryAsync(async () => rows = await Db.QueryAsync<DataRowRow>("""
-            select top (500) DataValidationStatus, DataValidation, Invoice_Number, CustomerID, Customer_Name, Country, Region,
+            select top (500) RawRowID, SourceFileName, DataValidationStatus, DataValidation, Invoice_Number, CustomerID, Customer_Name, Country, Region,
                    Invoice_Currency, Invoice_Value, Invoice_Date, Due_Date, Payment_Date, Terms_of_Payment, Payment_Method
             from   {S}.Portal_Data_Rows
-            where  (   (@Status = 'Flagged' and DataValidationStatus in ('Rejected', 'Warned'))
+            where  (   (@Status = 'Flagged' and DataValidationStatus in ('Rejected', 'Warned', 'Accepted'))
                     or (@Status = 'Passed'  and isnull(DataValidationStatus, '') = '')
                     or  DataValidationStatus = @Status)
               and  (@Rule is null or charindex(concat('[', @Rule, ']'), DataValidation) > 0)
               and  (@Search is null or Invoice_Number like concat('%', @Search, '%') or Customer_Name like concat('%', @Search, '%') or CustomerID = @Search)
-            order by case DataValidationStatus when 'Rejected' then 0 when 'Warned' then 1 else 2 end
+            order by case DataValidationStatus when 'Rejected' then 0 when 'Accepted' then 1 when 'Warned' then 2 else 3 end, RawRowID
             """, new { Status = status, Rule = rule, Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim() }));
         rowsLoading = false;
     }
@@ -163,6 +180,31 @@ else
         await LoadRowsAsync();
     }
 
-    private static string Key(DataRowRow r) => $"{r.Invoice_Number}|{r.CustomerID}|{r.Invoice_Date}|{r.Invoice_Value}";
-    private void Accept(DataRowRow r, bool on) { if (on) accepted.Add(Key(r)); else accepted.Remove(Key(r)); }
+    private async Task OverrideAsync(DataRowRow r, string action)
+    {
+        string? reason = null;
+        if (action != "Clear")
+        {
+            reason = await ReasonDialog.AskAsync(DialogService, action == "Accept" ? $"Accept invoice {r.Invoice_Number}" : $"Exclude invoice {r.Invoice_Number}",
+                "Reason", action == "Accept" ? "The row will be loaded although the checks rejected it." : "The row will be kept out of the data store.", action);
+            if (string.IsNullOrWhiteSpace(reason)) return;
+        }
+        busy = true;
+        if (await TryAsync(() => Uploader.OverrideAsync(WorkbookId!, r.RawRowID!.Value, action, reason),
+                           action switch { "Accept" => "Row accepted.", "Exclude" => "Row excluded.", _ => "Decision undone." }))
+        {
+            changedSinceCheck++;
+            await LoadRowsAsync();
+        }
+        busy = false;
+    }
+
+    /// <summary>Reload after a check or load elsewhere on the page.</summary>
+    public async Task RefreshAsync()
+    {
+        changedSinceCheck = 0;
+        summary = null; StateHasChanged();
+        await OnInitializedAsync();
+        StateHasChanged();
+    }
 }

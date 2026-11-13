@@ -1,0 +1,156 @@
+@* The workbook's client data in the Data Harvester, step by step (CFG.Data_Upload):
+     1. the files uploaded (on the transaction file question) and what each imported
+     2. the column map: which columns are loaded, and as what; saving it checks the data again with the store rebuilt
+     3. the checks: run them again after a change (the results and rows are below, where rows can be accepted or excluded)
+     4. the load: the store is refilled from every file imported, so this file is merged with the others *@
+@inherits AcePage
+@inject CFGC.Portal.Services.DataUploader Uploader
+
+@if (set is null && !Loading)
+{
+    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+        No client data yet for @Session.Current?.Organisation. Upload the transaction file on its question (Data request); it is imported as it is uploaded.
+    </MudAlert>
+}
+else if (set is not null)
+{
+    <MudText Typo="Typo.caption" Class="ace-muted d-block mb-2">Data set <strong>@set.ReportType</strong> · separator @set.FieldSeparator · code page @set.CodePage</MudText>
+
+    <MudText Typo="Typo.subtitle2" Class="mb-1">1. Files</MudText>
+    <div class="cfg-scroll-x mb-4"><MudSimpleTable Dense="true" Bordered="true" Hover="true">
+        <thead><tr><th>File</th><th>Period</th><th class="text-right">Lines</th><th class="text-right">Rows imported</th><th>Status</th><th>Uploaded</th><th class="text-right">Decisions</th></tr></thead>
+        <tbody>
+            @foreach (var f in files)
+            {
+                <tr>
+                    <td><strong>@f.SourceFileName</strong>@if (f.StorageURI?.StartsWith("sharepoint") == true) { <MudIcon Icon="@Icons.Material.Outlined.Cloud" Size="Size.Small" Class="ml-1" title="Kept in SharePoint" /> }</td>
+                    <td>@f.PeriodStart?.ToString("dd/MM/yyyy") – @f.PeriodEnd?.ToString("dd/MM/yyyy")</td>
+                    <td class="text-right">@f.LinesStaged?.ToString("N0")</td>
+                    <td class="text-right">@f.RowsImported?.ToString("N0")</td>
+                    <td><StateChip State="@f.UploadStatus" />@if (f.Message is not null) { <span class="ace-muted ml-1">@f.Message</span> }</td>
+                    <td>@f.UploadedDate?.ToString("d MMM HH:mm") · @f.UploadedBy</td>
+                    <td class="text-right">@(f.Overrides == 0 ? "—" : f.Overrides.ToString())</td>
+                </tr>
+            }
+            @if (files.Count == 0) { <tr><td colspan="7" class="ace-muted">No files uploaded through the portal yet.</td></tr> }
+        </tbody>
+    </MudSimpleTable></div>
+
+    <div class="d-flex align-center mb-1">
+        <MudText Typo="Typo.subtitle2">2. Column map</MudText>
+        <MudSpacer />
+        <MudSwitch T="bool" @bind-Value="showSystem" Color="Color.Primary" Label="Show the harvester's own columns" Size="Size.Small" />
+    </div>
+    <MudText Typo="Typo.caption" Class="ace-muted d-block mb-2">
+        Each column of the client's file: whether it is loaded into the data store, under what name and type, and whether it identifies a duplicate.
+        Saving runs the checks again and rebuilds the store, so load afterwards.
+    </MudText>
+    <div class="cfg-scroll-x mb-2">
+        <MudSimpleTable Dense="true" Bordered="true" Hover="true" Class="cfg-map">
+            <thead><tr><th style="width:44px">#</th><th>In the file</th><th style="width:70px">Load</th><th>Stored as</th><th style="width:130px">Type</th><th style="width:90px">Length</th><th style="width:110px">Duplicate key</th><th style="width:120px">Only if filled</th></tr></thead>
+            <tbody>
+                @foreach (var m in map.Where(m => showSystem || !m.IsSystem).OrderBy(m => m.IsSystem).ThenBy(m => m.SourceColumnNumber))
+                {
+                    var edit = Session.CanEdit && !m.IsSystem && !busy;
+                    <tr class="@(Changed(m) ? "cfg-changed" : "")">
+                        <td class="ace-muted">@m.SourceColumnNumber</td>
+                        <td>@m.SourceColumnName</td>
+                        <td><MudCheckBox T="bool" @bind-Value="m.Load" Dense="true" Size="Size.Small" Disabled="!edit" /></td>
+                        <td><MudTextField T="string" @bind-Value="m.DesiredTitle" Margin="Margin.Dense" Variant="Variant.Text" ReadOnly="!edit" Immediate="true" /></td>
+                        <td>
+                            <MudSelect T="string" @bind-Value="m.DesiredType" Dense="true" Margin="Margin.Dense" ReadOnly="!edit">
+                                @foreach (var t in Types.Union(new[] { m.DesiredType ?? "varchar" })) { <MudSelectItem T="string" Value="@t">@t</MudSelectItem> }
+                            </MudSelect>
+                        </td>
+                        <td><MudNumericField T="int?" @bind-Value="m.DesiredLength" Margin="Margin.Dense" Variant="Variant.Text" ReadOnly="!edit" HideSpinButtons="true" /></td>
+                        <td>
+                            <MudSelect T="string" @bind-Value="m.DeDuplicateField" Dense="true" Margin="Margin.Dense" ReadOnly="!edit" Clearable="true">
+                                <MudSelectItem T="string" Value="@("Yes")">Yes</MudSelectItem>
+                            </MudSelect>
+                        </td>
+                        <td>
+                            <MudSelect T="string" @bind-Value="m.LoadIfNotNULL" Dense="true" Margin="Margin.Dense" ReadOnly="!edit" Clearable="true">
+                                <MudSelectItem T="string" Value="@("Yes")">Yes</MudSelectItem>
+                            </MudSelect>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </div>
+
+    <div class="d-flex gap-2 align-center flex-wrap mb-4">
+        @if (Session.CanEdit)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="@(busy || !map.Any(Changed))" OnClick="SaveMapAsync">
+                Save the map and check (@map.Count(Changed))
+            </MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.FactCheck" Disabled="@(busy || files.Count == 0)" OnClick="CheckAsync">3. Run the checks</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Success" StartIcon="@Icons.Material.Filled.Storage" Disabled="@(busy || files.Count == 0)" OnClick="LoadStoreAsync">4. Load</MudButton>
+            @if (map.Any(Changed)) { <MudButton Variant="Variant.Text" Disabled="busy" OnClick="Undo">Undo changes</MudButton> }
+        }
+        @if (busy) { <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" /> <span class="ace-muted">@busyText</span> }
+        @if (lastLoad is not null) { <span class="ace-muted">Last load: <strong>@lastLoad.RowsLoaded?.ToString("N0")</strong> rows, @lastLoad.LoadedDate?.ToString("d MMM HH:mm")</span> }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string WorkbookId { get; set; } = "";
+    /// <summary>Called after a check or load, so the page can refresh the results below.</summary>
+    [Parameter] public EventCallback Changed_ { get; set; }
+
+    private static readonly string[] Types = ["varchar", "int", "real", "decimal", "datetime", "date", "bit"];
+    private DataSetRow? set;
+    private List<DataUploadRow> files = [];
+    private List<ColumnMapRow> map = [], original = [];
+    private DataLoadRow? lastLoad;
+    private bool busy, showSystem;
+    private string? busyText;
+
+    protected override Task OnInitializedAsync() => LoadAsync(ReadAsync);
+
+    private async Task ReadAsync()
+    {
+        set = await Uploader.DataSetAsync();
+        files = await Db.QueryAsync<DataUploadRow>("select * from {S}.Portal_Data_Uploads order by UploadedDate");
+        original = await Db.QueryAsync<ColumnMapRow>("select * from {S}.Portal_Data_ColumnMap order by SourceColumnNumber");
+        map = original.Select(m => m.Copy()).ToList();
+    }
+
+    private bool Changed(ColumnMapRow m)
+    {
+        var o = original.FirstOrDefault(x => x.DataKey == m.DataKey);
+        return o is not null && (o.ForDataHub != m.ForDataHub || o.DesiredTitle != m.DesiredTitle || o.DesiredType != m.DesiredType
+                                 || o.DesiredLength != m.DesiredLength || o.DeDuplicateField != m.DeDuplicateField || o.LoadIfNotNULL != m.LoadIfNotNULL);
+    }
+
+    private void Undo() => map = original.Select(m => m.Copy()).ToList();
+
+    private async Task RunAsync(string text, Func<Task<string>> work)
+    {
+        busy = true; busyText = text; StateHasChanged();
+        string? done = null;
+        if (await TryAsync(async () => done = await work())) Snackbar.Add(done!, Severity.Success);
+        await TryAsync(ReadAsync);
+        busy = false; busyText = null;
+        await Changed_.InvokeAsync();
+    }
+
+    private static string Summary(List<DataValidationRow> s)
+    {
+        int N(string code) => s.FirstOrDefault(x => x.Step == "Summary" && x.RuleCode == code)?.RowsCounted ?? 0;
+        return $"{N("Checked"):N0} rows checked: {N("Rejected"):N0} rejected, {N("Warned"):N0} warned, {N("Passed"):N0} passed.";
+    }
+
+    private Task SaveMapAsync() => RunAsync("Saving the map and checking the data (a few minutes for a large data set)…",
+        async () => "Column map saved. " + Summary(await Uploader.SaveMapAsync(WorkbookId, map.Where(Changed).ToList())) + " Load to refill the store.");
+
+    private Task CheckAsync() => RunAsync("Checking the data (a few minutes for a large data set)…",
+        async () => Summary(await Uploader.CheckAsync(WorkbookId)));
+
+    private Task LoadStoreAsync() => RunAsync("Loading the data store…", async () =>
+    {
+        lastLoad = await Uploader.LoadAsync(WorkbookId);
+        return $"{lastLoad?.RowsLoaded ?? 0:N0} rows loaded into the data store.";
+    });
+}
