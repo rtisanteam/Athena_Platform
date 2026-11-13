@@ -50,10 +50,12 @@ GO
 ---------------------------------------------------------------------------------------------- the client's columns
 CREATE OR ALTER VIEW CFG.Data_Columns_View AS
 --[1.0  11/11/26  Rab / Claude  the column map of each data set]
+--[1.1  13/11/26  Rab / Claude  the file's own columns only (not the harvester's System columns)]
 SELECT s.OrganisationsID, s.ReportType, m.SourceFileName, m.SourceColumnNumber, m.SourceColumnName, m.DHRAWColumnName,
        Field = m.DesiredTitle, FieldType = m.DesiredType, m.ForDataHub
 FROM   CFG.Data_Sources_View s
-JOIN   CFG.DHS_ConfigDataColumnMap m ON m.ReportOwner = s.ReportOwner AND m.ReportType = s.ReportType;
+JOIN   CFG.DHS_ConfigDataColumnMap m ON m.ReportOwner = s.ReportOwner AND m.ReportType = s.ReportType
+WHERE  ISNULL(m.ColumnType, '') <> 'System';
 GO
 CREATE OR ALTER VIEW CFG.Portal_Data_Columns AS
 SELECT * FROM CFG.Data_Columns_View WHERE OrganisationsID = CAST(SESSION_CONTEXT(N'CFG.OrgID') AS nvarchar(20));

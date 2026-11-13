@@ -1416,6 +1416,12 @@ if @ErrorCode=0 BEGIN --- Copy data from Import RAW to RepType Raw
 		select									'System',	@oReportOwner,	@oReportType,	@oReportScope, @oSourceFileName,	@oSourcePeriodStart,	@oSourcePeriodEnd,		@oSourceView,	@oSourceTable,	@oDataKey,	@ColCnt,			@oSourceColumnName,		'Char',					8000,			@oDHRAWColumnName,			null,			@oForDataHub,	@oDesiredTitle,		@oDeDuplicateField,	@oDesiredType,	@oDesiredLength,	@oLoadIfNotNULL,	@oForHubAutoDetect 
 
 		
+		--- 13/11/2026: the System rows are added each time the raw table is created; keep the first of each (with any
+		--- settings made since) so dropping and re-importing a data set does not list them twice
+		;with dup as (select ID, rn = row_number() over (partition by DataKey order by ID) from CFG.DHS_ConfigDataColumnMap
+		              where ReportOwner = @oReportOwner and ReportType = @oReportType and ColumnType = 'System')
+		delete dup where rn > 1
+
 	END --- create the Suplpier RAW table
 
 --print '--->' + @SQLNewFieldList
