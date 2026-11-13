@@ -27,14 +27,6 @@ else
 
             <MudSpacer />
 
-            @if (header.IsPersona)
-            {
-                @* one click back to yourself, staying in this organisation and on this page *@
-                <MudTooltip Text="@($"You are viewing as {header.ActiveUser} (read only). Switch off to be yourself again, here in {header.ActiveOrganisation}.")">
-                    <MudSwitch T="bool" Value="true" ValueChanged="@(on => on ? Task.CompletedTask : EndPersona())" Color="Color.Error"
-                               Label="@($"Viewing as {header.ActiveUser}")" Class="ace-persona-toggle" Disabled="endingPersona" />
-                </MudTooltip>
-            }
             @if (Session.PersonaOn)
             {
                 <MudTooltip Text="Show your own, unfiltered view of this screen">
