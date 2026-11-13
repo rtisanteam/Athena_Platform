@@ -85,32 +85,7 @@ CREATE OR ALTER VIEW CFG.Portal_Data_Rows AS
 SELECT * FROM CFG.Data_Rows_View WHERE OrganisationsID = CAST(SESSION_CONTEXT(N'CFG.OrgID') AS nvarchar(20));
 GO
 
----------------------------------------------------------------------------------------------- the library, with how many clients use each playbook
-CREATE OR ALTER VIEW CFG.Library_List_View AS
---[1.0  11/11/26  Rab / Claude  the library page]
-SELECT l.Playbooks_LibraryID, l.OrganisationsID AS PublisherOrganisationsID, Playbook = l.pbName, Version = l.pbVersion, Description = l.pbDescription,
-       Questions = (SELECT COUNT(*) FROM CFG.PlayBooks_Library_Questions q WHERE q.Playbooks_LibraryID = l.Playbooks_LibraryID),
-       Sections = (SELECT COUNT(DISTINCT q.pbqSection) FROM CFG.PlayBooks_Library_Questions q WHERE q.Playbooks_LibraryID = l.Playbooks_LibraryID),
-       Collections = (SELECT COUNT(*) FROM CFG.Playbooks_Collection c WHERE c.Playbooks_LibraryID = l.Playbooks_LibraryID)
-FROM   CFG.Playbooks_Library l;
-GO
-CREATE OR ALTER VIEW CFG.Portal_Library AS
-SELECT * FROM CFG.Library_List_View WHERE CFG.Library_CanSeeContent(Playbooks_LibraryID) = 1;
-GO
-
----------------------------------------------------------------------------------------------- a library playbook's question rules (the grid view)
-CREATE OR ALTER VIEW CFG.Library_Rules_View AS
---[1.0  11/11/26  Rab / Claude  6.11.11.005: each library question with its kind of answer, unit, targets and impact]
-SELECT q.Playbooks_LibraryID, q.PlayBooks_Library_QuestionsID, QuestionOrder = q.pbqQOrder,
-       Section = q.pbqSection, SubSection = q.pbqSubSection, Reference = q.pbqQNumber,
-       AnswerType = ISNULL(r.AnswerType, 'Choice'), r.ParentReference, r.Unit, r.Direction, r.PassValue, r.WarnValue, r.MinValue, r.MaxValue,
-       r.EvidenceType, Impact = ISNULL(r.Impact, 'Medium'), r.RiskStatement
-FROM   CFG.PlayBooks_Library_Questions q
-LEFT JOIN CFG.Playbooks_Library_Question_Rules r ON r.Playbooks_LibraryID = q.Playbooks_LibraryID AND r.Reference = q.pbqQNumber;
-GO
-CREATE OR ALTER VIEW CFG.Portal_Library_Rules AS
-SELECT * FROM CFG.Library_Rules_View WHERE CFG.Library_CanSeeContent(Playbooks_LibraryID) = 1;
-GO
+-- (the library list moved to the shared playbook engine: Portal_Library in sql/shared/modules/15, 6.11.13.002)
 
 SELECT ReportType, Step, RuleCode, RowsCounted, RowsLoaded FROM CFG.Data_Validation_View WHERE Step = 'Summary' ORDER BY ReportType, SortOrder;
 SELECT ReportType, Rows = COUNT(*) FROM CFG.Data_Rows_View GROUP BY ReportType;

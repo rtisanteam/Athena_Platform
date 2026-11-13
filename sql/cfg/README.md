@@ -17,6 +17,8 @@ CFGC (Cash for Growth Club) runs on the same platform as Athena-CE: business log
 | `22_CFG_load_ar_model.sql` | The **Accounts Receivable Model** master playbook (46 questions, 7 steps) in Cash for Growth Club's library; for the demo, Nova Forge's collection and the workbook "AR review Q4 2026", answered up to step 4.1 |
 | `23_CFG_portal_data_views.sql` | The Data Harvester in the portal, read only: the latest validation counts, the client's columns and the rows with their result (`Portal_Data_*`), and the library list |
 | `24_CFG_app_settings.sql` | App settings by area (first: SharePoint file storage), for Portal Admins in CFGC Administration only; secrets encrypted by the portal, never shown |
+| `25_CFG_engine_v2_seed.sql` | Playbook engine v2: the AR Model in Cash for Growth Club's library, the AR ledger export report (fields + rules 3.00-3.09), Nova Forge's copy and workbook with its answers |
+| `26_CFG_engine_v2_switchover.sql` | Clears the version 1 playbook data (the portal reads only the v2 views) |
 | `build_cfg.ps1` | Runs them all in order. Safe to run again. |
 
 ### Running the build

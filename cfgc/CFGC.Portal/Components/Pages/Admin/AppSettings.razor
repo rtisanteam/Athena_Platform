@@ -62,6 +62,13 @@ else
                                     }
                                 </MudSelect>
                                 break;
+                            case "Date":
+                                <MudDatePicker Date="@(DateTime.TryParse(values[s.SettingKey!], out var d) ? d : null)" DateChanged="@(v => values[s.SettingKey!] = v?.ToString("yyyy-MM-dd"))"
+                                               Label="@s.Label" Variant="Variant.Outlined" Margin="Margin.Dense" DateFormat="d MMM yyyy" Clearable="true" HelperText="@s.Description" />
+                                break;
+                            case "ReadOnly":
+                                <MudTextField T="string" Value="@(s.Value ?? "Not yet")" Label="@s.Label" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="true" Disabled="true" HelperText="@s.Description" />
+                                break;
                             default:
                                 <MudTextField T="string" @bind-Value="values[s.SettingKey!]" Label="@s.Label" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
                                               HelperText="@s.Description" InputType="@(s.ValueType == "Email" ? InputType.Email : InputType.Text)" />
@@ -91,7 +98,7 @@ else
         secrets = settings.Where(s => s.ValueType == "Secret").ToDictionary(s => s.SettingKey!, _ => (string?)null);
     }
 
-    private bool Changed(AppSettingRow s) => s.ValueType != "Secret" && (values[s.SettingKey!] ?? "").Trim() != (s.Value ?? "");
+    private bool Changed(AppSettingRow s) => s.ValueType is not ("Secret" or "ReadOnly") && (values[s.SettingKey!] ?? "").Trim() != (s.Value ?? "");
 
     private async Task SaveAreaAsync(string? area)
     {

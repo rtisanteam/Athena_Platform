@@ -1,5 +1,35 @@
 # CFGC changelog
 
+## 6.11.13.002 (13 November 2026)
+
+**Playbook engine v2: CFGC switches over**, onto the same engine as Athena-CE (`sql/shared`; design in `docs/playbook-engine-v2.md`).
+
+- **Library:**
+  - The **Accounts Receivable Model** is in the library, owned and published by **Cash for Growth Club**.
+  - Column-mapping questions are now their own answer type (Mapping), and so is the sign-off (SignOff).
+  - Upload question 2.5 needs the new report definition **AR ledger export**. Its 26 fields come from the Data Harvester's column map, and its 11 validation rules are 3.00–3.09 (`sql/cfg/25`).
+- **Nova Forge:** its copy of the playbook, and **AR review Q4 2026** with the same 31 answers. The uploaded file is kept as evidence, and the mapped columns as values.
+- **The same pages as Athena-CE**, adapted for CFGC:
+  - **Library**, with Document/Grid views and download.
+  - **Collection**: the playlist, include/exclude with a reason, edit, copy, new version, release, upgrade, publish, create workbook.
+  - **Workbooks**.
+  - The **workbook**:
+    - Document/Grid views and CFGC's step strip;
+    - the answer panel with every answer type;
+    - the demo upload, recorded as evidence;
+    - the demo import/check/load runs;
+    - the data review with the validation rows, and column mapping from the client's columns;
+    - sync with the playbook, questions of the workbook's own, the **Data** tab, evidence and notes.
+- **The old engine's data is cleared** (`sql/cfg/26`); its empty tables are removed later, together with Athena-CE's.
+- **App settings, ready for an Entra ID app registration:**
+  - client secret expiry date;
+  - certificate thumbprint, as an alternative to a secret;
+  - the Graph permission (Sites.Selected recommended);
+  - the Graph site and drive IDs, which the app fills in on first connection.
+
+  There is a new Date setting type, and read-only settings the app fills in.
+- `build_cfg.ps1` runs scripts 24–26 after the shared engine.
+
 ## 6.11.13.001 (13 November 2026)
 
 **App settings, managed by CFGC Administration** (`sql/cfg/24_CFG_app_settings.sql`, Admin → **App settings**).

@@ -1,11 +1,16 @@
-<MudDataGrid T="WorkbookRow" Items="Items" Dense="true" Hover="true" Loading="Loading" RowClass="ace-row-link"
+<MudDataGrid T="WorkbookV2Row" Items="Items" Dense="true" Hover="true" Loading="Loading" RowClass="ace-row-link"
              RowClick="@(e => Nav.NavigateTo($"/workbook/{e.Item.WorkbooksID}"))">
     <Columns>
         <PropertyColumn Property="x => x.WorkBookName" Title="Workbook" />
-        <PropertyColumn Property="x => x.CollectionName" Title="Collection" />
-        <PropertyColumn Property="x => x.Standard" Title="Playbook" />
-        <PropertyColumn Property="x => x.StartDate" Title="Starts" Format="d MMM yyyy" />
-        <PropertyColumn Property="x => x.DueDate" Title="Due" Format="d MMM yyyy" />
+        <PropertyColumn Property="x => x.PlaybookName" Title="Playbook" />
+        <TemplateColumn Title="Version">
+            <CellTemplate>
+                @context.Item.PlaybookVersion
+                @if (context.Item.NewerVersion is not null) { <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Info">@context.Item.NewerVersion available</MudChip> }
+            </CellTemplate>
+        </TemplateColumn>
+        <PropertyColumn Property="x => x.StartDate" Title="Started" Format="d MMM yyyy" />
+        <TemplateColumn Title="Due / next review" SortBy="@(x => x.DueDate ?? DateTime.MaxValue)"><CellTemplate>@context.Item.DueDate?.ToString("d MMM yyyy")</CellTemplate></TemplateColumn>
         <TemplateColumn Title="Progress">
             <CellTemplate>
                 <div class="d-flex align-center gap-2" style="min-width:140px">
@@ -14,13 +19,14 @@
                 </div>
             </CellTemplate>
         </TemplateColumn>
-        <TemplateColumn Title="State"><CellTemplate><StateChip State="@context.Item.WorkbookState" /></CellTemplate></TemplateColumn>
+        <TemplateColumn Title="Score"><CellTemplate>@(context.Item.ScorePct is { } s ? $"{s:0}%" : "—")</CellTemplate></TemplateColumn>
+        <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.Status" /></CellTemplate></TemplateColumn>
     </Columns>
-    <NoRecordsContent>No workbooks yet.</NoRecordsContent>
+    <NoRecordsContent>No workbooks yet. Open a playbook in your collection and choose Create workbook.</NoRecordsContent>
 </MudDataGrid>
 
 @code {
     [Inject] private NavigationManager Nav { get; set; } = default!;
-    [Parameter] public IEnumerable<WorkbookRow>? Items { get; set; }
+    [Parameter] public IEnumerable<WorkbookV2Row>? Items { get; set; }
     [Parameter] public bool Loading { get; set; }
 }
