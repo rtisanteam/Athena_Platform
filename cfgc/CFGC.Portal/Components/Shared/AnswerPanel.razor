@@ -2,6 +2,7 @@
    reviewer sign-off, notes. Raises Saved after any change so the page reloads the question. *@
 @using System.Text.Json
 @inject AceDb Db
+@inject CFGC.Portal.Services.FileStorage Files
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 
@@ -73,7 +74,8 @@ else
                 </div>
                 break;
             case "Document":
-                @* CFGC demo: the upload shows its progress and records the file (as evidence); the file itself is not read yet *@
+                @* CFGC: an uploaded file is saved (SharePoint or this server, per App settings) and recorded as evidence; the
+                   Data Harvester does not read it yet. "Use the demo file" records the file already imported, without saving one *@
                 @if (uploading)
                 {
                     <div class="d-flex align-center gap-2 mb-1"><MudIcon Icon="@Icons.Material.Filled.CloudUpload" Color="Color.Secondary" /> Uploading <strong>@uploadName</strong></div>
@@ -224,7 +226,34 @@ else
     private string StepText => phase == "Queued" ? "Waiting in the task queue" : phase == "Done" ? "Finished"
         : Steps[ActionKind][Math.Min(Steps[ActionKind].Length - 1, (int)(progress / (100.0 / Steps[ActionKind].Length)))];
 
-    private Task UploadAsync(IBrowserFile? file) => file is null ? Task.CompletedTask : FakeUploadAsync(file.Name);
+    // a real file: saved where App settings say at this moment (SharePoint's synced CFG_App folder, or this server)
+    private async Task UploadAsync(IBrowserFile? file)
+    {
+        if (file is null) return;
+        if (Files.Validate(file.Name, file.Size) is { } problem) { Snackbar.Add(problem, Severity.Warning); return; }
+        uploading = true; uploadName = file.Name; progress = 0; busy = true; StateHasChanged();
+        try
+        {
+            var size = Math.Max(1, file.Size);
+            var shown = 0.0;
+            var report = new Progress<long>(done =>
+            {
+                progress = Math.Min(100, done * 100.0 / size);
+                if (progress - shown >= 5) { shown = progress; _ = InvokeAsync(StateHasChanged); }
+            });
+            await using var stream = file.OpenReadStream(Files.MaxBytes);
+            var saved = await Files.SaveAsync(Q.WorkbooksID ?? "workbook", file.Name, stream, report);
+            await Db.ProcAsync("Workbook_Evidence", new { inCmd = "ADD", inQuestionID = Q.Workbooks_QuestionsID, inFileName = file.Name, inStorageURI = saved.StorageUri, inGeneratedDate = DateTime.Now });
+            var provided = MainOptions.FirstOrDefault(o => o.AnswerText == "Provided")?.Workbooks_Answer_OptionsID;
+            await Db.ProcAsync("Workbook_Answer", new { inCmd = "ANSWER", inQuestionID = Q.Workbooks_QuestionsID, inOptionID = provided, inComment = $"Document provided: {file.Name}" });
+            Snackbar.Add($"{file.Name} uploaded to {saved.Where}.", Severity.Success);
+            if (saved.Note is not null) Snackbar.Add(saved.Note, Severity.Warning);
+            await Saved.InvokeAsync();
+        }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
+        catch (IOException e) { Snackbar.Add($"The file could not be saved: {e.Message}", Severity.Error); }
+        uploading = false; busy = false;
+    }
 
     private async Task FakeUploadAsync(string name)
     {

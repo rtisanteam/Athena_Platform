@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Builds (or refreshes) the CFGC foundation in the CFG schema: scripts 01-03 in sql\cfg, in order.
 
@@ -49,7 +49,7 @@ try {
   # 25 the v2 library and Nova Forge (read from the v1 tables 20-22 just loaded) and 26 the switch-over (v1 data cleared)
   "== shared playbook engine" | Tee-Object -FilePath $log -Append
   & (Join-Path $here '..\shared\install-shared.ps1') -Schema CFG -Server $Server -Database $Database 2>&1 | Tee-Object -FilePath $log -Append
-  foreach ($f in '24_CFG_app_settings.sql', '25_CFG_engine_v2_seed.sql', '26_CFG_engine_v2_switchover.sql') {
+  foreach ($f in '24_CFG_app_settings.sql', '25_CFG_engine_v2_seed.sql', '26_CFG_engine_v2_switchover.sql', '27_CFG_file_storage.sql') {
     "== $f" | Tee-Object -FilePath $log -Append
     sqlcmd -S $Server -d $Database @auth -C -b -i (Join-Path $here $f) 2>&1 | Tee-Object -FilePath $log -Append
     if ($LASTEXITCODE -ne 0) { throw "$f failed - see $log" }

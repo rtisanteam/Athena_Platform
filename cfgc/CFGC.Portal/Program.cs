@@ -20,6 +20,7 @@ builder.Services.AddScoped<AccountService>();
 
 builder.Services.Configure<DocumentStoreOptions>(builder.Configuration.GetSection("Documents"));
 builder.Services.AddSingleton<IDocumentStore, LocalDocumentStore>();
+builder.Services.AddScoped<FileStorage>();      // uploads: SharePoint or this server, per App settings at each upload
 builder.Services.AddSingleton<LogoStore>();
 
 // app setting secrets (and antiforgery) are encrypted with keys kept outside the app and the repo, in the user's
