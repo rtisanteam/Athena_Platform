@@ -1,5 +1,41 @@
 # Changelog
 
+## 6.11.13.001 (13 November 2026)
+
+**Playbook engine v2: the switch-over.** One playbook structure for checklists (ISO 27001, Cyber Essentials), the risk register and CFGC's data collection, shared by Athena-CE and CFGC. The design and decisions are in `docs/playbook-engine-v2.md`.
+
+- **Shared and built from CodeStore** (`sql/shared`, `install-shared.ps1 -Schema ACE|CFG`):
+  - The table definitions are CodeStore templates (`{[SchemaName]}`, `{@KeyColumns}`, `{@AuditColumns}`).
+  - `CodeStore_InstallTable` creates each table, its `Transactions_` archive and its MasterTrigger, and adds any columns a template gains.
+  - **Every record has Notes and a Notes history.**
+- **Library → collection → workbook:**
+  - The library (the store) is owned by AthenaCE and shows each playbook's publisher. A download records where it came from.
+  - In your collection you **copy** a playbook (e.g. a shorter one for quick checks) and choose its questions. Each section or question can be **included or excluded, with the reason**.
+  - A playbook is **locked once it is in use**. To change it you make a **new version**, then release it and **sync** the workbooks; the sync shows a preview first.
+  - Upgrading to a newer library version keeps your changes.
+  - You can publish your own playbooks to the library, but not ones that came from it.
+- **Workbooks:**
+  - Document and Grid views.
+  - Answers of every type: choice, multi-choice, number against target, text, date, and **risk (likelihood × impact before and after controls)**.
+  - Comments, reviewer accept or send back, and questions of the workbook's own.
+  - Questions excluded from the playbook are Not applicable and **seen by Org Admins only**.
+  - Notes on every question, reviews over time, and evidence.
+- **Risk register = one playbook, one live workbook per organisation.**
+  - It has 12 standard areas of risk. You can add your own, in the playbook or in the workbook.
+  - The workbook's **Risks** tab has the register, a heat map and the review log.
+  - The separate Risk register page and its one-workbook-per-risk data are removed.
+- **Reports:**
+  - The Operational and Executive summary reports, My tasks and the organisation roll-up now read the new engine, with the same layout.
+  - Configurable reporting follows in a later release.
+- **Data:**
+  - ISO 27001, Cyber Essentials and the Risk Register are in the library (`sql/46`).
+  - ACE-DemoClient, TF-DemoClient and The Firm Ltd have them in their collections, with their workbooks and answers as before, and a live risk register each.
+  - The version 1 playbook data is cleared (`sql/47`); its empty tables are removed once CFGC has switched over too.
+- **Brand:**
+  - The new ACE logo (an ace card with the Athena shield) sits at the foot of the side bar.
+  - The tagline is "Where Checklists Become Workflows".
+  - The menu now reads Library and Collection.
+
 ## 6.11.11.002 (11 November 2026)
 
 **Risk register** (`sql/45_ACE_risk_register.sql`), built as a playbook: each risk is a workbook of the new **Risk Register** playbook (free in the library store, published by AthenaCE), so assigning, answering, notes and history work as for any workbook. It follows ISO/IEC 27001 6.1.2, 6.1.3 and 8.2.

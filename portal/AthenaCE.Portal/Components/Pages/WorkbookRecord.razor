@@ -175,6 +175,8 @@ else
     [Parameter] public string Id { get; set; } = "";
     [Parameter] public string? Tab { get; set; }
     [SupplyParameterFromQuery(Name = "view")] public string? View { get; set; }
+    /// <summary>?q= opens the workbook at that question (My tasks, the operational report).</summary>
+    [SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
 
     private string[] Tabs => wb?.HasRisks == true ? ["questions", "risks", "evidence", "notes"] : ["questions", "evidence", "notes"];
     private WorkbookV2Row? wb;
@@ -221,7 +223,7 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        if (loadedId != Id) { loadedId = Id; selectedId = null; await LoadAsync(LoadWorkbookAsync); }
+        if (loadedId != Id) { loadedId = Id; selectedId = Q; await LoadAsync(LoadWorkbookAsync); }
         tabIndex = Math.Max(0, Array.IndexOf(Tabs, Tab?.ToLowerInvariant()));
     }
 
