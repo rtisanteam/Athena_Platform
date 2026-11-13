@@ -1,36 +1,33 @@
 @page "/store/{Id}"
 @page "/store/{Id}/{Tab}"
 @inherits AcePage
+@inject IDialogService DialogService
 
-<PageTitle>@(listing?.Name ?? "Playbook") · Athena-CE</PageTitle>
+<PageTitle>@(entry?.Name ?? "Playbook") · Athena-CE</PageTitle>
 
-@if (listing is null)
+@if (entry is null)
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
 else
 {
-    <PageHeading Title="@listing.Name" Crumbs="crumbs" Subtitle="@($"{listing.Publisher} · version {listing.Version} · {listing.Questions} questions · {Store.Price(listing)}")">
+    <PageHeading Title="@entry.Name" Crumbs="crumbs"
+                 Subtitle="@($"Published by {entry.Publisher} · version {entry.Version} · {entry.Questions} questions · {(entry.IsFree ? "free" : $"£{entry.DownloadPrice:0.00}")}")">
         <Actions>
-            <StateChip State="@listing.ListingStatus" />
-            @if (listing.YouHaveIt == true)
+            @if (entry.MyCopyID is not null)
             {
-                <MudChip T="string" Color="Color.Success">In your collections</MudChip>
+                <MudButton Variant="Variant.Outlined" Color="Color.Success" StartIcon="@Icons.Material.Filled.Check" Href="@($"/collection/{entry.MyCopyID}")">In your collection</MudButton>
             }
-            else if (listing.IsMine != true)
+            else if (entry.IsFree)
             {
-                @if (IsFree)
-                {
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(busy || !Session.CanEdit || !Session.IsOrgAdmin)" OnClick="GetAsync">
-                        @(listing.YouHaveOlderVersion == true ? "Upgrade to this version" : "Add to my collections")
-                    </MudButton>
-                }
-                else
-                {
-                    <MudTooltip Text="Card payments (Stripe) are coming in the next release">
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="true">Buy · £@listing.DownloadPrice?.ToString("0.00")</MudButton>
-                    </MudTooltip>
-                }
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Download"
+                           Disabled="@(busy || !Session.CanEdit || !Session.IsOrgAdmin)" OnClick="DownloadAsync">Download to my collection</MudButton>
+            }
+            else
+            {
+                <MudTooltip Text="Card payments are coming in a later release">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="true">Buy · £@entry.DownloadPrice?.ToString("0.00")</MudButton>
+                </MudTooltip>
             }
         </Actions>
     </PageHeading>
@@ -39,21 +36,18 @@ else
              ActivePanelIndex="tabIndex" ActivePanelIndexChanged="TabChanged">
         <MudTabPanel Text="About" Icon="@Icons.Material.Outlined.Info">
             <MudPaper Outlined="true" Class="pa-6">
-                <MudText Typo="Typo.subtitle1" Class="mb-2"><strong>@listing.Summary</strong></MudText>
-                <div class="ace-listing">@(listing.Listing ?? "The publisher has not written a description yet.")</div>
-                @if (listing.IsMine == true)
-                {
-                    <MudDivider Class="my-4" />
-                    <MudText Typo="Typo.subtitle2" Class="mb-2">Your sales</MudText>
-                    <div class="d-flex gap-6 flex-wrap">
-                        <span>Downloads <strong>@listing.Downloads</strong></span>
-                        <span>Workbooks run <strong>@listing.Executions</strong></span>
-                        <span>Revenue <strong>£@((listing.Revenue ?? 0).ToString("0.00"))</strong></span>
-                    </div>
-                }
+                <MudText Typo="Typo.subtitle1" Class="mb-2"><strong>@entry.Summary</strong></MudText>
+                <div class="ace-listing">@(entry.Listing ?? entry.Description ?? "The publisher has not written a description yet.")</div>
+                <MudDivider Class="my-4" />
+                <div class="d-flex gap-6 flex-wrap ace-muted">
+                    <span>Standard <strong>@(entry.StandardName ?? "—") @entry.StandardVersion</strong></span>
+                    <span>Sections <strong>@entry.Sections</strong></span>
+                    <span>Questions <strong>@entry.Questions</strong></span>
+                    @if (entry.IsMine) { <span>Downloads <strong>@entry.Downloads</strong></span> }
+                </div>
             </MudPaper>
         </MudTabPanel>
-        <MudTabPanel Text="Questions" Icon="@Icons.Material.Outlined.Quiz">
+        <MudTabPanel Text="Questions" BadgeData="@questions.Count" Icon="@Icons.Material.Outlined.Quiz">
             @if (questions.Count == 0)
             {
                 <MudAlert Severity="Severity.Info">The questions are shown once you have this playbook.</MudAlert>
@@ -66,34 +60,13 @@ else
                 </MudToggleGroup>
                 @if (ViewMode == "grid")
                 {
-                    <PlaybookGrid Questions="questions" Responses="responses" Rules="rules" Name="@($"{listing.Name} v{listing.Version}")" />
+                    <PlaybookGrid Questions="questions" Options="options" Name="@($"{entry.Name} v{entry.Version}")" />
                 }
                 else
                 {
-                    <QuestionBrowser Questions="questions" Responses="responses" />
+                    <PlaybookOutline Sections="sections" Questions="questions" Options="options" Reports="reports" />
                 }
             }
-        </MudTabPanel>
-        <MudTabPanel Text="Reviews" BadgeData="@reviews.Count" Icon="@Icons.Material.Outlined.Reviews">
-            @if (reviews.Count == 0)
-            {
-                <MudText Class="ace-muted">No reviews yet.</MudText>
-            }
-            @foreach (var r in reviews)
-            {
-                <MudPaper Outlined="true" Class="pa-4 mb-2">
-                    <div class="d-flex align-center gap-3">
-                        <MudRating ReadOnly="true" SelectedValue="@(r.Rating ?? 0)" Size="Size.Small" />
-                        <span class="ace-muted">@r.Reviewer · @r.Given?.ToString("d MMM yyyy")</span>
-                        @if (r.WouldRecommend == true) { <MudChip T="string" Size="Size.Small" Color="Color.Success">Recommends</MudChip> }
-                    </div>
-                    <MudText Class="mt-2">@r.Comment</MudText>
-                </MudPaper>
-            }
-        </MudTabPanel>
-        <MudTabPanel Text="Notes" Icon="@Icons.Material.Outlined.StickyNote2">
-            <NotesPanel RecordType="Library" RecordId="@Id" Editable="@(Session.CanEdit && Session.IsOrgAdmin)" ShowSave="true"
-                        EmptyText="Notes on a playbook are kept by the organisation that publishes it." />
         </MudTabPanel>
     </MudTabs>
 }
@@ -101,54 +74,49 @@ else
 @code {
     [Parameter] public string Id { get; set; } = "";
     [Parameter] public string? Tab { get; set; }
-
-    private static readonly string[] Tabs = ["about", "questions", "reviews", "notes"];
-
-    private StoreRow? listing;
-    private List<BreadcrumbItem> crumbs = [];
-    private List<QuestionRow> questions = [];
-    private List<ResponseRow> responses = [];
-    private List<LibraryRuleRow> rules = [];
-    private List<ReviewRow> reviews = [];
-
-    /// <summary>?view=grid shows the questions as spreadsheet-style grids (questions, answers, rules); otherwise the document.</summary>
     [SupplyParameterFromQuery(Name = "view")] public string? View { get; set; }
-    private string ViewMode => View == "grid" ? "grid" : "document";
-    private void ViewChanged(string v) => Nav.NavigateTo(Nav.GetUriWithQueryParameter("view", v == "grid" ? "grid" : null), replace: true);
+
+    private static readonly string[] Tabs = ["about", "questions"];
+    private LibraryEntry? entry;
+    private List<BreadcrumbItem> crumbs = [];
+    private List<PSectionRow> sections = [];
+    private List<PQuestionRow> questions = [];
+    private List<POptionRow> options = [];
+    private List<PReportRow> reports = [];
     private int tabIndex;
     private bool busy;
+    private string? loadedId;
 
-    private bool IsFree => listing is not null
-        && (listing.YouHaveOlderVersion == true ? (listing.UpgradePrice ?? 0) == 0 : (listing.DownloadPrice ?? 0) == 0);
+    private string ViewMode => View == "grid" ? "grid" : "document";
+    private void ViewChanged(string v) => Nav.NavigateTo(Nav.GetUriWithQueryParameter("view", v == "grid" ? "grid" : null), replace: true);
 
     protected override async Task OnParametersSetAsync()
     {
         tabIndex = Math.Max(0, Array.IndexOf(Tabs, Tab?.ToLowerInvariant()));
-        if (listing is null) await LoadAsync(LoadListingAsync);
+        if (loadedId != Id) { loadedId = Id; await LoadAsync(LoadEntryAsync); }
     }
 
-    private async Task LoadListingAsync()
+    private async Task LoadEntryAsync()
     {
-        listing = await Db.FirstAsync<StoreRow>("select * from {S}.Portal_Library_Store where Playbooks_LibraryID = @Id", new { Id });
-        if (listing is null) { Snackbar.Add("That playbook is not in the store.", Severity.Warning); Nav.NavigateTo("/store"); return; }
-        crumbs = [new("Library store", "/store"), new(listing.Name ?? "", null, true)];
-        questions = await Db.QueryAsync<QuestionRow>(
-            "select QuestionID = PlayBooks_Library_QuestionsID, GroupName = DefaultGroup, * from {S}.Portal_Library_Questions where Playbooks_LibraryID = @Id order by QuestionOrder", new { Id });
-        responses = await Db.QueryAsync<ResponseRow>(
-            "select QuestionID = PlayBooks_Library_QuestionsID, * from {S}.Portal_Library_Question_Responses where Playbooks_LibraryID = @Id", new { Id });
-        rules = await Db.QueryAsync<LibraryRuleRow>(
-            "select QuestionID = PlayBooks_Library_QuestionsID, * from {S}.Portal_Library_Rules where Playbooks_LibraryID = @Id", new { Id });
-        reviews = await Db.QueryAsync<ReviewRow>("select * from {S}.Portal_Library_Reviews where Playbooks_LibraryID = @Id order by Given desc", new { Id });
+        entry = await Db.FirstAsync<LibraryEntry>("select * from {S}.Portal_Library where PlaybooksID = @Id", new { Id });
+        if (entry is null) { Snackbar.Add("That playbook is not in the library.", Severity.Warning); Nav.NavigateTo("/store"); return; }
+        crumbs = [new("Library", "/store"), new(entry.Name ?? "", null, true)];
+        sections = await Db.QueryAsync<PSectionRow>("select * from {S}.Portal_Playbooks_Sections where PlaybooksID = @Id order by SortOrder", new { Id });
+        questions = await Db.QueryAsync<PQuestionRow>("select * from {S}.Portal_Playbooks_Questions where PlaybooksID = @Id order by SortOrder", new { Id });
+        options = await Db.QueryAsync<POptionRow>("select * from {S}.Portal_Playbooks_Options where PlaybooksID = @Id", new { Id });
+        reports = await Db.QueryAsync<PReportRow>("select * from {S}.Portal_Playbooks_Reports where PlaybooksID = @Id", new { Id });
     }
 
-    private async Task GetAsync()
+    private async Task DownloadAsync()
     {
+        var title = await ReasonDialog.AskAsync(DialogService, "Download to your collection", "Name in your collection",
+            "The playbook is copied into your collection, where you can choose which questions you need before you start a workbook.",
+            "Download", entry?.Name, 1, 200);
+        if (title is null) return;
         busy = true;
-        if (await TryAsync(() => Db.ProcAsync("Library_Store_Manage", new { inCmd = "BUY", inLibraryID = Id }), "Added to your collections."))
-        {
-            listing = null;
-            await LoadListingAsync();
-        }
+        List<PlaybookRow> made = [];
+        if (await TryAsync(async () => made = await Db.ProcAsync<PlaybookRow>("Playbook_Manage", new { inCmd = "DOWNLOAD", inPlaybookID = Id, inTitle = title }), "Added to your collection."))
+            Nav.NavigateTo($"/collection/{made.FirstOrDefault()?.PlaybooksID}");
         busy = false;
     }
 

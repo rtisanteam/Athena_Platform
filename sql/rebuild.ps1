@@ -134,8 +134,7 @@ $steps = @(
   '41_ACE_record_notes.sql',
   '42_ACE_login_code_prefix.sql',
   '43_ACE_organisation_policy_defaults.sql',
-  '44_ACE_library_rules_view.sql',
-  '45_ACE_risk_register.sql'
+  '44_ACE_library_rules_view.sql'
 )
 $clone = '00_ACE_clone_base.sql'
 $load  = '02_ACE_load_ISO27001_2022_library.sql'
@@ -249,6 +248,15 @@ try {
 
   if ($IncludeDemo) { Run-Sql $demo @('-v', "pbVersion=$PlaybookVersion") }
 
+  # playbook engine v2 (shared with CFGC: sql\shared), then, for ACE with its demo data, the v2 library and demo
+  # (46: from the version 1 library and workbooks just loaded) and the switch-over (47: version 1 data cleared)
+  Log "RUN  shared playbook engine (sql\shared\install-shared.ps1 -Schema $Schema)"
+  & (Join-Path $here 'shared\install-shared.ps1') -Schema $Schema -Server $Server -Database $Database
+  if ($Schema -eq 'ACE' -and $IncludeDemo) {
+    Run-Sql '46_ACE_engine_v2_seed.sql'
+    Run-Sql '47_ACE_engine_v2_switchover.sql'
+  }
+
   if ($IncludeClients) {
     $cdir = if ($Premium) { Join-Path (Join-Path $here 'clients') $Schema } else { Join-Path $here 'clients' }
     if (Test-Path $cdir) {
@@ -258,13 +266,13 @@ try {
     } else { Log "SKIP clients (no folder $cdir)" }
   }
 
-  $summary = Query ("SELECT CONCAT('Schema ${Schema}: organisations ', (SELECT COUNT(*) FROM ACE.Organisations), ', library playbooks ', (SELECT COUNT(*) FROM ACE.Playbooks_Library), " +
-                    "', collections ', (SELECT COUNT(*) FROM ACE.Playbooks_Collection), ', workbooks ', (SELECT COUNT(*) FROM ACE.Workbooks), ', groups ', (SELECT COUNT(*) FROM ACE.Groups), " +
+  $summary = Query ("SELECT CONCAT('Schema ${Schema}: organisations ', (SELECT COUNT(*) FROM ACE.Organisations), ', library playbooks ', (SELECT COUNT(*) FROM ACE.Playbooks WHERE KindID = ACE.KW('PlaybookKind', 'Library')), " +
+                    "', collections ', (SELECT COUNT(*) FROM ACE.Playbooks WHERE KindID = ACE.KW('PlaybookKind', 'Collection')), ', workbooks ', (SELECT COUNT(*) FROM ACE.Workbooks WHERE PlaybooksID IS NOT NULL), ', groups ', (SELECT COUNT(*) FROM ACE.Groups), " +
                     "', users ', (SELECT COUNT(*) FROM ACE.Users), ', logins ', (SELECT COUNT(*) FROM ACE.Logins), ', partner grants ', (SELECT COUNT(*) FROM ACE.Partner_Access WHERE paRevokedDate IS NULL), " +
                     "', queued tasks ', (SELECT COUNT(*) FROM ACE.TaskQ WHERE tqStatus = 'Queued'), ', evidence uploads ', (SELECT COUNT(*) FROM ACE.Evidence_Uploads), " +
                     "', MasterTriggers ', (SELECT COUNT(*) FROM sys.triggers WHERE OBJECT_SCHEMA_NAME(parent_id) = 'ACE' AND name LIKE '%[_]MasterTrigger'), " +
                     "', guarded procedures ', (SELECT COUNT(*) FROM sys.sql_modules WHERE OBJECT_SCHEMA_NAME(object_id) = 'ACE' AND definition LIKE '%---- security check (ACE.Security_Permissions%'), " +
-                    "', procedure ', (SELECT TOP 1 CASE WHEN definition LIKE '%2.0 %' THEN 'v2.0' ELSE '?' END FROM sys.sql_modules WHERE object_id = OBJECT_ID('ACE.Playbooks_Library_Catalog_Manage')))")
+                    "', playbook engine ', CASE WHEN OBJECT_ID('ACE.Playbook_Manage') IS NOT NULL THEN 'v2' ELSE '?' END)")
   Log "DONE $summary"
 }
 finally {

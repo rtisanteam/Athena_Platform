@@ -204,7 +204,9 @@ html, body {
 .ace-drawer .mud-drawer-content { height: 100%; }
 .ace-drawer-body { display: flex; flex-direction: column; height: 100%; }
 .ace-drawer-body .ace-nav { flex: 1; overflow-y: auto; }
-.ace-drawer-version { padding: 10px 16px; font-size: .78rem; line-height: 1.43; color: var(--ace-muted); border-top: 1px solid var(--ace-line); background: #fff; }
+.ace-drawer-brand { padding: 12px 24px 4px; border-top: 1px solid var(--ace-line); background: #fff; text-align: center; }
+.ace-drawer-brand img { width: 100%; max-width: 170px; height: auto; }
+.ace-drawer-version { padding: 6px 16px 10px; font-size: .78rem; line-height: 1.43; color: var(--ace-muted); background: #fff; }
 .ace-footer { line-height: 1.43; position: sticky; bottom: 0; z-index: 5; }   /* always visible, on every screen */
 
 /* organisation tree */
@@ -250,3 +252,18 @@ html, body {
 .ace-heat-count { font-size: 1.4rem; font-weight: 700; line-height: 1; }
 .ace-heat-refs { font-size: .68rem; text-align: center; padding: 0 4px; }
 @media (max-width: 600px) { .ace-heat { grid-template-columns: 64px repeat(5, minmax(0, 1fr)); } .ace-heat-axis-x { padding-left: 80px; } .ace-heat-refs { display: none; } }
+
+/* 6.11.12: playbook engine v2 - outline (document view), answers, notes */
+.ace-outline { overflow-y: auto; padding: 6px 0; }
+.ace-outline-section { display: flex; align-items: center; gap: 6px; padding: 10px 12px 4px; font-size: .85rem; color: var(--mud-palette-primary); border-top: 1px solid var(--ace-line); }
+.ace-outline-section:first-child { border-top: 0; }
+.ace-outline-section.is-excluded { opacity: .55; text-decoration: line-through; }
+.ace-outline-q { display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 14px; cursor: pointer; font-size: .86rem; border-left: 3px solid transparent; }
+.ace-outline-q:hover { background: rgba(31,58,95,.05); }
+.ace-outline-q.is-selected { background: rgba(31,138,138,.10); border-left-color: var(--mud-palette-secondary); }
+.ace-outline-q.is-excluded .ace-qtitle, .ace-outline-q.is-excluded .ace-qref { opacity: .55; text-decoration: line-through; }
+.ace-outline-q .ace-qtitle { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ace-outline .mud-switch { margin: 0; }
+.ace-risk-grid { display: grid; grid-template-columns: 130px minmax(150px, 1fr) minmax(150px, 1fr) 110px; gap: 8px; align-items: center; }
+@media (max-width: 700px) { .ace-risk-grid { grid-template-columns: 1fr 1fr; } }
+.ace-rownotes .ace-notes-history { max-height: 220px; overflow-y: auto; }

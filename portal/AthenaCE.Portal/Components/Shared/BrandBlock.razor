@@ -11,8 +11,21 @@
 
 @code {
     [Parameter] public string? Name { get; set; } = "Athena-CE";
-    [Parameter] public string? Tagline { get; set; } = "Compliance. Clarity. Confidence.";
+    [Parameter] public string? Tagline { get; set; } = "Where Checklists Become Workflows.";
 
-    private IEnumerable<string> Lines =>
-        (Tagline ?? "").Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    // one line per sentence; a single sentence is split into two lines of about the same length
+    private IEnumerable<string> Lines
+    {
+        get
+        {
+            var sentences = (Tagline ?? "").Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (sentences.Length != 1) return sentences;
+            var words = sentences[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length < 3) return sentences;
+            var half = (sentences[0].Length + 1) / 2;
+            int cut = 1, run = words[0].Length;
+            while (cut < words.Length - 1 && run + 1 + words[cut].Length <= half) run += 1 + words[cut++].Length;
+            return [string.Join(' ', words[..cut]), string.Join(' ', words[cut..])];
+        }
+    }
 }

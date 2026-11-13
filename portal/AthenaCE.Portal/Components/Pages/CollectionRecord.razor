@@ -1,46 +1,110 @@
 @page "/collection/{Id}"
 @page "/collection/{Id}/{Tab}"
 @inherits AcePage
+@inject IDialogService DialogService
 
-<PageTitle>@(collection?.DisplayName ?? "Collection") · Athena-CE</PageTitle>
+<PageTitle>@(pb?.DisplayName ?? "Playbook") · Athena-CE</PageTitle>
 
-@if (collection is null)
+@if (pb is null)
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
 else
 {
-    <PageHeading Title="@collection.DisplayName" Crumbs="crumbs"
-                 Subtitle="@($"{collection.Standard} · {collection.Questions} questions · {(collection.ChargePerWorkbook > 0 ? $"£{collection.ChargePerWorkbook:0.00} per workbook" : "free to use")}")">
+    <PageHeading Title="@($"{pb.DisplayName}")" Crumbs="crumbs"
+                 Subtitle="@($"Version {pb.Version} · {pb.State} · {(pb.OriginPlaybooksID is null ? "your own playbook" : $"from {pb.SourceName}, published by {pb.Publisher}")} · {pb.Included} of {pb.Questions} questions included")">
         <Actions>
-            @if (collection.Retired is not null) { <StateChip State="Retired" /> }
-            @if (collection.NewVersionAvailable == true && collection.Playbooks_LibraryID is not null)
+            @if (pb.IsCurrent && canAdmin)
             {
-                <MudButton Variant="Variant.Outlined" Color="Color.Info" Href="/store">New version available</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="CreateWorkbookAsync" Disabled="busy">Create workbook</MudButton>
+                <MudMenu Icon="@Icons.Material.Filled.MoreVert" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Variant="Variant.Outlined" Dense="true">
+                    <MudMenuItem Icon="@Icons.Material.Outlined.ContentCopy" OnClick="CopyAsync">Copy as a new playbook…</MudMenuItem>
+                    @if (pb.IsLocked && pb.NewerVersionID is null)
+                    {
+                        <MudMenuItem Icon="@Icons.Material.Outlined.Edit" OnClick="@(() => ManageAsync("NEWVERSION", "A new draft version was made: change it, then release it."))">Make a new version to change it</MudMenuItem>
+                    }
+                    @if (pb.State == "Draft" && pb.PreviousVersionID is not null)
+                    {
+                        <MudMenuItem Icon="@Icons.Material.Outlined.NewReleases" OnClick="@(() => ManageAsync("RELEASE", "Released. Workbooks on the earlier version can now sync to it."))">Release this version</MudMenuItem>
+                    }
+                    @if (pb.CanUpgrade)
+                    {
+                        <MudMenuItem Icon="@Icons.Material.Outlined.Upgrade" OnClick="@(() => ManageAsync("UPGRADE", "A new draft version on the library's latest, with your changes kept."))">Upgrade to the latest library version</MudMenuItem>
+                    }
+                    @if (pb.CanPublish)
+                    {
+                        <MudMenuItem Icon="@Icons.Material.Outlined.Publish" OnClick="PublishAsync">Publish to the library…</MudMenuItem>
+                    }
+                    <MudDivider />
+                    <MudMenuItem Icon="@Icons.Material.Outlined.Archive" OnClick="@(() => ManageAsync("RETIRE", "Retired."))">Retire</MudMenuItem>
+                </MudMenu>
             }
-            @if (collection.Retired is null && Session.CanEdit && Session.IsOrgAdmin)
-            {
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                           Href="@($"/collection/{Id}/new-workbook")">Create workbook</MudButton>
-            }
+            <StateChip State="@pb.State" />
         </Actions>
     </PageHeading>
 
-    @if (collection.Retired is not null)
+    @if (pb.NewerVersionID is not null)
     {
-        <MudAlert Severity="Severity.Warning" Class="mb-3">@collection.RetiredReason. New workbooks must be started from the replacement collection.</MudAlert>
+        <MudAlert Severity="Severity.Info" Class="mb-3">There is a newer version of this playbook. <MudLink Href="@($"/collection/{pb.NewerVersionID}")">Open it</MudLink>.</MudAlert>
+    }
+    else if (pb.IsLocked && pb.IsCurrent)
+    {
+        <MudAlert Severity="Severity.Normal" Icon="@Icons.Material.Outlined.Lock" Class="mb-3">
+            In use (@pb.Workbooks workbook(s)@(pb.Copies > 0 ? $", {pb.Copies} copy" : "")), so it cannot be changed as it is.
+            @(canAdmin ? "To change it, make a new version (the menu), change and release it, then sync the workbooks." : "")
+        </MudAlert>
+    }
+    else if (pb.CanUpgrade)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-3">The library has a newer version of @pb.SourceName. Upgrade from the menu: your choices and own questions are kept.</MudAlert>
     }
 
     <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" Class="ace-tabs"
              ActivePanelIndex="tabIndex" ActivePanelIndexChanged="TabChanged">
         <MudTabPanel Text="Questions" BadgeData="@questions.Count" Icon="@Icons.Material.Outlined.Quiz">
-            <QuestionBrowser Questions="questions" Responses="responses" />
+            <div class="d-flex align-center gap-2 mb-3 flex-wrap">
+                <MudToggleGroup T="string" Value="ViewMode" ValueChanged="ViewChanged" Color="Color.Primary" Size="Size.Small" Outlined="true" Class="ace-view-toggle">
+                    <MudToggleItem Value="@("document")"><MudIcon Icon="@Icons.Material.Outlined.Article" Size="Size.Small" Class="mr-1" />Document</MudToggleItem>
+                    <MudToggleItem Value="@("grid")"><MudIcon Icon="@Icons.Material.Outlined.GridOn" Size="Size.Small" Class="mr-1" />Grid</MudToggleItem>
+                </MudToggleGroup>
+                <MudSpacer />
+                @if (Editable)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="AddSectionAsync">Add section</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => EditQuestionAsync(null))">Add question</MudButton>
+                }
+            </div>
+            @if (Editable)
+            {
+                <MudText Typo="Typo.caption" Class="ace-muted d-block mb-2">Switch a question or section off to leave it out (you give the reason). Excluded questions go into workbooks as Not applicable, seen by Org Admins only.</MudText>
+            }
+            @if (ViewMode == "grid")
+            {
+                <PlaybookGrid Questions="questions" Options="options" Name="@($"{pb.DisplayName} v{pb.Version}")" />
+            }
+            else
+            {
+                <PlaybookOutline @ref="outline" Sections="sections" Questions="questions" Options="options" Reports="reports" Editable="Editable"
+                                 ShowNotes="true" NotesEditable="canAdmin" NotesSaved="ReloadAsync"
+                                 ToggleSection="ToggleSectionAsync" ToggleQuestion="ToggleQuestionAsync" EditQuestion="EditQuestionAsync" />
+            }
         </MudTabPanel>
         <MudTabPanel Text="Workbooks" BadgeData="@workbooks.Count" Icon="@Icons.Material.Outlined.FactCheck">
-            <WorkbookGrid Items="workbooks" />
+            <MudDataGrid T="WorkbookV2Row" Items="workbooks" Dense="true" Hover="true" RowClass="ace-row-link" RowClick="@(e => Nav.NavigateTo($"/workbook/{e.Item.WorkbooksID}"))">
+                <Columns>
+                    <PropertyColumn Property="x => x.WorkBookName" Title="Workbook" />
+                    <PropertyColumn Property="x => x.PlaybookVersion" Title="On version" />
+                    <PropertyColumn Property="x => x.Status" Title="Status" />
+                    <TemplateColumn Title="Progress"><CellTemplate>@context.Item.CompletedQuestions / @context.Item.TotalQuestions</CellTemplate></TemplateColumn>
+                    <PropertyColumn Property="x => x.DueDate" Title="Due" Format="d MMM yyyy" />
+                </Columns>
+                <NoRecordsContent>No workbooks from this playbook yet.</NoRecordsContent>
+            </MudDataGrid>
         </MudTabPanel>
         <MudTabPanel Text="Notes" Icon="@Icons.Material.Outlined.StickyNote2">
-            <NotesPanel RecordType="Collection" RecordId="@Id" Editable="Session.CanEdit" ShowSave="true" />
+            <MudPaper Outlined="true" Class="pa-5">
+                <RowNotes Table="Playbooks" RecordId="@pb.PlaybooksID" Notes="@pb.Notes" History="@pb.Notes_History" Editable="canAdmin" Saved="ReloadAsync" />
+            </MudPaper>
         </MudTabPanel>
     </MudTabs>
 }
@@ -48,30 +112,128 @@ else
 @code {
     [Parameter] public string Id { get; set; } = "";
     [Parameter] public string? Tab { get; set; }
+    [SupplyParameterFromQuery(Name = "view")] public string? View { get; set; }
 
     private static readonly string[] Tabs = ["questions", "workbooks", "notes"];
-
-    private CollectionRow? collection;
+    private PlaybookRow? pb;
     private List<BreadcrumbItem> crumbs = [];
-    private List<QuestionRow> questions = [];
-    private List<ResponseRow> responses = [];
-    private List<WorkbookRow> workbooks = [];
+    private List<PSectionRow> sections = [];
+    private List<PQuestionRow> questions = [];
+    private List<POptionRow> options = [];
+    private List<PReportRow> reports = [];
+    private List<WorkbookV2Row> workbooks = [];
+    private PlaybookOutline? outline;
     private int tabIndex;
+    private bool busy, canAdmin;
+    private string? loadedId;
+
+    private bool Editable => canAdmin && pb is { IsLocked: false, IsCurrent: true };
+    private string ViewMode => View == "grid" ? "grid" : "document";
+    private void ViewChanged(string v) => Nav.NavigateTo(Nav.GetUriWithQueryParameter("view", v == "grid" ? "grid" : null), replace: true);
 
     protected override async Task OnParametersSetAsync()
     {
         tabIndex = Math.Max(0, Array.IndexOf(Tabs, Tab?.ToLowerInvariant()));
-        if (collection is null) await LoadAsync(async () =>
+        if (loadedId != Id) { loadedId = Id; await LoadAsync(LoadPlaybookAsync); }
+    }
+
+    private async Task LoadPlaybookAsync()
+    {
+        canAdmin = Session.CanEdit && Session.IsOrgAdmin;
+        pb = await Db.FirstAsync<PlaybookRow>("select * from {S}.Portal_Playbooks where PlaybooksID = @Id", new { Id });
+        if (pb is null) { Snackbar.Add("That playbook is not in your collection.", Severity.Warning); Nav.NavigateTo("/collections"); return; }
+        crumbs = [new("Collection", "/collections"), new(pb.DisplayName ?? "", null, true)];
+        sections = await Db.QueryAsync<PSectionRow>("select * from {S}.Portal_Playbooks_Sections where PlaybooksID = @Id order by SortOrder", new { Id });
+        questions = await Db.QueryAsync<PQuestionRow>("select * from {S}.Portal_Playbooks_Questions where PlaybooksID = @Id order by SortOrder", new { Id });
+        options = await Db.QueryAsync<POptionRow>("select * from {S}.Portal_Playbooks_Options where PlaybooksID = @Id", new { Id });
+        reports = await Db.QueryAsync<PReportRow>("select * from {S}.Portal_Playbooks_Reports where PlaybooksID = @Id", new { Id });
+        workbooks = await Db.QueryAsync<WorkbookV2Row>("select * from {S}.Portal_Workbooks_V2 where PlaybooksID = @Id order by WorkBookName", new { Id });
+    }
+
+    private Task ReloadAsync() => TryAsync(LoadPlaybookAsync);
+
+    private async Task ToggleQuestionAsync((PQuestionRow Question, bool Include) e)
+    {
+        string? reason = null;
+        if (!e.Include)
         {
-            collection = await Db.FirstAsync<CollectionRow>("select * from {S}.Portal_Collections where Playbooks_CollectionID = @Id", new { Id });
-            if (collection is null) { Snackbar.Add("That collection is not in this organisation.", Severity.Warning); Nav.NavigateTo("/collections"); return; }
-            crumbs = [new("Collections", "/collections"), new(collection.DisplayName, null, true)];
-            questions = await Db.QueryAsync<QuestionRow>(
-                "select QuestionID = PlayBooks_Collection_QuestionsID, * from {S}.Portal_Collection_Questions where Playbooks_CollectionID = @Id order by QuestionOrder", new { Id });
-            responses = await Db.QueryAsync<ResponseRow>(
-                "select QuestionID = PlayBooks_Collection_QuestionsID, * from {S}.Portal_Collection_Question_Responses where Playbooks_CollectionID = @Id", new { Id });
-            workbooks = await Db.QueryAsync<WorkbookRow>("select * from {S}.Portal_Workbooks where PlayBooks_CollectionID = @Id order by StartDate desc", new { Id });
-        });
+            reason = await ReasonDialog.AskAsync(DialogService, $"Exclude {e.Question.Reference}", "Why it is left out",
+                "It goes into workbooks as Not applicable with this reason, seen by Org Admins only.", "Exclude");
+            if (reason is null) return;
+        }
+        if (await TryAsync(() => Db.ProcAsync("Playbook_Edit", new { inWhat = "Question", inCmd = e.Include ? "INCLUDE" : "EXCLUDE", inID = e.Question.Playbooks_QuestionsID, inReason = reason })))
+            await ReloadAsync();
+    }
+
+    private async Task ToggleSectionAsync((PSectionRow Section, bool Include) e)
+    {
+        string? reason = null;
+        if (!e.Include)
+        {
+            reason = await ReasonDialog.AskAsync(DialogService, $"Exclude {e.Section.Label}", "Why the section is left out",
+                "Every question in it goes into workbooks as Not applicable with this reason.", "Exclude");
+            if (reason is null) return;
+        }
+        if (await TryAsync(() => Db.ProcAsync("Playbook_Edit", new { inWhat = "Section", inCmd = e.Include ? "INCLUDE" : "EXCLUDE", inID = e.Section.Playbooks_SectionsID, inReason = reason })))
+            await ReloadAsync();
+    }
+
+    private async Task EditQuestionAsync(PQuestionRow? q)
+    {
+        var d = await DialogService.ShowAsync<QuestionEditDialog>(q is null ? "Add a question" : "Edit question", new DialogParameters<QuestionEditDialog>
+        {
+            { x => x.PlaybookID, Id }, { x => x.Question, q }, { x => x.Options, options }, { x => x.Sections, sections }
+        }, new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true });
+        if (await d.Result is { Canceled: false }) { Snackbar.Add("Saved.", Severity.Success); await ReloadAsync(); }
+    }
+
+    private async Task AddSectionAsync()
+    {
+        var name = await ReasonDialog.AskAsync(DialogService, "Add a section", "Section name", null, "Add", null, 1, 200);
+        if (name is null) return;
+        if (await TryAsync(() => Db.ProcAsync("Playbook_Edit", new { inWhat = "Section", inCmd = "ADD", inParentID = Id, inJson = System.Text.Json.JsonSerializer.Serialize(new { Name = name }) }), "Section added."))
+            await ReloadAsync();
+    }
+
+    private async Task CreateWorkbookAsync()
+    {
+        var d = await DialogService.ShowAsync<CreateWorkbookDialog>("Create a workbook", new DialogParameters<CreateWorkbookDialog>
+        {
+            { x => x.PlaybookID, Id }, { x => x.PlaybookName, pb!.DisplayName }, { x => x.Included, pb.Included }, { x => x.Excluded, pb.Excluded },
+            { x => x.Live, questions.Any(q => q.AnswerType == "Risk") }
+        }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        if (await d.Result is { Canceled: false, Data: string wb }) { Snackbar.Add("Workbook created.", Severity.Success); Nav.NavigateTo($"/workbook/{wb}"); }
+    }
+
+    private async Task CopyAsync()
+    {
+        var title = await ReasonDialog.AskAsync(DialogService, "Copy as a new playbook", "Name of the copy",
+            "Everything is copied; then choose the questions you need, e.g. a shorter playbook for quick checks.", "Copy", $"{pb!.DisplayName} (copy)", 1, 200);
+        if (title is null) return;
+        await RunAsync(new { inCmd = "COPY", inPlaybookID = Id, inTitle = title }, "Copied.");
+    }
+
+    private async Task PublishAsync()
+    {
+        var summary = await ReasonDialog.AskAsync(DialogService, "Publish to the library", "One-line summary for the library",
+            "Other organisations will be able to download it. The library shows your organisation as the publisher.", "Publish", null, 2, 400);
+        if (summary is null) return;
+        if (await TryAsync(() => Db.ProcAsync("Playbook_Manage", new { inCmd = "PUBLISH", inPlaybookID = Id, inSummary = summary }), "Published to the library."))
+            await ReloadAsync();
+    }
+
+    private Task ManageAsync(string cmd, string done) => RunAsync(new { inCmd = cmd, inPlaybookID = Id }, done);
+
+    private async Task RunAsync(object args, string done)
+    {
+        busy = true;
+        List<PlaybookRow> rows = [];
+        if (await TryAsync(async () => rows = await Db.ProcAsync<PlaybookRow>("Playbook_Manage", args), done))
+        {
+            var id = rows.FirstOrDefault()?.PlaybooksID;
+            if (id is not null && id != Id) Nav.NavigateTo($"/collection/{id}"); else await ReloadAsync();
+        }
+        busy = false;
     }
 
     private Task TabChanged(int index)
