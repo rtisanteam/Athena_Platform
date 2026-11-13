@@ -3,6 +3,7 @@
 @using System.Text.Json
 @inject AceDb Db
 @inject CFGC.Portal.Services.FileStorage Files
+@inject CFGC.Portal.Services.DataUploader Uploader
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 
@@ -78,7 +79,7 @@ else
                    Data Harvester does not read it yet. "Use the demo file" records the file already imported, without saving one *@
                 @if (uploading)
                 {
-                    <div class="d-flex align-center gap-2 mb-1"><MudIcon Icon="@Icons.Material.Filled.CloudUpload" Color="Color.Secondary" /> Uploading <strong>@uploadName</strong></div>
+                    <div class="d-flex align-center gap-2 mb-1"><MudIcon Icon="@Icons.Material.Filled.CloudUpload" Color="Color.Secondary" /> @(uploadStep ?? "Uploading") <strong>@uploadName</strong></div>
                     <MudProgressLinear Value="@progress" Color="Color.Secondary" Rounded="true" Size="Size.Medium" />
                 }
                 else if (Q.IsAnswered)
@@ -88,6 +89,16 @@ else
                 else
                 {
                     <MudText Class="ace-muted">No file uploaded yet. CSV or Excel, one row per invoice.</MudText>
+                }
+                @if (CanEdit && !uploading && IsDataFile)
+                {
+                    <div class="d-flex gap-3 mt-3 flex-wrap align-center">
+                        <MudDatePicker @bind-Date="periodStart" Label="Data from" Variant="Variant.Outlined" Margin="Margin.Dense" DateFormat="dd/MM/yyyy" Style="max-width:170px" />
+                        <MudDatePicker @bind-Date="periodEnd" Label="Data to" Variant="Variant.Outlined" Margin="Margin.Dense" DateFormat="dd/MM/yyyy" Style="max-width:170px" />
+                        <MudText Typo="Typo.caption" Class="ace-muted" Style="max-width:360px">
+                            The period the file covers. The file is saved, then imported into the Data Harvester; uploading the same file again replaces it.
+                        </MudText>
+                    </div>
                 }
                 @if (CanEdit && !uploading)
                 {
@@ -114,11 +125,11 @@ else
                 }
                 break;
             case "Action":
-                @* CFGC demo: the step queues, runs and finishes, then records the result already in the Data Harvester *@
+                @* CFGC: the step runs in the Data Harvester (Data_Upload IMPORT result / BUILD / LOAD) and records its result *@
                 @if (phase is not null)
                 {
                     <div class="d-flex align-center gap-2 mb-2"><StateChip State="@phase" /> <span>@StepText</span></div>
-                    <MudProgressLinear Value="@progress" Color="Color.Primary" Rounded="true" Size="Size.Medium" Indeterminate="@(phase == "Queued")" />
+                    <MudProgressLinear Color="Color.Primary" Rounded="true" Size="Size.Medium" Indeterminate="true" />
                 }
                 else if (Q.IsAnswered)
                 {
@@ -140,7 +151,7 @@ else
                 @if (IsDataReview)
                 {
                     <MudText Typo="Typo.subtitle2" Class="mb-2">The validation result</MudText>
-                    <DataPanel ShowRows="true" AllowAccept="true" />
+                    <DataPanel ShowRows="true" AllowAccept="CanEdit" WorkbookId="@Q.WorkbooksID" />
                     <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Your review</MudText>
                 }
                 <MudRadioGroup T="string" @bind-Value="optionId" ReadOnly="!CanEdit">
@@ -223,8 +234,7 @@ else
         ["check"] = ["Clearing the last results", "Checking dates (3.00, 3.01, 3.02, 3.06)", "Checking values (3.03, 3.04, 3.05)", "Checking IDs and repeats (3.07, 3.08, 3.09)", "Logging the counts"],
         ["load"] = ["Leaving out rejected rows", "Loading the data store", "Working out terms and terms taken", "Ageing the debt and filling the buckets"]
     };
-    private string StepText => phase == "Queued" ? "Waiting in the task queue" : phase == "Done" ? "Finished"
-        : Steps[ActionKind][Math.Min(Steps[ActionKind].Length - 1, (int)(progress / (100.0 / Steps[ActionKind].Length)))];
+    private string StepText => phase == "Done" ? "Finished" : string.Join(" · ", Steps[ActionKind]) + (ActionKind == "import" ? "" : " (a large file takes a few minutes)");
 
     // a real file: saved where App settings say at this moment (SharePoint's synced CFG_App folder, or this server)
     private async Task UploadAsync(IBrowserFile? file)
@@ -241,19 +251,41 @@ else
                 progress = Math.Min(100, done * 100.0 / size);
                 if (progress - shown >= 5) { shown = progress; _ = InvokeAsync(StateHasChanged); }
             });
-            await using var stream = file.OpenReadStream(Files.MaxBytes);
-            var saved = await Files.SaveAsync(Q.WorkbooksID ?? "workbook", file.Name, stream, report);
+            if (IsDataFile && Path.GetExtension(file.Name).ToLowerInvariant() is not (".csv" or ".txt"))
+            {
+                Snackbar.Add("The transaction file is imported as text: save it from Excel as CSV (separated by ~) and upload that.", Severity.Warning);
+                return;
+            }
+            uploadStep = "Uploading";
+            CFGC.Portal.Services.FileStorage.Saved saved;
+            await using (var stream = file.OpenReadStream(Files.MaxBytes))
+                saved = await Files.SaveAsync(Q.WorkbooksID ?? "workbook", file.Name, stream, report);
             await Db.ProcAsync("Workbook_Evidence", new { inCmd = "ADD", inQuestionID = Q.Workbooks_QuestionsID, inFileName = file.Name, inStorageURI = saved.StorageUri, inGeneratedDate = DateTime.Now });
+            var answer = $"Document provided: {file.Name}";
+            if (IsDataFile)
+            {
+                // into the Data Harvester: the lines are staged, then DHS_ImportFile reads them
+                var steps = new Progress<CFGC.Portal.Services.DataUploader.Step>(s => { uploadStep = s.Text; progress = s.Percent; _ = InvokeAsync(StateHasChanged); });
+                var imported = await Uploader.ImportAsync(Q.WorkbooksID!, Q.Workbooks_QuestionsID, file.Name, saved.StorageUri, saved.FullPath,
+                                                          periodStart ?? DateTime.Today, periodEnd ?? periodStart ?? DateTime.Today, steps);
+                if (imported?.UploadStatus == "Failed") { Snackbar.Add($"{file.Name} was saved but not imported: {imported.Message}", Severity.Error); return; }
+                answer = $"{file.Name}: {imported?.RowsImported:N0} rows imported for {periodStart:dd/MM/yyyy} to {periodEnd:dd/MM/yyyy}.";
+            }
             var provided = MainOptions.FirstOrDefault(o => o.AnswerText == "Provided")?.Workbooks_Answer_OptionsID;
-            await Db.ProcAsync("Workbook_Answer", new { inCmd = "ANSWER", inQuestionID = Q.Workbooks_QuestionsID, inOptionID = provided, inComment = $"Document provided: {file.Name}" });
-            Snackbar.Add($"{file.Name} uploaded to {saved.Where}.", Severity.Success);
+            await Db.ProcAsync("Workbook_Answer", new { inCmd = "ANSWER", inQuestionID = Q.Workbooks_QuestionsID, inOptionID = provided, inComment = answer });
+            Snackbar.Add(IsDataFile ? $"{answer} Saved to {saved.Where}. Next: check the column map on the Data tab, then run the checks." : $"{file.Name} uploaded to {saved.Where}.", Severity.Success);
             if (saved.Note is not null) Snackbar.Add(saved.Note, Severity.Warning);
             await Saved.InvokeAsync();
         }
         catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
         catch (IOException e) { Snackbar.Add($"The file could not be saved: {e.Message}", Severity.Error); }
-        uploading = false; busy = false;
+        catch (Microsoft.Data.SqlClient.SqlException e) { Snackbar.Add($"The import stopped: {e.Message}", Severity.Error); }
+        finally { uploading = false; busy = false; uploadStep = null; }
     }
+
+    private bool IsDataFile => Q.AnswerType == "Document" && Q.SectionName?.Contains("data", StringComparison.OrdinalIgnoreCase) == true;
+    private string? uploadStep;
+    private DateTime? periodStart = new DateTime(2023, 3, 30), periodEnd = new DateTime(2023, 3, 30);   // the test period, as the scripted import used
 
     private async Task FakeUploadAsync(string name)
     {
@@ -271,32 +303,41 @@ else
         uploading = false; busy = false;
     }
 
+    // the step runs in the Data Harvester for real: import = the uploaded files' result, check = BUILD, load = LOAD
     private async Task RunAsync()
     {
-        busy = true; progress = 0;
-        phase = "Queued"; StateHasChanged(); await Task.Delay(1200);
-        phase = "Running";
-        for (var i = 1; i <= 25; i++) { progress = i * 4; StateHasChanged(); await Task.Delay(110); }
-        phase = "Done"; StateHasChanged();
+        busy = true; phase = "Running"; StateHasChanged();
         try
         {
-            var s = await Db.QueryAsync<DataValidationRow>("select * from {S}.Portal_Data_Validation where Step = 'Summary'");
-            int N(string code) => s.FirstOrDefault(x => x.RuleCode == code)?.RowsCounted ?? 0;
-            var loaded = s.FirstOrDefault()?.RowsLoaded ?? 0;
-            var file = Columns.FirstOrDefault()?.SourceFileName ?? "the file";
-            var result = s.Count == 0 ? "Nothing to process yet." : ActionKind switch
+            string result;
+            if (ActionKind == "import")
             {
-                "import" => $"Imported {N("Checked"):N0} rows from {file}.",
-                "check" => $"{N("Checked"):N0} rows checked: {N("Rejected"):N0} rejected, {N("Warned"):N0} warned.",
-                _ => $"{loaded:N0} rows loaded into the data store; {N("Rejected"):N0} rejected rows left out."
-            };
+                var files = await Db.QueryAsync<DataUploadRow>("select * from {S}.Portal_Data_Uploads where WorkbooksID = @Id order by UploadedDate", new { Id = Q.WorkbooksID });
+                if (files.Count == 0) { Snackbar.Add("Upload the transaction file first: it is imported as it is uploaded.", Severity.Warning); return; }
+                var failed = files.Where(f => f.UploadStatus == "Failed").ToList();
+                result = $"{files.Sum(f => f.RowsImported ?? 0):N0} rows imported from {files.Count} file(s): {string.Join(", ", files.Select(f => f.SourceFileName))}."
+                       + (failed.Count > 0 ? $" Not imported: {string.Join(", ", failed.Select(f => f.SourceFileName))}." : "");
+            }
+            else if (ActionKind == "check")
+            {
+                var s = await Uploader.CheckAsync(Q.WorkbooksID!);
+                int N(string code) => s.FirstOrDefault(x => x.Step == "Summary" && x.RuleCode == code)?.RowsCounted ?? 0;
+                result = $"{N("Checked"):N0} rows checked: {N("Rejected"):N0} rejected, {N("Warned"):N0} warned, {N("Passed"):N0} passed.";
+            }
+            else
+            {
+                var l = await Uploader.LoadAsync(Q.WorkbooksID!);
+                result = $"{l?.RowsLoaded ?? 0:N0} rows loaded into the data store (rejected rows left out, accepted ones included).";
+            }
+            phase = "Done"; StateHasChanged();
             var done = MainOptions.FirstOrDefault(o => o.AnswerText == "Done")?.Workbooks_Answer_OptionsID;
             await Db.ProcAsync("Workbook_Answer", new { inCmd = "ANSWER", inQuestionID = Q.Workbooks_QuestionsID, inOptionID = done, inComment = result });
-            Snackbar.Add(ActionKind switch { "import" => "Import finished.", "check" => "Checks finished.", _ => "Load finished." }, Severity.Success);
+            Snackbar.Add(result, Severity.Success);
             await Saved.InvokeAsync();
         }
         catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
-        phase = null; busy = false;
+        catch (Microsoft.Data.SqlClient.SqlException e) { Snackbar.Add($"The step stopped: {e.Message}", Severity.Error); }
+        finally { phase = null; busy = false; }
     }
     [Parameter] public EventCallback Saved { get; set; }
 

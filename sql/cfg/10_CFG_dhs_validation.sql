@@ -811,9 +811,15 @@ CREATE OR ALTER PROCEDURE CFG.[DHS_ImportFile]
 	@DebugMode				int				= 0,
 	@DataPoint1Value		varchar(500)	=null,
 	@DataPoint2Value		varchar(500)	=null,  
-	@inFileQueuePath		varchar(100)	= 'C:\Temp\OutTrac\import'
+	@inFileQueuePath		varchar(100)	= 'C:\Temp\OutTrac\import',
+	@inCommand				varchar(50)		= null		--- BULKIMPORT: read the file from @inFileQueuePath with BULK INSERT (the scripted imports)
+														--- otherwise: read the lines the portal staged in <raw table>_Temp (LineNumber, LineText)
 
 as
+--- 13/11/2026  Rab / Claude  @inCommand: BULKIMPORT reads the file as before; without it the header and data lines come from the
+---                            staging table <raw table>_Temp that the portal filled (CFG.Data_Upload STAGE), split on @inFieldsep,
+---                            so no bulk rights or file access are needed (and it works on Azure SQL). The table is dropped afterwards.
+---                            An earlier import of the same file (ReportOwner, ReportType, SourceFileName) is replaced, not added to.
 
 -----------------------------------------------------------------------------------------------------------------
 --- DataHub Importer of variable column files   
@@ -1028,13 +1034,24 @@ select @MsgText='--- Import from file to temp headerline table from '+  rtrim(@I
 exec CFG.DHS_LogEvent	@MsgSource=@ModuleName, 	@MsgLevel=3, @MsgText=@MsgText
 
 
-select @SQLCmd='bulk insert CFG.DHS_AData_Raw_DataTemp_HeaderLine from ''' + rtrim(@inFile) + ''' with (FirstRow = ' + cast(@inDataHeaderLine as varchar(4)) + ' , LastRow = ' + cast(@inDataHeaderLine as varchar(4)) + ', FieldTerminator = ''' + @inFieldsep +''', RowTerminator = ''\n'')'
+if CHARINDEX('BULKIMPORT', isnull(@inCommand, '')) > 0 BEGIN --- read the header from the file
+	select @SQLCmd='bulk insert CFG.DHS_AData_Raw_DataTemp_HeaderLine from ''' + rtrim(@inFile) + ''' with (FirstRow = ' + cast(@inDataHeaderLine as varchar(4)) + ' , LastRow = ' + cast(@inDataHeaderLine as varchar(4)) + ', FieldTerminator = ''' + @inFieldsep +''', RowTerminator = ''\n'')'
+END
+ELSE BEGIN --- read the header from the lines the portal staged
+	if OBJECT_ID(@oSourceTable + '_Temp') is null BEGIN
+		select @ErrorCode=50001, @ErrorFlag='ERR No staged lines in ' + @oSourceTable + '_Temp (upload the file first, or use @inCommand=BULKIMPORT)'
+		exec CFG.DHS_LogEvent @MsgSource=@ModuleName, @MsgLevel=1, @MsgText=@ErrorFlag
+		raiserror('%s', 16, 1, @ErrorFlag)
+		return 1
+	END
+	select @SQLCmd='insert into CFG.DHS_AData_Raw_DataTemp_HeaderLine (HeaderNames) select LineText from ' + @oSourceTable + '_Temp where LineNumber = ' + cast(@inDataHeaderLine as varchar(4))
+END
 
 --- write the info to the log
 select @MsgText='--- Bulk Insert Header SQLCmd:' + @SQLCmd
 exec CFG.DHS_LogEvent @MsgSource=@ModuleName, 	@MsgLevel=4, @MsgText=@MsgText
 --- Execute the bcp command
-exec (@SQLCmd) 
+exec (@SQLCmd)
 
 
 -- Okay now the raw table contains the header line , now we need to relabel the headlines to valid DB columns names
@@ -1300,7 +1317,22 @@ if @ErrorCode=0 BEGIN ---  import the data into the raw table DHS_AData_Raw_Data
 
 
 	--- Now BCP the data in from the file into the Raw data table
-	select @SQLCmd='bulk insert CFG.DHS_AData_Raw_DataTemp_DataLines from ''' + rtrim(@InFile) + ''' with (FirstRow = ' + cast(@inDataHeaderLine+1 as varchar(4)) + ' , FieldTerminator = ''' + @inFieldsep + ''', RowTerminator = ''\n'');'
+	if CHARINDEX('BULKIMPORT', isnull(@inCommand, '')) > 0
+		select @SQLCmd='bulk insert CFG.DHS_AData_Raw_DataTemp_DataLines from ''' + rtrim(@InFile) + ''' with (FirstRow = ' + cast(@inDataHeaderLine+1 as varchar(4)) + ' , FieldTerminator = ''' + @inFieldsep + ''', RowTerminator = ''\n'');'
+	ELSE BEGIN --- the staged lines, split on the separator as BULK INSERT does: empty values are NULL, the last column takes any extra fields
+		declare @StagedCols varchar(max), @StagedVals varchar(max), @StagedN int
+		select	@StagedN	= count(*),
+				@StagedCols	= string_agg(cast(quotename(name) as varchar(max)), ',') within group (order by column_id)
+		from	sys.columns where object_id = object_id('CFG.DHS_AData_Raw_DataTemp_DataLines')
+		select	@StagedVals	= string_agg(cast(case when column_id < @StagedN
+											then concat('max(case when s.ordinal = ', column_id, ' then nullif(s.value, '''') end)')
+											else concat('nullif(string_agg(case when s.ordinal >= ', column_id, ' then s.value end, ''', @inFieldsep, ''') within group (order by s.ordinal), '''')') end
+										as varchar(max)), ',') within group (order by column_id)
+		from	sys.columns where object_id = object_id('CFG.DHS_AData_Raw_DataTemp_DataLines')
+		select @SQLCmd='insert into CFG.DHS_AData_Raw_DataTemp_DataLines (' + @StagedCols + ') select ' + @StagedVals +
+					   ' from ' + @oSourceTable + '_Temp t cross apply string_split(t.LineText, ''' + @inFieldsep + ''', 1) s' +
+					   ' where t.LineNumber > ' + cast(@inDataHeaderLine as varchar(4)) + ' group by t.LineNumber'
+	END
 	--- write the info to the log
 	select @MsgText='--- Bulk Insert RAW Data SQLCmd:' + @SQLCmd
 	exec CFG.DHS_LogEvent	@MsgSource=@ModuleName, 	@MsgLevel=4, @MsgText=@MsgText
@@ -1407,12 +1439,11 @@ if @ErrorCode=0 BEGIN --- Copy data from Import RAW to RepType Raw
 
 	--- First delete any records from this file in the RepType RAW table 
 
-	select @SQLCmd='delete from ' + @oSourceTable + ' where ReportOwner=''' + rtrim(@oReportOwner) + 
+	--- 13/11/2026: by file name, so importing the same file again replaces it (the old test compared ReportScope = '%'
+	--- and so never deleted anything; every re-import added a second copy)
+	select @SQLCmd='delete from ' + @oSourceTable + ' where ReportOwner=''' + rtrim(@oReportOwner) +
 			''' and ReportType=''' + RTRIM(@oReportType) +
-			''' and ReportScope=''' + RTRIM(@ReportScopeKeyFieldValue) +
---			''' and SourceFileName=''' + RTRIM(@oSourceFileName) +
-			''' and SourcePeriodStart='''	+ CONVERT(varchar(19), @oSourcePeriodStart,109) + 	
-			''' and SourcePeriodEnd='''		+ CONVERT(varchar(19), @oSourcePeriodEnd,109) + 	''''
+			''' and SourceFileName=''' + replace(RTRIM(@oSourceFileName), '''', '''''') + ''''
 
 	--- write the info to the log
 	select @MsgText='--- Delete previous records in RepType Raw table SQLCmd:' + @SQLCmd
@@ -1535,6 +1566,11 @@ END --- an error occurred
 --- Drop the old RAW headerline working tables
 if exists (select o.name from sys.objects o		join	sys.schemas s		on  s.schema_id	=	o.schema_id where o.name	=	'DHS_AData_Raw_DataTemp_HeaderLine' and s.name		=	'CFG')   drop  table CFG.DHS_AData_Raw_DataTemp_HeaderLine
 if exists (select o.name from sys.objects o		join	sys.schemas s		on  s.schema_id	=	o.schema_id where o.name	=	'DHS_AData_Raw_DataTemp_DataLines' and s.name		=	'CFG')   drop  table CFG.DHS_AData_Raw_DataTemp_DataLines
+--- and the lines the portal staged, once they are in the raw table
+if CHARINDEX('BULKIMPORT', isnull(@inCommand, '')) = 0 and @ErrorCode = 0 and OBJECT_ID(@oSourceTable + '_Temp') is not null BEGIN
+	select @SQLCmd = 'drop table ' + @oSourceTable + '_Temp'
+	exec (@SQLCmd)
+END
 
 --- now move the processed file to the process queue
 GO

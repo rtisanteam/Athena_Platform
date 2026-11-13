@@ -1,5 +1,30 @@
 # CFGC changelog
 
+## 6.11.13.004 (13 November 2026)
+
+**Client data upload in the workbook, into the Data Harvester (import test, Phase 2)**
+
+- **Upload → import:** on the AR model's transaction file question (2.5), you give the period the file covers (30/03/2023 for this test), then upload a CSV.
+  - The file is saved (in SharePoint through the sync) and recorded as evidence.
+  - It is imported straight away. The portal reads it as BULK INSERT did (code page 850; rows end at CR+LF only, so a line break inside an Excel cell stays in its row).
+  - The lines go to SQL Server in a few large batches (a table-valued parameter) into the staging table `<raw table>_Temp`.
+- **`DHS_ImportFile`:**
+  - **New `@inCommand`:** `BULKIMPORT` reads the file with BULK INSERT as before. Without it, the procedure reads the staged lines and drops the staging table afterwards. It needs no bulk rights or file access, and works on Azure SQL.
+  - **Duplicates fixed:** an earlier import of the same file is now replaced. The delete matches by file name; the old test compared `ReportScope = '%'` and never deleted anything, which is why the old data held every file twice.
+- **Scripted import:** `DHS_CFGC_Process_ImportDataFiles` passes `BULKIMPORT` and drops the raw and store tables by their current names.
+- **Data tab:**
+  1. the files uploaded, with lines, rows imported, status and decisions;
+  2. the **column map**: load or not, name, type, length, duplicate key, only if filled. Saving it runs the checks again with the store rebuilt;
+  3. **run the checks**;
+  4. **load**: the store is refilled from every imported file, so each file merges with the others.
+- **Rows:** a rejected row can be **accepted** (loaded anyway), and any row can be **excluded**. Each needs a reason, is kept across checks (`Data_Row_Overrides`), and can be undone. Re-uploading the file clears them.
+- **Workflow steps:** the import, check and load steps (2.6, 4.1, 5.5) run the real procedures. The data review (4.2) has the accept and exclude decisions.
+- **CodeStore holds procedures and views too:**
+  - the new shared `CodeStore_InstallCode` installs a stored `{[SchemaName]}` template into its own schema, and `sql/shared/install-code.ps1` stores a folder of them;
+  - CFGC's are in `sql/cfg/code`: `Data_Upload`, `Data_Rows_View_Build`, `Data_Sources_View` and the `Portal_Data_*` views. Each version is kept;
+  - tables: `Data_Sets` (an organisation's data set; Nova Forge, EXN and Seismic seeded), `Data_Uploads` and `Data_Row_Overrides` (`sql/cfg/28`).
+- **Tested in the database:** Nova Forge's file through stage, import, check and load matches the Phase 1 BULK INSERT result row for row (raw 14,193, store 14,093, 0 differences). Uploading it again replaces it. Accepting a rejected row, re-checking, loading and undoing all work.
+
 ## 6.11.13.003 (13 November 2026)
 
 **Files on SharePoint, through the OneDrive sync, governed by App settings**

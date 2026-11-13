@@ -317,3 +317,9 @@ html, body {
 .ace-risk-grid { display: grid; grid-template-columns: 130px minmax(150px, 1fr) minmax(150px, 1fr) 110px; gap: 8px; align-items: center; }
 @media (max-width: 700px) { .ace-risk-grid { grid-template-columns: 1fr 1fr; } }
 .ace-rownotes .ace-notes-history { max-height: 220px; overflow-y: auto; }
+
+/* client data: the column map (DataImportPanel) */
+.cfg-map td { vertical-align: middle; padding-top: 0 !important; padding-bottom: 0 !important; }
+.cfg-map .mud-input-control { margin-top: 0; }
+tr.cfg-changed td { background: var(--mud-palette-warning-hover, #fff8e1); }
+
