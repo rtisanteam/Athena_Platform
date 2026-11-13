@@ -1,0 +1,148 @@
+@* A workbook's Risk questions as a risk register: tiles, the register grid, a 5 x 5 heat map (before controls or now)
+   and the review log. Choosing a risk raises Open with its question ID. *@
+@using System.Globalization
+@using System.Text
+
+<MudGrid Spacing="3" Class="mb-3">
+    <MudItem xs="6" md="3"><StatCard Label="Risks scored" Value="@($"{Scored.Count()} of {Applicable.Count()}")" Icon="@Icons.Material.Outlined.ReportProblem" /></MudItem>
+    <MudItem xs="6" md="3"><StatCard Label="High or critical now" Value="@Scored.Count(r => Now(r) is "High" or "Critical").ToString()" Icon="@Icons.Material.Outlined.Whatshot" Warn="@Scored.Any(r => Now(r) == "Critical")" /></MudItem>
+    <MudItem xs="6" md="3"><StatCard Label="Reviews overdue" Value="@Risks.Count(r => r.ReviewOverdue).ToString()" Icon="@Icons.Material.Outlined.EventBusy" Warn="@Risks.Any(r => r.ReviewOverdue)" /></MudItem>
+    <MudItem xs="6" md="3"><StatCard Label="Reviews recorded" Value="@Reviews.Count.ToString()" Icon="@Icons.Material.Outlined.History" /></MudItem>
+</MudGrid>
+
+<MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-3" Class="ace-tabs" @bind-ActivePanelIndex="tab">
+    <MudTabPanel Text="Register" BadgeData="@Applicable.Count()" Icon="@Icons.Material.Outlined.TableChart">
+        <div class="d-flex gap-3 align-center flex-wrap mb-2">
+            <MudTextField @bind-Value="search" Placeholder="Search" Margin="Margin.Dense" Immediate="true" Clearable="true"
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Style="max-width:260px" />
+            <MudCheckBox T="bool" @bind-Value="overdueOnly" Label="Review overdue" Dense="true" />
+            @if (cell is { } c)
+            {
+                <MudChip T="string" Color="Color.Primary" OnClose="@(() => cell = null)">@(residual ? "Now" : "Before controls"): likelihood @c.L × impact @c.I</MudChip>
+            }
+            <MudSpacer />
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.Download" Href="@CsvHref()" download="Risk register.csv">Download for Excel</MudButton>
+        </div>
+        <MudDataGrid T="WRiskRow" Items="Visible" Dense="true" Hover="true" Striped="true" Bordered="true" FixedHeader="true" Height="60vh"
+                     Filterable="true" FilterMode="DataGridFilterMode.ColumnFilterMenu" SortMode="SortMode.Multiple" ColumnResizeMode="ResizeMode.Column"
+                     HorizontalScrollbar="true" Class="ace-sheet" RowClass="ace-row-link" RowClick="@(e => Open.InvokeAsync(e.Item.Workbooks_QuestionsID))">
+            <Columns>
+                <PropertyColumn Property="x => x.Reference" Title="Ref" />
+                <PropertyColumn Property="x => x.Name" Title="Risk" CellClass="ace-wrap" />
+                <PropertyColumn Property="x => x.SectionName" Title="Area" />
+                <PropertyColumn Property="x => x.Owner" Title="Owner" />
+                <TemplateColumn Title="Before controls" SortBy="@(x => x.InherentScore ?? 0)">
+                    <CellTemplate><RiskRating Rating="@context.Item.InherentRating" Score="@context.Item.InherentScore" /></CellTemplate>
+                </TemplateColumn>
+                <PropertyColumn Property="x => x.Treatment" Title="Treatment" />
+                <TemplateColumn Title="Now" SortBy="@(x => x.ResidualScore ?? 0)">
+                    <CellTemplate><RiskRating Rating="@context.Item.ResidualRating" Score="@context.Item.ResidualScore" /></CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Title="Next review" SortBy="@(x => x.NextReview ?? DateTime.MaxValue)">
+                    <CellTemplate>
+                        @if (context.Item.ReviewOverdue) { <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Text">Overdue · @context.Item.NextReview?.ToString("d MMM yyyy")</MudChip> }
+                        else { <span>@context.Item.NextReview?.ToString("d MMM yyyy")</span> }
+                    </CellTemplate>
+                </TemplateColumn>
+                <PropertyColumn Property="x => x.Reviews" Title="Reviews" />
+                <TemplateColumn Title="" Sortable="false" Filterable="false">
+                    <CellTemplate>
+                        @if (context.Item.IsLocal) { <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Info">own</MudChip> }
+                        @if (!context.Item.IsAnswered) { <MudChip T="string" Size="Size.Small" Variant="Variant.Text">not scored</MudChip> }
+                    </CellTemplate>
+                </TemplateColumn>
+            </Columns>
+            <NoRecordsContent>No risks match.</NoRecordsContent>
+        </MudDataGrid>
+        <MudText Typo="Typo.caption" Class="ace-muted">Choose a risk to score or review it. Score = likelihood × impact: 1–4 Low, 5–9 Medium, 10–16 High, 20–25 Critical.</MudText>
+    </MudTabPanel>
+
+    <MudTabPanel Text="Heat map" Icon="@Icons.Material.Outlined.GridOn">
+        <MudToggleGroup T="bool" @bind-Value="residual" Color="Color.Primary" Size="Size.Small" Outlined="true" Class="ace-view-toggle mb-3">
+            <MudToggleItem Value="false">Before controls</MudToggleItem>
+            <MudToggleItem Value="true">Now (after controls)</MudToggleItem>
+        </MudToggleGroup>
+        <div class="ace-heat-wrap">
+            <div class="ace-heat-axis-y">Impact</div>
+            <div class="ace-heat">
+                @for (var i = 5; i >= 1; i--)
+                {
+                    var impact = i;
+                    <div class="ace-heat-label">@impact @RiskRatings.Impact[impact]</div>
+                    @for (var l = 1; l <= 5; l++)
+                    {
+                        var like = l;
+                        var here = InCell(like, impact).ToList();
+                        <div class="@($"ace-heat-cell ace-risk-{(RiskRatings.For(like * impact) ?? "low").ToLowerInvariant()} {(here.Count > 0 ? "has" : "")}")"
+                             title="@string.Join("\n", here.Select(r => $"{r.Reference} {r.Name}"))" @onclick="@(() => PickCell(like, impact, here.Count))">
+                            @if (here.Count > 0) { <span class="ace-heat-count">@here.Count</span> }
+                            <span class="ace-heat-refs">@string.Join(" ", here.Select(r => r.Reference))</span>
+                        </div>
+                    }
+                }
+                <div></div>
+                @for (var l = 1; l <= 5; l++) { <div class="ace-heat-label ace-heat-x">@l @RiskRatings.Likelihood[l]</div> }
+            </div>
+        </div>
+        <div class="ace-heat-axis-x">Likelihood</div>
+        <MudText Typo="Typo.caption" Class="ace-muted d-block mt-2">Choose a square to list its risks.</MudText>
+    </MudTabPanel>
+
+    <MudTabPanel Text="Review log" BadgeData="@Reviews.Count" Icon="@Icons.Material.Outlined.History">
+        <MudDataGrid T="WReviewRow" Items="Reviews" Dense="true" Hover="true" Striped="true" Bordered="true" FixedHeader="true" Height="60vh"
+                     Filterable="true" FilterMode="DataGridFilterMode.ColumnFilterMenu" SortMode="SortMode.Multiple" ColumnResizeMode="ResizeMode.Column"
+                     HorizontalScrollbar="true" Class="ace-sheet" RowClass="ace-row-link" RowClick="@(e => Open.InvokeAsync(e.Item.Workbooks_QuestionsID))">
+            <Columns>
+                <PropertyColumn Property="x => x.ReviewDate" Title="Reviewed" Format="d MMM yyyy" />
+                <PropertyColumn Property="x => x.Reference" Title="Ref" />
+                <PropertyColumn Property="x => x.Title" Title="Risk" CellClass="ace-wrap" />
+                <PropertyColumn Property="x => x.ReviewedBy" Title="By" />
+                <TemplateColumn Title="Rating" SortBy="@(x => x.Score ?? 0)">
+                    <CellTemplate><RiskRating Rating="@context.Item.Rating" Score="@((int?)context.Item.Score)" /></CellTemplate>
+                </TemplateColumn>
+                <PropertyColumn Property="x => x.ReviewNote" Title="Note" CellClass="ace-wrap" />
+                <PropertyColumn Property="x => x.NextReview" Title="Next review" Format="d MMM yyyy" />
+            </Columns>
+            <NoRecordsContent>No reviews recorded yet. Open a risk and choose Record a review.</NoRecordsContent>
+        </MudDataGrid>
+    </MudTabPanel>
+</MudTabs>
+
+@code {
+    [Parameter] public List<WRiskRow> Risks { get; set; } = [];
+    [Parameter] public List<WReviewRow> Reviews { get; set; } = [];
+    [Parameter] public EventCallback<string?> Open { get; set; }
+
+    private int tab;
+    private string? search;
+    private bool overdueOnly, residual = true;
+    private (int L, int I)? cell;
+
+    private IEnumerable<WRiskRow> Applicable => Risks.Where(r => r.IsApplicable);
+    private IEnumerable<WRiskRow> Scored => Applicable.Where(r => r.InherentScore is not null);
+    private static string? Now(WRiskRow r) => r.ResidualRating ?? r.InherentRating;
+
+    private IEnumerable<WRiskRow> Visible => Applicable
+        .Where(r => !overdueOnly || r.ReviewOverdue)
+        .Where(r => cell is not { } c || (residual ? (r.ResidualLikelihood, r.ResidualImpact) : (r.InherentLikelihood, r.InherentImpact)) == (c.L, c.I))
+        .Where(r => string.IsNullOrWhiteSpace(search) || $"{r.Reference} {r.Name} {r.Question} {r.Owner} {r.Treatment} {r.SectionName}".Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<WRiskRow> InCell(int l, int i) => Applicable.Where(r => residual ? r.ResidualLikelihood == l && r.ResidualImpact == i
+                                                                                        : r.InherentLikelihood == l && r.InherentImpact == i);
+
+    private void PickCell(int l, int i, int count) { if (count == 0) return; cell = (l, i); tab = 0; }
+
+    private string CsvHref()
+    {
+        var sb = new StringBuilder("﻿").AppendLine("Ref,Risk,Area,Owner,Likelihood before,Impact before,Score before,Rating before,Treatment,Likelihood now,Impact now,Score now,Rating now,Next review,Reviews,Comment");
+        foreach (var r in Visible)
+            sb.AppendLine(string.Join(",", new object?[] { r.Reference, r.Name, r.SectionName, r.Owner, r.InherentLikelihood, r.InherentImpact, r.InherentScore, r.InherentRating,
+                r.Treatment, r.ResidualLikelihood, r.ResidualImpact, r.ResidualScore, r.ResidualRating, r.NextReview?.ToString("yyyy-MM-dd"), r.Reviews, r.Comment }.Select(Cell)));
+        return "data:text/csv;charset=utf-8," + Uri.EscapeDataString(sb.ToString());
+    }
+    private static string Cell(object? v)
+    {
+        var s = v switch { null => "", IFormattable f => f.ToString(null, CultureInfo.InvariantCulture), _ => v.ToString() ?? "" };
+        return s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? $"\"{s.Replace("\"", "\"\"")}\"" : s;
+    }
+}

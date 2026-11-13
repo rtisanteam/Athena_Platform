@@ -1,85 +1,51 @@
 @page "/library"
-@page "/library/{Id}"
 @inherits AcePage
 
-<PageTitle>Playbook library · CFGC</PageTitle>
+<PageTitle>Library · CFGC</PageTitle>
 
-@if (Id is null)
-{
-    <PageHeading Title="Playbook library" Subtitle="Cash for Growth Club's master playbooks. A playbook is added to a client's collection; each piece of work on it is a workbook." />
-    <MudPaper Outlined="true" Class="pa-2">
-        <MudDataGrid T="LibraryRow" Items="library" Dense="true" Hover="true" Loading="Loading" RowClass="ace-row-link"
-                     RowClick="@(e => Nav.NavigateTo($"/library/{e.Item.Playbooks_LibraryID}"))">
-            <Columns>
-                <PropertyColumn Property="x => x.Playbook" Title="Playbook" />
-                <PropertyColumn Property="x => x.Version" Title="Version" />
-                <PropertyColumn Property="x => x.Sections" Title="Steps" />
-                <PropertyColumn Property="x => x.Questions" Title="Questions" />
-                <PropertyColumn Property="x => x.Collections" Title="Clients using it" />
-            </Columns>
-            <NoRecordsContent>No playbooks in the library yet.</NoRecordsContent>
-        </MudDataGrid>
-    </MudPaper>
-}
-else if (current is null)
+<PageHeading Title="Library" Subtitle="Master playbooks you can download into your collection, customise and push into workbooks. Each shows who publishes it." />
+
+@if (Loading)
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
 else
 {
-    <PageHeading Title="@($"{current.Playbook} v{current.Version}")" Crumbs="crumbs"
-                 Subtitle="@($"{current.Sections} steps · {current.Questions} questions · used by {current.Collections ?? 0} client(s)")" />
-    <MudToggleGroup T="string" Value="ViewMode" ValueChanged="ViewChanged" Color="Color.Primary" Size="Size.Small" Outlined="true" Class="cfg-view-toggle mb-3">
-        <MudToggleItem Value="@("document")"><MudIcon Icon="@Icons.Material.Outlined.Article" Size="Size.Small" Class="mr-1" />Document</MudToggleItem>
-        <MudToggleItem Value="@("grid")"><MudIcon Icon="@Icons.Material.Outlined.GridOn" Size="Size.Small" Class="mr-1" />Grid</MudToggleItem>
-    </MudToggleGroup>
-    @if (ViewMode == "grid")
-    {
-        <PlaybookGrid Questions="questions" Responses="responses" Rules="rules" Name="@($"{current.Playbook} v{current.Version}")" />
-    }
-    else
-    {
-        <QuestionBrowser Questions="questions" Responses="responses" />
-    }
+    <MudTextField @bind-Value="search" Placeholder="Search the library" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                  Immediate="true" Clearable="true" Variant="Variant.Outlined" Class="mb-4 ace-search-wide" />
+    <MudGrid Spacing="3">
+        @foreach (var p in Visible)
+        {
+            <MudItem xs="12" md="6" lg="4">
+                <MudCard Elevation="0" Outlined="true" Class="ace-card-link ace-store-card" @onclick="@(() => Nav.NavigateTo($"/library/{p.PlaybooksID}"))">
+                    <MudCardContent>
+                        <div class="d-flex justify-space-between align-start gap-2">
+                            <div>
+                                <MudText Typo="Typo.subtitle1"><strong>@p.Name</strong></MudText>
+                                <MudText Typo="Typo.caption" Class="ace-muted">Published by @p.Publisher · version @p.Version · @p.Questions questions</MudText>
+                            </div>
+                            @if (p.MyCopyID is not null) { <MudChip T="string" Size="Size.Small" Color="Color.Success">In your collection</MudChip> }
+                            else if (p.IsMine) { <MudChip T="string" Size="Size.Small">Yours</MudChip> }
+                        </div>
+                        <MudText Typo="Typo.body2" Class="my-2">@(p.Summary ?? "No summary yet.")</MudText>
+                        <div class="d-flex justify-space-between align-center">
+                            <span class="ace-muted">@(p.StandardName is null ? "" : $"{p.StandardName} {p.StandardVersion}")</span>
+                            <span class="ace-price">@(p.IsFree ? "Free" : $"£{p.DownloadPrice:0.00}")</span>
+                        </div>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        }
+    </MudGrid>
 }
 
 @code {
-    [Parameter] public string? Id { get; set; }
-    /// <summary>?view=grid shows the playbook as spreadsheet-style grids; otherwise the document (question browser).</summary>
-    [SupplyParameterFromQuery(Name = "view")] public string? View { get; set; }
+    private List<LibraryEntry> entries = [];
+    private string? search;
 
-    private string ViewMode => View == "grid" ? "grid" : "document";
-    private List<LibraryRuleRow> rules = [];
-    private string? loadedId;
+    private IEnumerable<LibraryEntry> Visible => entries.Where(p => string.IsNullOrWhiteSpace(search)
+        || $"{p.Name} {p.Publisher} {p.Summary} {p.StandardName}".Contains(search, StringComparison.OrdinalIgnoreCase));
 
-    private void ViewChanged(string v) => Nav.NavigateTo(Nav.GetUriWithQueryParameter("view", v == "grid" ? "grid" : null), replace: true);
-
-    private List<LibraryRow> library = [];
-    private LibraryRow? current;
-    private List<BreadcrumbItem> crumbs = [];
-    private List<QuestionRow> questions = [];
-    private List<ResponseRow> responses = [];
-
-    private const string ListSql = "select * from {S}.Portal_Library order by Playbook, Version";
-
-    protected override async Task OnParametersSetAsync()
-    {
-        if (Id is not null && Id == loadedId && current is not null) return;     // only the view changed
-        current = null;
-        loadedId = Id;
-        await LoadAsync(async () =>
-        {
-            library = await Db.QueryAsync<LibraryRow>(ListSql);
-            if (Id is null) return;
-            current = library.FirstOrDefault(l => l.Playbooks_LibraryID == Id);
-            if (current is null) { Snackbar.Add("That playbook is not in the library.", Severity.Warning); Nav.NavigateTo("/library"); return; }
-            crumbs = [new("Library", "/library"), new(current.Playbook ?? "", null, true)];
-            questions = await Db.QueryAsync<QuestionRow>(
-                "select QuestionID = PlayBooks_Library_QuestionsID, GroupName = DefaultGroup, * from {S}.Portal_Library_Questions where Playbooks_LibraryID = @Id order by QuestionOrder", new { Id });
-            responses = await Db.QueryAsync<ResponseRow>(
-                "select QuestionID = PlayBooks_Library_QuestionsID, * from {S}.Portal_Library_Question_Responses where Playbooks_LibraryID = @Id", new { Id });
-            rules = await Db.QueryAsync<LibraryRuleRow>(
-                "select QuestionID = PlayBooks_Library_QuestionsID, * from {S}.Portal_Library_Rules where Playbooks_LibraryID = @Id", new { Id });
-        });
-    }
+    protected override Task OnInitializedAsync() => LoadAsync(async () =>
+        entries = await Db.QueryAsync<LibraryEntry>("select * from {S}.Portal_Library where State = 'Published' or IsMine = 1 order by Name, Version desc"));
 }

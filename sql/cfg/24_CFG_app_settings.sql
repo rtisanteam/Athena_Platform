@@ -24,7 +24,7 @@ DECLARE @Sys nvarchar(20) = CFG.GETOrganisationID('GETID', '/System'),
     [SettingKey] varchar(100) NOT NULL,                 -- e.g. SharePoint.SiteUrl (unique)
     [Label] varchar(200) NOT NULL,
     [Description] nvarchar(1000) NULL,
-    [ValueType] varchar(20) NOT NULL DEFAULT (`Text`),  -- Text | Url | Email | Number | YesNo | Choice | Secret
+    [ValueType] varchar(20) NOT NULL DEFAULT (`Text`),  -- Text | Url | Email | Number | Date | YesNo | Choice | Secret | ReadOnly
     [Choices] varchar(1000) NULL,                       -- Choice: the allowed values, separated by |
     [Value] nvarchar(2000) NULL,
     [SecretValue] varbinary(max) NULL,                  -- Secret: encrypted by the portal; never shown
@@ -74,7 +74,7 @@ if @inCmd not in ('SET', 'SETSECRET', 'CLEARSECRET', 'ADD') BEGIN raiserror('Unk
 
 if @inCmd = 'ADD' BEGIN
     if exists (select 1 from CFG.App_Settings where SettingKey = @inKey) BEGIN raiserror('Setting %s already exists.', 16, 1, @inKey); return 1; END
-    if isnull(@inValueType, 'Text') not in ('Text', 'Url', 'Email', 'Number', 'YesNo', 'Choice', 'Secret') BEGIN raiserror('Unknown value type.', 16, 1); return 1; END
+    if isnull(@inValueType, 'Text') not in ('Text', 'Url', 'Email', 'Number', 'Date', 'YesNo', 'Choice', 'Secret', 'ReadOnly') BEGIN raiserror('Unknown value type.', 16, 1); return 1; END
     insert into CFG.App_Settings (StatusID, OrganisationsID, Area, SettingKey, Label, Description, ValueType, Choices, Value, SortOrder, Created, CreatedBy)
     values (CFG.GETKeywordID('GETID', '/System', 'RecordState', 'Active'), @Admin, @inArea, @inKey, isnull(@inLabel, @inKey), @inDescription,
             isnull(@inValueType, 'Text'), @inChoices, case when @inValueType = 'Secret' then null else @inValue end,
@@ -93,6 +93,11 @@ if @inCmd = 'SET' BEGIN
         if @Type = 'Url' and @inValue not like 'https://%' BEGIN raiserror('Give a web address starting https://.', 16, 1); return 1; END
         if @Type = 'Email' and (@inValue not like '%_@_%._%' or @inValue like '% %') BEGIN raiserror('"%s" is not a valid email address.', 16, 1, @inValue); return 1; END
         if @Type = 'Number' and try_cast(@inValue as decimal(18,4)) is null BEGIN raiserror('Give a number.', 16, 1); return 1; END
+        if @Type = 'Date' BEGIN
+            if try_cast(@inValue as date) is null BEGIN raiserror('Give a date (yyyy-mm-dd).', 16, 1); return 1; END
+            set @inValue = convert(varchar(10), try_cast(@inValue as date), 23)
+        END
+        if @Type = 'ReadOnly' and cast(SESSION_CONTEXT(N'CFG.Portal') as int) = 1 BEGIN raiserror('%s is filled in by the app.', 16, 1, @inKey); return 1; END
         if @Type = 'YesNo' and @inValue not in ('Yes', 'No') BEGIN raiserror('Give Yes or No.', 16, 1); return 1; END
         if @Type = 'Choice' and @inValue not in (select trim(value) from string_split(@Choices, '|')) BEGIN raiserror('Choose one of: %s.', 16, 1, @Choices); return 1; END
     END
@@ -147,7 +152,12 @@ INSERT @S VALUES
 (80,  'SharePoint.Password',   'Password', 'Secret', NULL, NULL, 'The account''s password. Encrypted before it is saved; it cannot be read back.'),
 (90,  'SharePoint.TenantId',   'Tenant ID (app registration)', 'Text', NULL, NULL, 'Entra ID tenant (directory) ID, for an app registration.'),
 (100, 'SharePoint.ClientId',   'Client ID (app registration)', 'Text', NULL, NULL, 'The app registration''s application (client) ID.'),
-(110, 'SharePoint.ClientSecret','Client secret (app registration)', 'Secret', NULL, NULL, 'The app registration''s client secret. Encrypted before it is saved; it cannot be read back.');
+(110, 'SharePoint.ClientSecret','Client secret (app registration)', 'Secret', NULL, NULL, 'The app registration''s client secret. Encrypted before it is saved; it cannot be read back.'),
+(120, 'SharePoint.ClientSecretExpires', 'Client secret expires on', 'Date', NULL, NULL, 'When the client secret stops working (Entra ID shows it under Certificates & secrets), so it can be renewed in time.'),
+(130, 'SharePoint.CertificateThumbprint', 'Certificate thumbprint (instead of a secret)', 'Text', NULL, NULL, 'For an app registration that signs in with a certificate rather than a client secret: the thumbprint of the certificate installed on this server.'),
+(140, 'SharePoint.Permissions', 'Permission granted', 'Choice', 'Sites.Selected|Sites.ReadWrite.All', 'Sites.Selected', 'The Microsoft Graph permission the app registration has. Sites.Selected (recommended) limits it to the sites it is given; an admin grants it write access to this site.'),
+(150, 'SharePoint.SiteId', 'Site ID (Graph)', 'ReadOnly', NULL, NULL, 'Filled in by the app the first time it connects.'),
+(160, 'SharePoint.DriveId', 'Library drive ID (Graph)', 'ReadOnly', NULL, NULL, 'Filled in by the app the first time it connects.');
 INSERT INTO CFG.App_Settings (StatusID, OrganisationsID, Area, SettingKey, Label, Description, ValueType, Choices, Value, SortOrder, Created, CreatedBy)
 SELECT CFG.GETKeywordID('GETID', '/System', 'RecordState', 'Active'), CFG.AdminOrgID(), 'File storage (SharePoint)', s.KeyName, s.Label, s.Descr, s.VType, s.Choices,
        s.Val, s.Ord, GETDATE(), 'Setup'

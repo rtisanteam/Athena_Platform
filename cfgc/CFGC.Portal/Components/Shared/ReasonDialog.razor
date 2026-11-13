@@ -1,0 +1,43 @@
+@* Asks for one line of text (a reason, a name). Returns the text, trimmed. *@
+<MudDialog>
+    <TitleContent><MudText Typo="Typo.h6">@Title</MudText></TitleContent>
+    <DialogContent>
+        @if (!string.IsNullOrEmpty(Explanation))
+        {
+            <MudText Class="mb-3 ace-muted">@Explanation</MudText>
+        }
+        <MudTextField @bind-Value="text" Label="@Label" Variant="Variant.Outlined" Lines="@Lines" MaxLength="@MaxLength" AutoFocus="true" Immediate="true" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(Required && string.IsNullOrWhiteSpace(text))"
+                   OnClick="() => Dialog.Close(DialogResult.Ok(text?.Trim()))">@OkText</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? Explanation { get; set; }
+    [Parameter] public string Label { get; set; } = "Reason";
+    [Parameter] public string OkText { get; set; } = "OK";
+    [Parameter] public string? Initial { get; set; }
+    [Parameter] public int Lines { get; set; } = 2;
+    [Parameter] public int MaxLength { get; set; } = 1000;
+    [Parameter] public bool Required { get; set; } = true;
+
+    private string? text;
+    protected override void OnInitialized() => text = Initial;
+
+    /// <summary>Shows the dialog; null when cancelled.</summary>
+    public static async Task<string?> AskAsync(IDialogService dialogs, string title, string label, string? explanation = null, string okText = "OK",
+                                               string? initial = null, int lines = 2, int maxLength = 1000)
+    {
+        var d = await dialogs.ShowAsync<ReasonDialog>(title, new DialogParameters<ReasonDialog>
+        {
+            { x => x.Title, title }, { x => x.Label, label }, { x => x.Explanation, explanation }, { x => x.OkText, okText },
+            { x => x.Initial, initial }, { x => x.Lines, lines }, { x => x.MaxLength, maxLength }
+        }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        return await d.Result is { Canceled: false, Data: string s } ? s : null;
+    }
+}

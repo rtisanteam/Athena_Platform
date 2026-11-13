@@ -45,10 +45,11 @@ try {
     sqlcmd -S $Server -d $Database @auth -C -b @vars -i $path 2>&1 | Tee-Object -FilePath $log -Append
     if ($LASTEXITCODE -ne 0) { throw "$f failed - see $log" }
   }
-  # the shared playbook engine (sql\shared), then what needs it: 24 app settings (its table is a CodeStore definition)
+  # the shared playbook engine (sql\shared), then what needs it: 24 app settings (its table is a CodeStore definition),
+  # 25 the v2 library and Nova Forge (read from the v1 tables 20-22 just loaded) and 26 the switch-over (v1 data cleared)
   "== shared playbook engine" | Tee-Object -FilePath $log -Append
   & (Join-Path $here '..\shared\install-shared.ps1') -Schema CFG -Server $Server -Database $Database 2>&1 | Tee-Object -FilePath $log -Append
-  foreach ($f in '24_CFG_app_settings.sql') {
+  foreach ($f in '24_CFG_app_settings.sql', '25_CFG_engine_v2_seed.sql', '26_CFG_engine_v2_switchover.sql') {
     "== $f" | Tee-Object -FilePath $log -Append
     sqlcmd -S $Server -d $Database @auth -C -b -i (Join-Path $here $f) 2>&1 | Tee-Object -FilePath $log -Append
     if ($LASTEXITCODE -ne 0) { throw "$f failed - see $log" }

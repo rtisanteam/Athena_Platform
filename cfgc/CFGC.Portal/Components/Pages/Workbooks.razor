@@ -3,15 +3,19 @@
 
 <PageTitle>Workbooks · CFGC</PageTitle>
 
-<PageHeading Title="Workbooks" Subtitle="@($"Playbooks in progress for {Session.Current?.Organisation}")" />
+<PageHeading Title="Workbooks" Subtitle="@($"Where the work happens: playbooks pushed into use for {Session.Current?.Organisation}")">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.LibraryBooks" Href="/collections">Collection</MudButton>
+    </Actions>
+</PageHeading>
 
 <MudPaper Outlined="true" Class="pa-2">
     <WorkbookGrid Items="workbooks" Loading="Loading" />
 </MudPaper>
 
 @code {
-    private List<WorkbookRow> workbooks = [];
+    private List<WorkbookV2Row> workbooks = [];
 
     protected override Task OnInitializedAsync() => LoadAsync(async () =>
-        workbooks = await Db.QueryAsync<WorkbookRow>("select * from {S}.Portal_Workbooks order by StartDate desc"));
+        workbooks = await Db.QueryAsync<WorkbookV2Row>("select * from {S}.Portal_Workbooks_V2 order by IsLive desc, StartDate desc"));
 }
