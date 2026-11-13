@@ -45,5 +45,13 @@ try {
     sqlcmd -S $Server -d $Database @auth -C -b @vars -i $path 2>&1 | Tee-Object -FilePath $log -Append
     if ($LASTEXITCODE -ne 0) { throw "$f failed - see $log" }
   }
+  # the shared playbook engine (sql\shared), then what needs it: 24 app settings (its table is a CodeStore definition)
+  "== shared playbook engine" | Tee-Object -FilePath $log -Append
+  & (Join-Path $here '..\shared\install-shared.ps1') -Schema CFG -Server $Server -Database $Database 2>&1 | Tee-Object -FilePath $log -Append
+  foreach ($f in '24_CFG_app_settings.sql') {
+    "== $f" | Tee-Object -FilePath $log -Append
+    sqlcmd -S $Server -d $Database @auth -C -b -i (Join-Path $here $f) 2>&1 | Tee-Object -FilePath $log -Append
+    if ($LASTEXITCODE -ne 0) { throw "$f failed - see $log" }
+  }
 } finally { $env:SQLCMDPASSWORD = $oldPwd }
 "Done. Log: $log"

@@ -1,0 +1,125 @@
+@page "/admin/settings"
+@inherits AcePage
+@inject CFGC.Portal.Services.AppSecrets Secrets
+
+<PageTitle>App settings · CFGC</PageTitle>
+
+<PageHeading Title="App settings" Subtitle="How CFGC is set up: file storage and other services. Managed by the Portal Admins of CFGC Administration." />
+
+@if (Loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (settings.Count == 0)
+{
+    <MudAlert Severity="Severity.Info">
+        App settings are managed by the Portal Admins of <strong>CFGC Administration</strong>. Switch to CFGC Administration (signed in as a Portal Admin, not viewing as someone else) to see them.
+    </MudAlert>
+}
+else
+{
+    @foreach (var area in settings.GroupBy(s => s.Area))
+    {
+        <MudPaper Outlined="true" Class="pa-5 mb-4">
+            <div class="d-flex align-center mb-3">
+                <MudText Typo="Typo.h6">@area.Key</MudText>
+                <MudSpacer />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Save"
+                           Disabled="@(busy || !area.Any(s => Changed(s)))" OnClick="@(() => SaveAreaAsync(area.Key))">Save changes</MudButton>
+            </div>
+            <MudGrid Spacing="3">
+                @foreach (var s in area.OrderBy(s => s.SortOrder))
+                {
+                    <MudItem xs="12" md="@(s.ValueType is "Url" ? 12 : 6)">
+                        @switch (s.ValueType)
+                        {
+                            case "Secret":
+                                <div class="cfg-secret">
+                                    <MudText Typo="Typo.subtitle2">@s.Label</MudText>
+                                    <MudText Typo="Typo.caption" Class="d-block mb-1">
+                                        @if (s.HasSecret) { <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" Color="Color.Success" /> <span>Set @s.SecretSet?.ToString("d MMM yyyy HH:mm") by @s.SecretSetBy</span> }
+                                        else { <MudIcon Icon="@Icons.Material.Outlined.LockOpen" Size="Size.Small" Color="Color.Warning" /> <span>Not set</span> }
+                                    </MudText>
+                                    <div class="d-flex gap-2 align-center">
+                                        <MudTextField T="string" @bind-Value="secrets[s.SettingKey!]" InputType="InputType.Password" Placeholder="@(s.HasSecret ? "Enter a new value to replace it" : "Enter it")"
+                                                      Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" autocomplete="new-password" />
+                                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Disabled="@(busy || string.IsNullOrEmpty(secrets[s.SettingKey!]))"
+                                                   OnClick="@(() => SetSecretAsync(s))">@(s.HasSecret ? "Replace" : "Set")</MudButton>
+                                        @if (s.HasSecret) { <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="busy" OnClick="@(() => ClearSecretAsync(s))">Clear</MudButton> }
+                                    </div>
+                                    <MudText Typo="Typo.caption" Class="ace-muted">@s.Description</MudText>
+                                </div>
+                                break;
+                            case "YesNo":
+                                <MudSwitch T="bool" Value="@(values[s.SettingKey!] == "Yes")" ValueChanged="@(v => values[s.SettingKey!] = v ? "Yes" : "No")" Color="Color.Primary" Label="@s.Label" />
+                                <MudText Typo="Typo.caption" Class="ace-muted d-block">@s.Description</MudText>
+                                break;
+                            case "Choice":
+                                <MudSelect T="string" @bind-Value="values[s.SettingKey!]" Label="@s.Label" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="@s.Description">
+                                    @foreach (var c in (s.Choices ?? "").Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                                    {
+                                        <MudSelectItem T="string" Value="@c">@c</MudSelectItem>
+                                    }
+                                </MudSelect>
+                                break;
+                            default:
+                                <MudTextField T="string" @bind-Value="values[s.SettingKey!]" Label="@s.Label" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
+                                              HelperText="@s.Description" InputType="@(s.ValueType == "Email" ? InputType.Email : InputType.Text)" />
+                                break;
+                        }
+                    </MudItem>
+                }
+            </MudGrid>
+            <MudText Typo="Typo.caption" Class="ace-muted d-block mt-3">
+                Last changed @area.Max(s => s.Modified)?.ToString("d MMM yyyy HH:mm") by @area.OrderByDescending(s => s.Modified).First().ModifiedBy. Every change is kept in the audit history.
+            </MudText>
+        </MudPaper>
+    }
+}
+
+@code {
+    private List<AppSettingRow> settings = [];
+    private Dictionary<string, string?> values = [], secrets = [];
+    private bool busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync(LoadSettingsAsync);
+
+    private async Task LoadSettingsAsync()
+    {
+        settings = await Db.QueryAsync<AppSettingRow>("select * from {S}.Portal_App_Settings order by Area, SortOrder");
+        values = settings.ToDictionary(s => s.SettingKey!, s => s.Value);
+        secrets = settings.Where(s => s.ValueType == "Secret").ToDictionary(s => s.SettingKey!, _ => (string?)null);
+    }
+
+    private bool Changed(AppSettingRow s) => s.ValueType != "Secret" && (values[s.SettingKey!] ?? "").Trim() != (s.Value ?? "");
+
+    private async Task SaveAreaAsync(string? area)
+    {
+        busy = true;
+        var ok = await TryAsync(async () =>
+        {
+            foreach (var s in settings.Where(s => s.Area == area && Changed(s)))
+                await Db.ProcAsync("App_Settings_Manage", new { inCmd = "SET", inKey = s.SettingKey, inValue = values[s.SettingKey!] });
+        }, "Settings saved.");
+        if (ok) await TryAsync(LoadSettingsAsync);
+        busy = false;
+    }
+
+    private async Task SetSecretAsync(AppSettingRow s)
+    {
+        busy = true;
+        var encrypted = Secrets.Protect(secrets[s.SettingKey!]!);   // encrypted here; the plain value never goes to the database
+        secrets[s.SettingKey!] = null;
+        if (await TryAsync(() => Db.ProcAsync("App_Settings_Manage", new { inCmd = "SETSECRET", inKey = s.SettingKey, inSecret = encrypted }), $"{s.Label} saved (encrypted)."))
+            await TryAsync(LoadSettingsAsync);
+        busy = false;
+    }
+
+    private async Task ClearSecretAsync(AppSettingRow s)
+    {
+        busy = true;
+        if (await TryAsync(() => Db.ProcAsync("App_Settings_Manage", new { inCmd = "CLEARSECRET", inKey = s.SettingKey }), $"{s.Label} cleared."))
+            await TryAsync(LoadSettingsAsync);
+        busy = false;
+    }
+}
