@@ -1,5 +1,9 @@
 # CFGC changelog
 
+## 6.11.13.006 (13 November 2026)
+
+- **"Viewing as" switch:** while you are viewing as someone else, the top bar shows a red **Viewing as <name>** switch. Switch it off to be yourself again. You stay in the same organisation (when your own access allows) and on the same page, instead of going back to the home page. "End persona" in the name menu does the same.
+
 ## 6.11.13.005 (13 November 2026)
 
 - **Upload question, read-only access:** the transaction file question now says why there is no upload button when you are viewing as someone else or have read-only access. It used to just hide the button.

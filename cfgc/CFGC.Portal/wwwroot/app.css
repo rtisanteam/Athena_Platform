@@ -323,3 +323,7 @@ html, body {
 .cfg-map .mud-input-control { margin-top: 0; }
 tr.cfg-changed td { background: var(--mud-palette-warning-hover, #fff8e1); }
 
+
+/* the 'Viewing as' switch in the top bar while a persona is on */
+.ace-persona-toggle .mud-switch-label, .ace-persona-toggle label { color: var(--mud-palette-error); font-weight: 600; white-space: nowrap; }
+
