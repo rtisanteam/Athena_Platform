@@ -1,5 +1,16 @@
 # CFGC changelog
 
+## 6.11.13.003 (13 November 2026)
+
+**Files on SharePoint, through the OneDrive sync, governed by App settings**
+
+- **Uploads go to SharePoint.** A file uploaded on a workbook's upload question is saved into `CFG_App\Uploads\<organisation>\<workbook>\` in the synced SharePoint library, and OneDrive copies it up. It is recorded as the question's evidence, and the question is answered "Provided".
+- **The switch is live.** "Use SharePoint for CFGC files" (App settings → File storage) is read at each upload, so changing it takes effect at once, with no restart. When it is off, or the synced folder can't be found, the file is kept on this server and the person uploading is told why.
+- **New setting:** *Synced folder on this server* (`SharePoint.SyncFolder`), and the view `Portal_File_Storage`, which holds no secrets (`sql/cfg/27`).
+- **Larger files:** the upload limit is now 50 MB (client ledgers run to 15 MB and more). There's a progress bar while a real file is saved.
+- **Data Harvester import folder:** `CFG.DHS_CFGC_Process_ImportDataFiles` now reads from `CFG_App\Import` in the synced SharePoint library instead of `OneDrive - Rtisan Ltd\_Data\CFGC\Import`. This is a database change only; the procedure isn't kept in this repository.
+- **Not yet:** the Data Harvester doesn't read an uploaded file yet. The SharePoint connection through Microsoft Graph waits for the Entra app registration.
+
 ## 6.11.13.002 (13 November 2026)
 
 **Playbook engine v2: CFGC switches over**, onto the same engine as Athena-CE (`sql/shared`; design in `docs/playbook-engine-v2.md`).
