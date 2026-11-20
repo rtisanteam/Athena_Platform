@@ -18,21 +18,28 @@ else if (set is not null)
 
     <MudText Typo="Typo.subtitle2" Class="mb-1">1. Files</MudText>
     <div class="cfg-scroll-x mb-4"><MudSimpleTable Dense="true" Bordered="true" Hover="true">
-        <thead><tr><th>File</th><th>Period</th><th class="text-right">Lines</th><th class="text-right">Rows imported</th><th>Status</th><th>Uploaded</th><th class="text-right">Decisions</th></tr></thead>
+        <thead><tr><th>File</th><th>Data date</th><th>File date</th><th class="text-right">Lines</th><th class="text-right">Rows imported</th><th>Status</th><th>Uploaded</th><th class="text-right">Decisions</th></tr></thead>
         <tbody>
             @foreach (var f in files)
             {
                 <tr>
                     <td><strong>@f.SourceFileName</strong>@if (f.StorageURI?.StartsWith("sharepoint") == true) { <MudIcon Icon="@Icons.Material.Outlined.Cloud" Size="Size.Small" Class="ml-1" title="Kept in SharePoint" /> }</td>
-                    <td>@f.PeriodStart?.ToString("dd/MM/yyyy") – @f.PeriodEnd?.ToString("dd/MM/yyyy")</td>
+                    <td>@f.DataDate?.ToString("dd/MM/yyyy")</td>
+                    <td class="ace-muted">@f.FileDate?.ToString("dd/MM/yyyy HH:mm")</td>
                     <td class="text-right">@f.LinesStaged?.ToString("N0")</td>
                     <td class="text-right">@f.RowsImported?.ToString("N0")</td>
-                    <td><StateChip State="@f.UploadStatus" />@if (f.Message is not null) { <span class="ace-muted ml-1">@f.Message</span> }</td>
+                    <td>
+                        <StateChip State="@f.UploadStatus" />@if (f.Message is not null) { <span class="ace-muted ml-1">@f.Message</span> }
+                        @if (!string.IsNullOrEmpty(f.ColumnIssues))
+                        {
+                            <ul class="cfg-issues">@foreach (var line in f.ColumnIssues.Split('\n', StringSplitOptions.RemoveEmptyEntries)) { <li>@line</li> }</ul>
+                        }
+                    </td>
                     <td>@f.UploadedDate?.ToString("d MMM HH:mm") · @f.UploadedBy</td>
                     <td class="text-right">@(f.Overrides == 0 ? "—" : f.Overrides.ToString())</td>
                 </tr>
             }
-            @if (files.Count == 0) { <tr><td colspan="7" class="ace-muted">No files uploaded through the portal yet.</td></tr> }
+            @if (files.Count == 0) { <tr><td colspan="8" class="ace-muted">No files uploaded through the portal yet.</td></tr> }
         </tbody>
     </MudSimpleTable></div>
 

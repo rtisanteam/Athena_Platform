@@ -812,10 +812,17 @@ CREATE OR ALTER PROCEDURE CFG.[DHS_ImportFile]
 	@DataPoint1Value		varchar(500)	=null,
 	@DataPoint2Value		varchar(500)	=null,  
 	@inFileQueuePath		varchar(100)	= 'C:\Temp\OutTrac\import',
-	@inCommand				varchar(50)		= null		--- BULKIMPORT: read the file from @inFileQueuePath with BULK INSERT (the scripted imports)
+	@inCommand				varchar(50)		= null,		--- BULKIMPORT: read the file from @inFileQueuePath with BULK INSERT (the scripted imports)
 														--- otherwise: read the lines the portal staged in <raw table>_Temp (LineNumber, LineText)
+	@inOrganisationID		nvarchar(20)	= null,		--- the organisation the data belongs to (written on every raw row)
+	@inOrganisationName		nvarchar(200)	= null,
+	@inDataDate				date			= null,		--- the date the data relates to (e.g. the extract or transaction date), given by the user
+	@inFileDate				datetime		= null		--- the file's own date (last modified)
 
 as
+--- 20/11/2026  Rab / Claude  every raw row carries OrganisationsID, OrganisationName, SourceDataDate and SourceFileDate (system
+---                            columns, also in the column map); the column check reports every mismatch and every missing
+---                            column (it used to stop at the first), and a file that fails adds nothing to the column map.
 --- 13/11/2026  Rab / Claude  @inCommand: BULKIMPORT reads the file as before; without it the header and data lines come from the
 ---                            staging table <raw table>_Temp that the portal filled (CFG.Data_Upload STAGE), split on @inFieldsep,
 ---                            so no bulk rights or file access are needed (and it works on Azure SQL). The table is dropped afterwards.
@@ -956,6 +963,16 @@ select	@inReportScope			=REPLACE(ltrim(rtrim(@inReportScope)),' ','_'),
 
 if @inReportScopeKeyField ='Yes'	select @ReportScopeKeyFieldValue	=	rtrim(@inReportScope)
 else								select @ReportScopeKeyFieldValue		=	'%'
+
+--- the organisation and dates every raw row carries (system columns; also added to an existing raw table)
+declare	@SysCreateFields	varchar(400)	= 'OrganisationsID nvarchar(20) null, OrganisationName nvarchar(200) null, SourceDataDate date null, SourceFileDate datetime null, ',
+		@SysFields			varchar(200)	= 'OrganisationsID, OrganisationName, SourceDataDate, SourceFileDate, ',
+		@SysValues			nvarchar(800)	= concat(
+			case when @inOrganisationID is null then 'null' else concat('N''', replace(@inOrganisationID, '''', ''''''), '''') end, ',',
+			case when @inOrganisationName is null then 'null' else concat('N''', replace(@inOrganisationName, '''', ''''''), '''') end, ',',
+			case when @inDataDate is null then 'null' else concat('''', convert(varchar(10), @inDataDate, 23), '''') end, ',',
+			case when @inFileDate is null then 'null' else concat('''', convert(varchar(23), @inFileDate, 126), '''') end, ','),
+		@MissingCols		int
 
 --- set the file format 
 select  @oReportType=@inReportType, @oReportOwner=rtrim(@inReportOwner), @oReportScope=rtrim(@inReportScope)
@@ -1105,7 +1122,7 @@ select @WorkHeader=trim(@InHeader), @Colcnt=0, @ErrorFlag=null, @ProcessFlag='',
 					@DesiredDataType='', @SQLAllCreateFieldList='', @SQLNewFieldList='', @SQLViewFieldList='', @SQLAllFieldList=''
 
 -- now build the column name in @SQLBuildImportDataTable
-WHILE	len(@WorkHeader)>0 AND @ErrorCode=0 BEGIN -- break out the headerline
+WHILE	len(@WorkHeader)>0 AND @ErrorCode in (0, 100) BEGIN -- break out the headerline (100 = a column mismatch: carry on, to report them all)
 	
 	--- debug select '>>>>>',  len(@WorkHeader) , Len(@InHeader), @WorkHeader, @InHeader
 	select @Cpos=charindex(@inFieldsep,@WorkHeader), @Colcnt=@Colcnt+1, @CheckFlag=null
@@ -1228,10 +1245,11 @@ WHILE	len(@WorkHeader)>0 AND @ErrorCode=0 BEGIN -- break out the headerline
 			exec CFG.DHS_LogEvent	@MsgSource=@ModuleName , 	@MsgLevel=3, @MsgText=@MsgText
 	
 					
-			--- Add this field to the Data Map
-			insert into CFG.DHS_ConfigDataColumnMap  (	ColumnType, ReportOwner,	ReportType,		ReportScope, SourceFileName,		SourcePeriodStart,		SourcePeriodEnd,		SourceView,		SourceTable,	DataKey,	SourceColumnNumber, SourceColumnName,		SourceColumnType,		SourceColumnLength,	DHRAWColumnName,		DHColumnName,	ForDataHub,		DesiredTitle,		DeDuplicateField,	DesiredType,	DesiredLength,		LoadIfNotNULL,		ForHubAutoDetect)		
-			select									'Report',	@oReportOwner,	@oReportType,	@oReportScope, @oSourceFileName,	@oSourcePeriodStart,	@oSourcePeriodEnd,		@oSourceView,	@oSourceTable,	@oDataKey,	@ColCnt,			@oSourceColumnName,		'Char',					8000,			@oDHRAWColumnName,			null,			@oForDataHub,	@oDesiredTitle,		@oDeDuplicateField,	@oDesiredType,	@oDesiredLength,	@oLoadIfNotNULL,	@oForHubAutoDetect 
-			
+			--- Add this field to the Data Map (not when the file has already failed the check: it is not imported)
+			if @ErrorCode = 0
+			insert into CFG.DHS_ConfigDataColumnMap  (	ColumnType, ReportOwner,	ReportType,		ReportScope, SourceFileName,		SourcePeriodStart,		SourcePeriodEnd,		SourceView,		SourceTable,	DataKey,	SourceColumnNumber, SourceColumnName,		SourceColumnType,		SourceColumnLength,	DHRAWColumnName,		DHColumnName,	ForDataHub,		DesiredTitle,		DeDuplicateField,	DesiredType,	DesiredLength,		LoadIfNotNULL,		ForHubAutoDetect)
+			select									'Report',	@oReportOwner,	@oReportType,	@oReportScope, @oSourceFileName,	@oSourcePeriodStart,	@oSourcePeriodEnd,		@oSourceView,	@oSourceTable,	@oDataKey,	@ColCnt,			@oSourceColumnName,		'Char',					8000,			@oDHRAWColumnName,			null,			@oForDataHub,	@oDesiredTitle,		@oDeDuplicateField,	@oDesiredType,	@oDesiredLength,	@oLoadIfNotNULL,	@oForHubAutoDetect
+
 				--- build the command to add new fields 
 				select	@SQLNewFieldList		=concat(@SQLNewFieldList,	' [' , rtrim(@oDHRAWColumnName), '] varchar(max),')
 		END --- this is a new column for a existing RepType
@@ -1292,6 +1310,29 @@ WHILE	len(@WorkHeader)>0 AND @ErrorCode=0 BEGIN -- break out the headerline
 	END -- this is a new RepType so process columns
 
 END -- break out the headerline
+
+--- 20/11/2026: columns the data set has that the file does not (the check above only sees the file's columns)
+if @ProcessFlag = 'ExistingRepType' and @ErrorCode in (0, 100) BEGIN
+	select @MissingCols = count(*) from CFG.DHS_ConfigDataColumnMap
+	where  ReportOwner = @oReportOwner and ReportType = @oReportType and ReportScope like @ReportScopeKeyFieldValue
+	and    ColumnType = 'Report' and SourceColumnNumber > @Colcnt
+	if @MissingCols > 0 BEGIN
+		declare @MissingMsg varchar(max)
+		select @MissingMsg = string_agg(cast(concat('*** File and DB Check - missing column : Column ', SourceColumnNumber, ' (', SourceColumnName, ') is in the DB but not in the file') as varchar(max)), '|')
+		from   CFG.DHS_ConfigDataColumnMap
+		where  ReportOwner = @oReportOwner and ReportType = @oReportType and ReportScope like @ReportScopeKeyFieldValue
+		and    ColumnType = 'Report' and SourceColumnNumber > @Colcnt
+		declare @OneMsg varchar(1000)
+		declare csrMissing cursor local fast_forward for select value from string_split(@MissingMsg, '|')
+		open csrMissing fetch next from csrMissing into @OneMsg
+		while @@FETCH_STATUS = 0 BEGIN
+			exec CFG.DHS_LogEvent @MsgSource=@ModuleName, @MsgLevel=1, @MsgText=@OneMsg
+			fetch next from csrMissing into @OneMsg
+		END
+		close csrMissing deallocate csrMissing
+		select @ErrorCode = 100, @ErrorFlag = '*** File and DB Check - missing columns'
+	END
+END
 ----------------------------------------------------------------------------------------------------------
 
 if @ErrorCode=0 BEGIN ---  import the data into the raw table DHS_AData_Raw_DataTemp_DataLines
@@ -1362,7 +1403,7 @@ if @ErrorCode=0 BEGIN --- Copy data from Import RAW to RepType Raw
 		select @MsgText='--- create the RepType RAW table'
 		exec CFG.DHS_LogEvent	@MsgSource=@ModuleName , 	@MsgLevel=1, @MsgText=@ErrorFlag
 
-		select @SQLCmd='Create table ' + RTRIM(@oSourceTable) +' (' + rtrim(@ReportOwnerCreateRawFileFields) + substring(@SQLAllCreateFieldList, 1 , len(@SQLAllCreateFieldList)-1) + ', DataValidation varchar(2000) null, DataValidationStatus varchar(10) null)'
+		select @SQLCmd='Create table ' + RTRIM(@oSourceTable) +' (' + rtrim(@ReportOwnerCreateRawFileFields) + ' ' + @SysCreateFields + substring(@SQLAllCreateFieldList, 1 , len(@SQLAllCreateFieldList)-1) + ', DataValidation varchar(2000) null, DataValidationStatus varchar(10) null)'
 		--- write the info to the log
 		select @MsgText='--- Create RepType RAW table SQLCmd:' + @SQLCmd
 		exec CFG.DHS_LogEvent	@MsgSource=@ModuleName, 	@MsgLevel=4, @MsgText=@MsgText
@@ -1441,6 +1482,21 @@ if @ErrorCode=0 BEGIN --- Copy data from Import RAW to RepType Raw
 
 	END --- add columns to RepType RAW table
 
+	--- 20/11/2026: the organisation and date columns, on a raw table made before they existed, and in the column map
+	if COL_LENGTH(@oSourceTable, 'SourceDataDate') is null BEGIN
+		select @SQLCmd = 'alter table ' + @oSourceTable + ' add ' + left(@SysCreateFields, len(@SysCreateFields) - 1)
+		exec (@SQLCmd)
+	END
+	insert into CFG.DHS_ConfigDataColumnMap (ColumnType, ReportOwner, ReportType, ReportScope, SourceFileName, SourcePeriodStart, SourcePeriodEnd, SourceView, SourceTable,
+				DataKey, SourceColumnNumber, SourceColumnName, SourceColumnType, SourceColumnLength, DHRAWColumnName, DHColumnName, ForDataHub, DesiredTitle,
+				DeDuplicateField, DesiredType, DesiredLength, LoadIfNotNULL, ForHubAutoDetect)
+	select	'System', @oReportOwner, @oReportType, @oReportScope, @oSourceFileName, @oSourcePeriodStart, @oSourcePeriodEnd, @oSourceView, @oSourceTable,
+			concat(rtrim(@oReportOwner), '_', rtrim(@oReportType), '_', s.Col), s.Num, s.Col, 'Char', 8000, s.Col, null, 1, s.Col,
+			null, s.DType, s.DLen, null, 'NO matches'
+	from	(values ('OrganisationsID', 8, 'varchar', 20), ('OrganisationName', 9, 'varchar', 200), ('SourceDataDate', 10, 'datetime', 0), ('SourceFileDate', 11, 'datetime', 0)) s (Col, Num, DType, DLen)
+	where	not exists (select 1 from CFG.DHS_ConfigDataColumnMap m where m.ReportOwner = @oReportOwner and m.ReportType = @oReportType
+						and m.DataKey = concat(rtrim(@oReportOwner), '_', rtrim(@oReportType), '_', s.Col))
+
 	---- now copy the data across----------------------------------------------------------------------------------------------------
 
 	--- First delete any records from this file in the RepType RAW table 
@@ -1469,9 +1525,9 @@ if @ErrorCode=0 BEGIN --- Copy data from Import RAW to RepType Raw
 
 	select @TotalFileRecords=COUNT(*) from CFG.DHS_AData_Raw_DataTemp_DataLines
 		--- Now copy the records from this file 
-	select @SQLCmd='insert into ' + @oSourceTable +' (' +  @ReportOwnerRawFileFields + SUBSTRING(@SQLAllFieldList,1,LEN(@SQLAllFieldList)-1) + ')' +
+	select @SQLCmd='insert into ' + @oSourceTable +' (' +  @ReportOwnerRawFileFields + @SysFields + SUBSTRING(@SQLAllFieldList,1,LEN(@SQLAllFieldList)-1) + ')' +
 				 ' select '''+ rtrim(@ProcessingDate) + ''',''' + rtrim(@oReportOwner) + ''','''+ rtrim(@oReportType) + ''',''' +  rtrim(@oReportScope) + ''',''' +  rtrim(@oSourceFileName) +''',''' + rtrim(convert(varchar(19),@oSourcePeriodStart,109)) + ''',''' +  rtrim(convert(varchar(19),@oSourcePeriodEnd,109)) + ''',' +
-							+ @DataPoint1String + @DataPoint2String +
+							+ @DataPoint1String + @DataPoint2String + @SysValues +
 							SUBSTRING(@SQLAllFieldList,1,LEN(@SQLAllFieldList)-1) +'  from CFG.DHS_AData_Raw_DataTemp_DataLines'
 	--- write the info to the log
 	select @MsgText=@MsgPrefix + '--- Copy records from Import Raw to RepType RAW : ' + @SQLCmd

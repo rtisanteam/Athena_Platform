@@ -20,7 +20,7 @@ public sealed class DataUploader(AceDb db)
     public Task<DataSetRow?> DataSetAsync() => db.FirstAsync<DataSetRow>("select * from {S}.Portal_Data_Set");
 
     public async Task<DataUploadRow?> ImportAsync(string workbookId, string? questionId, string fileName, string storageUri, string fullPath,
-                                                  DateTime periodStart, DateTime periodEnd, IProgress<Step>? progress = null)
+                                                  DateTime dataDate, DateTime? fileDate, IProgress<Step>? progress = null)
     {
         var set = await DataSetAsync();
         progress?.Report(new Step("Reading the file", 0));
@@ -47,7 +47,7 @@ public sealed class DataUploader(AceDb db)
         var result = await db.ProcAsync<DataUploadRow>("Data_Upload", new
         {
             inCmd = "IMPORT", inWorkbookID = workbookId, inQuestionID = questionId, inFileName = fileName, inStorageURI = storageUri,
-            inPeriodStart = periodStart.Date, inPeriodEnd = periodEnd.Date
+            inDataDate = dataDate.Date, inFileDate = fileDate
         }, LongSeconds);
         progress?.Report(new Step("Imported", 100));
         return result.FirstOrDefault();
@@ -70,7 +70,11 @@ public sealed class DataUploader(AceDb db)
     public async Task<DataLoadRow?> LoadAsync(string workbookId) =>
         (await db.ProcAsync<DataLoadRow>("Data_Upload", new { inCmd = "LOAD", inWorkbookID = workbookId }, LongSeconds)).FirstOrDefault();
 
-    /// <summary>Accept (load it anyway), Exclude (keep it out) or Clear (undo) a row.</summary>
+    /// <summary>Every row a rule flagged: Reject (its warnings), Accept (its rejections) or Clear (undo those decisions).</summary>
+    public Task OverrideRuleAsync(string workbookId, string ruleCode, string action, string? reason) =>
+        db.ProcAsync<object>("Data_Upload", new { inCmd = "OVERRIDERULE", inWorkbookID = workbookId, inRuleCode = ruleCode, inAction = action, inReason = reason }, 300);
+
+    /// <summary>Accept (load it anyway), Reject (keep it out) or Clear (undo) a row.</summary>
     public Task OverrideAsync(string workbookId, int rawRowId, string action, string? reason) =>
         db.ProcAsync<object>("Data_Upload", new { inCmd = "OVERRIDE", inWorkbookID = workbookId, inRowID = rawRowId, inAction = action, inReason = reason }, 120);
 }

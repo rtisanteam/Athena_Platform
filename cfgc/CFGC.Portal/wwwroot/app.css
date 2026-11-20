@@ -324,3 +324,7 @@ html, body {
 tr.cfg-changed td { background: var(--mud-palette-warning-hover, #fff8e1); }
 
 
+
+/* column problems listed under a failed upload */
+.cfg-issues { margin: 4px 0 0 0; padding-left: 18px; color: var(--mud-palette-error); font-size: .85rem; }
+
