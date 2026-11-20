@@ -1,5 +1,9 @@
 # CFGC changelog
 
+## 6.11.13.009 (20 November 2026)
+
+**Uploads accept `.csv` files.** The transaction files (2.5) are CSV, which the import needs, but `.csv` was missing from the allowed file types, so the upload was refused.
+
 ## 6.11.13.008 (20 November 2026)
 
 **Uploaded files kept in a readable folder structure.** This applies in SharePoint (`CFG_App`) and, when SharePoint is off, on this server alike:

@@ -9,7 +9,7 @@ public sealed class DocumentStoreOptions
     /// <summary>Folder for uploaded documents (outside wwwroot, so they cannot be fetched directly).</summary>
     public string Root { get; set; } = "App_Data/uploads";
     public long MaxBytes { get; set; } = 50 * 1024 * 1024;   // client ledgers run to 15 MB and more
-    public string[] AllowedExtensions { get; set; } = [".pdf", ".docx", ".doc", ".xlsx", ".xls", ".txt", ".md", ".png", ".jpg", ".jpeg"];
+    public string[] AllowedExtensions { get; set; } = [".pdf", ".docx", ".doc", ".xlsx", ".xls", ".csv", ".txt", ".md", ".png", ".jpg", ".jpeg"];
 }
 
 /// <summary>Where uploaded evidence documents are kept. Local disk for now; Azure Blob Storage replaces this in
