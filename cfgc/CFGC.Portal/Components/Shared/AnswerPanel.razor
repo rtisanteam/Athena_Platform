@@ -98,13 +98,25 @@ else
                             : "Your access is read only, so you cannot upload a file here.")
                     </MudAlert>
                 }
+                @if (failedImport is not null && !uploading)
+                {
+                    <MudAlert Severity="Severity.Error" Class="mt-3">
+                        <strong>@failedImport.SourceFileName was not imported.</strong> @failedImport.Message
+                        @if (!string.IsNullOrEmpty(failedImport.ColumnIssues))
+                        {
+                            <ul class="mt-1 mb-0">@foreach (var line in failedImport.ColumnIssues.Split('\n', StringSplitOptions.RemoveEmptyEntries)) { <li>@line</li> }</ul>
+                            <div class="mt-1">Correct the file (or the column map, on the Data tab) and upload it again.</div>
+                        }
+                    </MudAlert>
+                }
                 @if (CanEdit && !uploading && IsDataFile)
                 {
                     <div class="d-flex gap-3 mt-3 flex-wrap align-center">
-                        <MudDatePicker @bind-Date="periodStart" Label="Data from" Variant="Variant.Outlined" Margin="Margin.Dense" DateFormat="dd/MM/yyyy" Style="max-width:170px" />
-                        <MudDatePicker @bind-Date="periodEnd" Label="Data to" Variant="Variant.Outlined" Margin="Margin.Dense" DateFormat="dd/MM/yyyy" Style="max-width:170px" />
-                        <MudText Typo="Typo.caption" Class="ace-muted" Style="max-width:360px">
-                            The period the file covers. The file is saved, then imported into the Data Harvester; uploading the same file again replaces it.
+                        <MudDatePicker @bind-Date="dataDate" Label="Data date *" Variant="Variant.Outlined" Margin="Margin.Dense" DateFormat="dd/MM/yyyy" Style="max-width:190px"
+                                       Error="@(dataDate is null)" ErrorText="Required" />
+                        <MudText Typo="Typo.caption" Class="ace-muted" Style="max-width:420px">
+                            The date the data relates to (e.g. the extract or transaction date), needed before the file can be uploaded. The file's own date is taken from the file.
+                            The file is saved, then imported into the Data Harvester for @(Db.Session.Current?.Organisation); uploading the same file again replaces it.
                         </MudText>
                     </div>
                 }
@@ -113,7 +125,7 @@ else
                     <div class="d-flex gap-2 mt-2 flex-wrap">
                         <MudFileUpload T="IBrowserFile" FilesChanged="UploadAsync" Accept=".csv,.xlsx,.xls,.txt">
                             <CustomContent Context="upload">
-                                <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.CloudUpload" Disabled="busy"
+                                <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.CloudUpload" Disabled="@(busy || (IsDataFile && dataDate is null))"
                                            OnClick="@(() => upload.OpenFilePickerAsync())">@(Q.IsAnswered ? "Upload a new file" : "Upload file")</MudButton>
                             </CustomContent>
                             <SelectedTemplate Context="chosen"></SelectedTemplate>
@@ -275,9 +287,15 @@ else
                 // into the Data Harvester: the lines are staged, then DHS_ImportFile reads them
                 var steps = new Progress<CFGC.Portal.Services.DataUploader.Step>(s => { uploadStep = s.Text; progress = s.Percent; _ = InvokeAsync(StateHasChanged); });
                 var imported = await Uploader.ImportAsync(Q.WorkbooksID!, Q.Workbooks_QuestionsID, file.Name, saved.StorageUri, saved.FullPath,
-                                                          periodStart ?? DateTime.Today, periodEnd ?? periodStart ?? DateTime.Today, steps);
-                if (imported?.UploadStatus == "Failed") { Snackbar.Add($"{file.Name} was saved but not imported: {imported.Message}", Severity.Error); return; }
-                answer = $"{file.Name}: {imported?.RowsImported:N0} rows imported for {periodStart:dd/MM/yyyy} to {periodEnd:dd/MM/yyyy}.";
+                                                          dataDate!.Value, file.LastModified.LocalDateTime, steps);
+                if (imported?.UploadStatus == "Failed")
+                {
+                    failedImport = imported;
+                    Snackbar.Add($"{file.Name} was saved but not imported: {imported.Message}", Severity.Error);
+                    return;
+                }
+                failedImport = null;
+                answer = $"{file.Name}: {imported?.RowsImported:N0} rows imported, data date {dataDate:dd/MM/yyyy}.";
             }
             var provided = MainOptions.FirstOrDefault(o => o.AnswerText == "Provided")?.Workbooks_Answer_OptionsID;
             await Db.ProcAsync("Workbook_Answer", new { inCmd = "ANSWER", inQuestionID = Q.Workbooks_QuestionsID, inOptionID = provided, inComment = answer });
@@ -293,7 +311,8 @@ else
 
     private bool IsDataFile => Q.AnswerType == "Document" && Q.SectionName?.Contains("data", StringComparison.OrdinalIgnoreCase) == true;
     private string? uploadStep;
-    private DateTime? periodStart = new DateTime(2023, 3, 30), periodEnd = new DateTime(2023, 3, 30);   // the test period, as the scripted import used
+    private DateTime? dataDate;                 // required before a data file can be uploaded
+    private DataUploadRow? failedImport;        // the last upload that did not import, with its column problems
 
     private async Task FakeUploadAsync(string name)
     {

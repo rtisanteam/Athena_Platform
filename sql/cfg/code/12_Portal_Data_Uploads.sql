@@ -1,7 +1,7 @@
--- Code: View  Portal_Data_Uploads  v1.0  The files uploaded into the signed-in organisation's data set
+-- Code: View  Portal_Data_Uploads  v1.1  The files uploaded into the signed-in organisation's data set
 CREATE OR ALTER VIEW {[SchemaName]}.Portal_Data_Uploads AS
 SELECT u.Data_UploadsID, u.WorkbooksID, w.WorkBookName, u.Workbooks_QuestionsID, u.ReportOwner, u.ReportType, u.SourceFileName,
-       u.StorageURI, u.PeriodStart, u.PeriodEnd, u.LinesStaged, u.RowsImported, u.UploadStatus, u.Message, u.UploadedBy, u.UploadedDate,
+       u.StorageURI, u.DataDate, u.FileDate, u.ColumnIssues, u.PeriodStart, u.PeriodEnd, u.LinesStaged, u.RowsImported, u.UploadStatus, u.Message, u.UploadedBy, u.UploadedDate,
        Overrides = (SELECT COUNT(*) FROM {[SchemaName]}.Data_Row_Overrides o
                     WHERE o.ReportOwner = u.ReportOwner AND o.ReportType = u.ReportType AND o.SourceFileName = u.SourceFileName),
        u.Notes, u.Notes_History

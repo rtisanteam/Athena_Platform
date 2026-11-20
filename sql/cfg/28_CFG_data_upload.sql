@@ -46,12 +46,15 @@ INSERT @T VALUES
     [ReportType] varchar(70) NOT NULL,
     [SourceFileName] varchar(200) NOT NULL,
     [StorageURI] varchar(1000) NULL,
+    [DataDate] date NULL,                               -- the date the data relates to (given at upload)
+    [FileDate] datetime NULL,                           -- the date of the file itself (last modified)
     [PeriodStart] date NULL,
     [PeriodEnd] date NULL,
     [LinesStaged] int NULL,
     [RowsImported] int NULL,
     [UploadStatus] varchar(20) NOT NULL DEFAULT (`Staged`),   -- Staged | Imported | Checked | Loaded | Failed
     [Message] nvarchar(2000) NULL,
+    [ColumnIssues] nvarchar(max) NULL,                  -- what the column check found: each mismatch or missing column, one per line
     [UploadedBy] varchar(60) NULL,
     [UploadedDate] datetime NULL,
 {@AuditColumns}

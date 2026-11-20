@@ -1,5 +1,27 @@
 # CFGC changelog
 
+## 6.11.13.007 (20 November 2026)
+
+**Data file import, ready for the demo**
+
+- **Data date at upload, required:** the transaction file question asks for the **Data date** (the date the data relates to, e.g. the extract or transaction date) before a file can be uploaded.
+  - The **file date** (the file's last-modified date) is captured automatically.
+  - The organisation comes from the active session.
+  - All three are saved on the upload (`Data_Uploads.DataDate`, `FileDate`).
+- **Organisation and dates on every row:** `DHS_ImportFile` takes `@inOrganisationID`, `@inOrganisationName`, `@inDataDate` and `@inFileDate`.
+  - Every raw row now carries `OrganisationsID`, `OrganisationName`, `SourceDataDate` and `SourceFileDate`. Existing raw tables gain the columns.
+  - The four are system rows in the column map, so they load into the store. (Not named `DataDate`, because the client files already have a DataDate column.)
+- **Invalid columns, all of them:** the column check used to stop at the first mismatch. Now it reports every mismatched column and every column missing from the file, and a file that fails adds nothing to the column map.
+  - They're kept on the upload (`ColumnIssues`).
+  - They're shown on the upload question and on the Data tab, e.g. "Column 9 in file is Invoice_state but in DB is Status" and "Column 26 (DD) is in the DB but not in the file".
+- **Reject:** "Exclude" is now **Reject**, to turn a warning into a rejection.
+- **Reject all, per rule:** each warning rule in the results has **Reject all** (every row it warned about) and **Undo** (`Data_Upload OVERRIDERULE`). Decisions are kept across checks.
+- **Tested in the database** (Nova Forge):
+  - Every row carried the organisation, the data date and the file date.
+  - A file with two renamed headers and its last column removed listed all three problems and imported nothing.
+  - Reject all on 3.05 turned 81 warnings into rejections. They were still rejected after a re-check, the load dropped to 14,012, and Undo brought it back to 14,093.
+- **Demo state:** the raw and store tables are empty again for a clean demo.
+
 ## 6.11.13.006 (13 November 2026)
 
 - **End persona** (the red name menu) now keeps you in the organisation you were viewing (when your own access allows) and on the same page, instead of going back to the home page.

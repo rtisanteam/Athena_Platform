@@ -409,6 +409,9 @@ public sealed class DataUploadRow
     public string? ReportType { get; set; }
     public string? SourceFileName { get; set; }
     public string? StorageURI { get; set; }
+    public DateTime? DataDate { get; set; }
+    public DateTime? FileDate { get; set; }
+    public string? ColumnIssues { get; set; }
     public DateTime? PeriodStart { get; set; }
     public DateTime? PeriodEnd { get; set; }
     public int? LinesStaged { get; set; }
