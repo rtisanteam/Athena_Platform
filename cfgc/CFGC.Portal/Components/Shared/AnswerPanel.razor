@@ -112,7 +112,8 @@ else
                 @if (CanEdit && !uploading && IsDataFile)
                 {
                     <div class="d-flex gap-3 mt-3 flex-wrap align-center">
-                        <MudDatePicker @bind-Date="dataDate" Label="Data date *" Variant="Variant.Outlined" Margin="Margin.Dense" DateFormat="dd/MM/yyyy" Style="max-width:190px"
+                        <MudDatePicker @bind-Date="dataDate" Label="Data date * (dd/mm/yyyy)" Variant="Variant.Outlined" Margin="Margin.Dense" DateFormat="dd/MM/yyyy"
+                                       Editable="true" Placeholder="dd/mm/yyyy" PickerVariant="PickerVariant.Dialog" Style="width:230px"
                                        Error="@(dataDate is null)" ErrorText="Required" />
                         <MudText Typo="Typo.caption" Class="ace-muted" Style="max-width:420px">
                             The date the data relates to (e.g. the extract or transaction date), needed before the file can be uploaded. The file's own date is taken from the file.
@@ -120,9 +121,10 @@ else
                         </MudText>
                     </div>
                 }
-                @if (CanEdit && !uploading)
+                @* kept on the page (only hidden) while uploading: removing the file input cuts the browser's link to the file and the read never finishes *@
+                @if (CanEdit)
                 {
-                    <div class="d-flex gap-2 mt-2 flex-wrap">
+                    <div class="d-flex gap-2 mt-2 flex-wrap" style="@(uploading ? "display:none" : null)">
                         <MudFileUpload T="IBrowserFile" FilesChanged="UploadAsync" Accept=".csv,.xlsx,.xls,.txt">
                             <CustomContent Context="upload">
                                 <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.CloudUpload" Disabled="@(busy || (IsDataFile && dataDate is null))"
@@ -317,7 +319,8 @@ else
         catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
         catch (IOException e) { Snackbar.Add($"The file could not be saved: {e.Message}", Severity.Error); }
         catch (Microsoft.Data.SqlClient.SqlException e) { Snackbar.Add($"The import stopped: {e.Message}", Severity.Error); }
-        finally { uploading = false; busy = false; uploadStep = null; }
+        catch (Exception e) { Snackbar.Add($"The upload stopped: {e.Message}", Severity.Error); }
+        finally { uploading = false; busy = false; uploadStep = null; StateHasChanged(); }
     }
 
     private bool IsDataFile => Q.AnswerType == "Document" && Q.SectionName?.Contains("data", StringComparison.OrdinalIgnoreCase) == true;
