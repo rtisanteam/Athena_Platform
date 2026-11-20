@@ -101,7 +101,7 @@ public sealed partial class FileStorage(AceDb db, UserSession session, IOptions<
         }
 
         var parts = new List<string> { Folder(session.Current?.Organisation ?? session.Current?.OrganisationsID ?? "Unknown organisation"), Folder(place.Area) };
-        parts.AddRange(place.Folders.Where(f => !string.IsNullOrWhiteSpace(f)).Select(Folder));
+        parts.AddRange(place.Folders.Where(f => !string.IsNullOrWhiteSpace(f)).Select(f => Folder(f)));   // not Select(Folder): that passes the index as the length
         parts.Add($"{DateTime.Now:yyyy-MM-dd HHmmss} {Folder(Path.GetFileName(fileName), 150)}");
         var relative = Path.Combine([.. parts]);
         var full = Path.GetFullPath(Path.Combine(root, relative));

@@ -1,5 +1,11 @@
 # CFGC changelog
 
+## 6.11.13.010 (20 November 2026)
+
+- **Uploads no longer stick at 0%.** The upload button (the file input) was taken off the page as soon as an upload started, which cuts the browser's link to the file, so the read never finished and a 0-byte file was left. It is now only hidden while uploading. Any other failure while uploading is reported instead of leaving the bar showing.
+- **Upload folders named correctly.** `Data\<data set>\<data date>` came out as `Data\_\2` (the folder names were cut to the length of their position in the list).
+- **Data date can be typed** (dd/mm/yyyy), and the calendar opens as a full-size dialog instead of a narrow drop-down.
+
 ## 6.11.13.009 (20 November 2026)
 
 **Uploads accept `.csv` files.** The transaction files (2.5) are CSV, which the import needs, but `.csv` was missing from the allowed file types, so the upload was refused.
