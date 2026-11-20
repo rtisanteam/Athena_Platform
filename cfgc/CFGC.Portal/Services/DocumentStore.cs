@@ -123,6 +123,25 @@ public sealed partial class FileStorage(AceDb db, UserSession session, IOptions<
         return new Saved(prefix + relative.Replace('\\', '/'), prefix.Length > 0, where, note, full);
     }
 
+    /// <summary>The full path of a file <see cref="SaveAsync"/> kept, from its StorageUri (to read it again, e.g. to import it
+    /// once its columns are mapped).</summary>
+    public async Task<string> PathOfAsync(string storageUri)
+    {
+        string root, relative;
+        if (storageUri.StartsWith(SharePointPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            var setting = await db.FirstAsync<StorageRow>("select UseSharePoint, SyncFolder from {S}.Portal_File_Storage");
+            if (string.IsNullOrWhiteSpace(setting?.SyncFolder))
+                throw new AceUserException("The file is kept in SharePoint, but the synced folder is not set in App settings, so it cannot be read.");
+            root = Path.Combine(setting.SyncFolder, "Uploads"); relative = storageUri[SharePointPrefix.Length..];
+        }
+        else { root = Path.IsPathRooted(o.Root) ? o.Root : Path.Combine(env.ContentRootPath, o.Root); relative = storageUri; }
+        var full = Path.GetFullPath(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)));
+        if (!full.StartsWith(Path.GetFullPath(root), StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Invalid upload path.");
+        if (!File.Exists(full)) throw new AceUserException($"The uploaded file is no longer there ({relative}): upload it again.");
+        return full;
+    }
+
     /// <summary>A readable folder or file name: keeps letters, digits, spaces and . _ - ( ) &amp;; anything Windows or
     /// SharePoint refuses becomes _, no leading or trailing dots or spaces, and a sensible length.</summary>
     private static string Folder(string part, int max = 80)

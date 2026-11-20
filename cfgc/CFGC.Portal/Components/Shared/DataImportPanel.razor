@@ -14,11 +14,11 @@
 }
 else if (set is not null)
 {
-    <MudText Typo="Typo.caption" Class="ace-muted d-block mb-2">Data set <strong>@set.ReportType</strong> · separator @set.FieldSeparator · code page @set.CodePage</MudText>
+    <MudText Typo="Typo.caption" Class="ace-muted d-block mb-2">Data set <strong>@set.ReportType</strong> · Excel or CSV (any separator); a text file that is not UTF-8 is read as code page @set.CodePage</MudText>
 
     <MudText Typo="Typo.subtitle2" Class="mb-1">1. Files</MudText>
     <div class="cfg-scroll-x mb-4"><MudSimpleTable Dense="true" Bordered="true" Hover="true">
-        <thead><tr><th>File</th><th>Data date</th><th>File date</th><th class="text-right">Lines</th><th class="text-right">Rows imported</th><th>Status</th><th>Uploaded</th><th class="text-right">Decisions</th></tr></thead>
+        <thead><tr><th>File</th><th>Data date</th><th>File date</th><th class="text-right">Rows in file</th><th class="text-right">Rows imported</th><th>Status</th><th>Uploaded</th><th class="text-right">Decisions</th></tr></thead>
         <tbody>
             @foreach (var f in files)
             {
@@ -30,6 +30,10 @@ else if (set is not null)
                     <td class="text-right">@f.RowsImported?.ToString("N0")</td>
                     <td>
                         <StateChip State="@f.UploadStatus" />@if (f.Message is not null) { <span class="ace-muted ml-1">@f.Message</span> }
+                        @if (Session.CanEdit && f.UploadStatus is "Needs mapping" or "Profiled" or "Mapped" or "Failed")
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Disabled="busy" OnClick="@(() => mapping = f.Data_UploadsID)">@(f.UploadStatus is "Mapped" or "Failed" ? "Import" : "Map the columns")</MudButton>
+                        }
                         @if (!string.IsNullOrEmpty(f.ColumnIssues))
                         {
                             <ul class="cfg-issues">@foreach (var line in f.ColumnIssues.Split('\n', StringSplitOptions.RemoveEmptyEntries)) { <li>@line</li> }</ul>
@@ -42,6 +46,10 @@ else if (set is not null)
             @if (files.Count == 0) { <tr><td colspan="8" class="ace-muted">No files uploaded through the portal yet.</td></tr> }
         </tbody>
     </MudSimpleTable></div>
+    @if (mapping is not null)
+    {
+        <DataColumnMapping UploadId="@mapping" Done="MappedAsync" />
+    }
 
     <div class="d-flex align-center mb-1">
         <MudText Typo="Typo.subtitle2">2. Column map</MudText>
@@ -54,33 +62,43 @@ else if (set is not null)
     </MudText>
     <div class="cfg-scroll-x mb-2">
         <MudSimpleTable Dense="true" Bordered="true" Hover="true" Class="cfg-map">
-            <thead><tr><th style="width:44px">#</th><th>In the file</th><th style="width:70px">Load</th><th>Stored as</th><th style="width:130px">Type</th><th style="width:90px">Length</th><th style="width:110px">Duplicate key</th><th style="width:120px">Only if filled</th></tr></thead>
+            <thead><tr><th style="width:44px">#</th><th>In the file</th><th style="width:70px">Load</th><th>Stored as</th><th style="width:130px">Type</th><th style="width:90px">Length</th><th style="width:110px">Duplicate key</th><th style="width:110px">Load if empty</th><th style="width:110px">Auto-detect</th></tr></thead>
             <tbody>
                 @foreach (var m in map.Where(m => showSystem || !m.IsSystem).OrderBy(m => m.IsSystem).ThenBy(m => m.SourceColumnNumber))
                 {
                     var edit = Session.CanEdit && !m.IsSystem && !busy;
                     <tr class="@(Changed(m) ? "cfg-changed" : "")">
                         <td class="ace-muted">@m.SourceColumnNumber</td>
-                        <td>@m.SourceColumnName</td>
+                        <td>
+                            <div style="white-space:pre-line">@(m.SourceColumnHeader ?? m.SourceColumnName)</div>
+                            @if (m.SourceColumnHeader is not null) { <div class="ace-muted" style="font-size:11px">@m.SourceColumnName</div> }
+                            @if (!string.IsNullOrEmpty(m.SourceColumnAliases)) { <div class="ace-muted" style="font-size:11px">also: @m.SourceColumnAliases.Replace("|", ", ")</div> }
+                        </td>
                         <td><MudCheckBox T="bool" @bind-Value="m.Load" Dense="true" Size="Size.Small" Disabled="!edit" /></td>
                         <td><MudTextField T="string" @bind-Value="m.DesiredTitle" Margin="Margin.Dense" Variant="Variant.Text" ReadOnly="!edit" Immediate="true" /></td>
                         <td>
                             <MudSelect T="string" @bind-Value="m.DesiredType" Dense="true" Margin="Margin.Dense" ReadOnly="!edit">
-                                @foreach (var t in Types.Union(new[] { m.DesiredType ?? "varchar" })) { <MudSelectItem T="string" Value="@t">@t</MudSelectItem> }
+                                @foreach (var t in Choice("DHS_Map_DataType").Union(new[] { m.DesiredType ?? "varchar" })) { <MudSelectItem T="string" Value="@t">@t</MudSelectItem> }
                             </MudSelect>
                         </td>
                         <td><MudNumericField T="int?" @bind-Value="m.DesiredLength" Margin="Margin.Dense" Variant="Variant.Text" ReadOnly="!edit" HideSpinButtons="true" /></td>
                         <td>
-                            <MudSelect T="string" @bind-Value="m.DeDuplicateField" Dense="true" Margin="Margin.Dense" ReadOnly="!edit" Clearable="true">
-                                <MudSelectItem T="string" Value="@("Yes")">Yes</MudSelectItem>
+                            <MudSelect T="string" @bind-Value="m.DeDuplicateField" Dense="true" Margin="Margin.Dense" ReadOnly="!edit">
+                                @foreach (var t in Choice("DHS_Map_DeDuplicate")) { <MudSelectItem T="string" Value="@t">@t</MudSelectItem> }
                             </MudSelect>
                         </td>
                         <td>
-                            <MudSelect T="string" @bind-Value="m.LoadIfNotNULL" Dense="true" Margin="Margin.Dense" ReadOnly="!edit" Clearable="true">
-                                <MudSelectItem T="string" Value="@("Yes")">Yes</MudSelectItem>
+                            <MudSelect T="string" @bind-Value="m.LoadIfNotNULL" Dense="true" Margin="Margin.Dense" ReadOnly="!edit">
+                                @foreach (var t in Choice("DHS_Map_LoadIfNotNULL")) { <MudSelectItem T="string" Value="@t">@t</MudSelectItem> }
+                            </MudSelect>
+                        </td>
+                        <td>
+                            <MudSelect T="string" @bind-Value="m.ForHubAutoDetect" Dense="true" Margin="Margin.Dense" ReadOnly="!edit">
+                                @foreach (var t in Choice("DHS_Map_AutoDetect").Union(new[] { m.ForHubAutoDetect ?? "YES" })) { <MudSelectItem T="string" Value="@t">@t</MudSelectItem> }
                             </MudSelect>
                         </td>
                     </tr>
+                }
                 }
             </tbody>
         </MudSimpleTable>
@@ -106,7 +124,9 @@ else if (set is not null)
     /// <summary>Called after a check or load, so the page can refresh the results below.</summary>
     [Parameter] public EventCallback Changed_ { get; set; }
 
-    private static readonly string[] Types = ["varchar", "int", "real", "decimal", "datetime", "date", "bit"];
+    private List<ChoiceKeyword> choices = [];
+    private IEnumerable<string> Choice(string category) => choices.Where(c => c.Category == category).OrderBy(c => c.SortOrder).Select(c => c.Value!);
+    private string? mapping;            // the upload whose columns are being mapped
     private DataSetRow? set;
     private List<DataUploadRow> files = [];
     private List<ColumnMapRow> map = [], original = [];
@@ -120,6 +140,7 @@ else if (set is not null)
     {
         set = await Uploader.DataSetAsync();
         files = await Db.QueryAsync<DataUploadRow>("select * from {S}.Portal_Data_Uploads order by UploadedDate");
+        choices = await Uploader.ChoicesAsync();
         original = await Db.QueryAsync<ColumnMapRow>("select * from {S}.Portal_Data_ColumnMap order by SourceColumnNumber");
         map = original.Select(m => m.Copy()).ToList();
     }
@@ -128,7 +149,16 @@ else if (set is not null)
     {
         var o = original.FirstOrDefault(x => x.DataKey == m.DataKey);
         return o is not null && (o.ForDataHub != m.ForDataHub || o.DesiredTitle != m.DesiredTitle || o.DesiredType != m.DesiredType
-                                 || o.DesiredLength != m.DesiredLength || o.DeDuplicateField != m.DeDuplicateField || o.LoadIfNotNULL != m.LoadIfNotNULL);
+                                 || o.DesiredLength != m.DesiredLength || o.DeDuplicateField != m.DeDuplicateField || o.LoadIfNotNULL != m.LoadIfNotNULL
+                                 || o.ForHubAutoDetect != m.ForHubAutoDetect);
+    }
+
+    /// <summary>The mapping screen imported (or rejected) a file: show the files and the map as they are now.</summary>
+    private async Task MappedAsync(DataUploadRow? r)
+    {
+        if (r?.UploadStatus is "Imported" or "Rejected") mapping = null;
+        await TryAsync(ReadAsync);
+        await Changed_.InvokeAsync();
     }
 
     private void Undo() => map = original.Select(m => m.Copy()).ToList();

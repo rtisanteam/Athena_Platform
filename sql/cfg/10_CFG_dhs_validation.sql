@@ -361,6 +361,44 @@ BEGIN
 END
 CLOSE rl; DEALLOCATE rl;
 
+-- 4b. the column map's own checks (20/11/26)
+--     Load if not null = NO: a row with that field empty is rejected (kept out of the store)
+--     De-duplicate = YES: those fields together identify a record; every copy but the newest (latest data date, then the
+--     latest import) is warned as a duplicate
+DECLARE @mapCond nvarchar(max), @mapNames varchar(500), @ord nvarchar(300);
+SELECT @mapCond = STRING_AGG(CAST(N'NULLIF(LTRIM(RTRIM(' + QUOTENAME(DHRAWColumnName) + N')), '''') IS NULL' AS nvarchar(max)), N' OR '),
+       @mapNames = LEFT(STRING_AGG(CAST(DesiredTitle AS varchar(max)), ', '), 450)
+FROM   CFG.DHS_ConfigDataColumnMap
+WHERE  ReportOwner = @Owner AND ReportType = @Type AND ColumnType = 'Report' AND UPPER(LoadIfNotNULL) = 'NO'
+AND    DHRAWColumnName LIKE 'C[0-9][0-9][0-9][0-9][0-9]' AND COL_LENGTH(N'CFG.' + QUOTENAME(@RawName), DHRAWColumnName) IS NOT NULL;
+IF @mapCond IS NOT NULL
+BEGIN
+    SET @sql = N'UPDATE CFG.' + QUOTENAME(@RawName) + N' SET DataValidation = LEFT(CONCAT(DataValidation, ''[NUL] A required field is empty; ''), 2000),'
+             + N' DataValidationStatus = ''Rejected'' WHERE ' + @mapCond + N'; SET @n = @@ROWCOUNT;';
+    EXEC sp_executesql @sql, N'@n int OUTPUT', @n = @n OUTPUT;
+    INSERT CFG.DHS_LogValidation (RunID, ProcessDate, ReportOwner, ReportType, SourceTable, Step, RuleCode, RuleName, OnDetection, RowsCounted, Comments)
+    VALUES (@RunID, @Now, @Owner, @Type, @Source, 'Rule', 'NUL', 'A required field is empty', 'Reject', @n, 'Load if not null = NO: ' + @mapNames);
+END
+SELECT @mapCond = NULL, @mapNames = NULL;
+SELECT @mapCond = STRING_AGG(CAST(N'LTRIM(RTRIM(' + QUOTENAME(DHRAWColumnName) + N'))' AS nvarchar(max)), N', ') WITHIN GROUP (ORDER BY SourceColumnNumber),
+       @mapNames = LEFT(STRING_AGG(CAST(DesiredTitle AS varchar(max)), ', ') WITHIN GROUP (ORDER BY SourceColumnNumber), 450)
+FROM   CFG.DHS_ConfigDataColumnMap
+WHERE  ReportOwner = @Owner AND ReportType = @Type AND ColumnType = 'Report' AND UPPER(DeDuplicateField) = 'YES'
+AND    DHRAWColumnName LIKE 'C[0-9][0-9][0-9][0-9][0-9]' AND COL_LENGTH(N'CFG.' + QUOTENAME(@RawName), DHRAWColumnName) IS NOT NULL;
+IF @mapCond IS NOT NULL
+BEGIN
+    SET @ord = CONCAT(CASE WHEN COL_LENGTH(N'CFG.' + QUOTENAME(@RawName), 'SourceDataDate') IS NOT NULL THEN N'SourceDataDate DESC, ' END,
+                      N'ProcessDate DESC',
+                      CASE WHEN COL_LENGTH(N'CFG.' + QUOTENAME(@RawName), 'RawRowID') IS NOT NULL THEN N', RawRowID DESC' END);
+    SET @sql = N'WITH v AS (SELECT DataValidation, DataValidationStatus, rn = ROW_NUMBER() OVER (PARTITION BY ' + @mapCond + N' ORDER BY ' + @ord + N')'
+             + N' FROM CFG.' + QUOTENAME(@RawName) + N')'
+             + N' UPDATE v SET DataValidation = LEFT(CONCAT(DataValidation, ''[DUP] Duplicate of a newer row; ''), 2000),'
+             + N' DataValidationStatus = CASE WHEN DataValidationStatus = ''Rejected'' THEN ''Rejected'' ELSE ''Warned'' END WHERE rn > 1; SET @n = @@ROWCOUNT;';
+    EXEC sp_executesql @sql, N'@n int OUTPUT', @n = @n OUTPUT;
+    INSERT CFG.DHS_LogValidation (RunID, ProcessDate, ReportOwner, ReportType, SourceTable, Step, RuleCode, RuleName, OnDetection, RowsCounted, Comments)
+    VALUES (@RunID, @Now, @Owner, @Type, @Source, 'Rule', 'DUP', 'Duplicate record', 'Warn', @n, 'De-duplicate fields: ' + @mapNames);
+END
+
 -- 5. the summary
 DECLARE @Checked int, @Rejected int, @Warned int;
 SET @sql = N'SELECT @c = COUNT(*), @r = SUM(CASE WHEN DataValidationStatus = ''Rejected'' THEN 1 ELSE 0 END),'
@@ -660,7 +698,7 @@ WHILE (@@FETCH_STATUS=0) BEGIN  -- read through Columns to be added
 				exec CFG.DHS_LogEvent	@MsgSource=@ModuleName , 	@MsgLevel=3, @MsgText=@MsgText
 			END  --- write processing the info to the log
 			select @SQLCmd='insert into ' + @LastTargetTable + ' ' + SUBSTRING(@Insertfields,1,LEN(@Insertfields)-1) + ') '
-			select  @SQLCmd=@SQLCmd + ' select ''' + rtrim(@LastSourceTable)+ ''' as ' + SUBSTRING(@selectfields,1,len(@selectfields)-1) + ' from ' + @LastSourceTable + ' where isnull(DataValidationStatus, '''') <> ''Rejected'''
+			select  @SQLCmd=@SQLCmd + ' select ''' + rtrim(@LastSourceTable)+ ''' as ' + SUBSTRING(@selectfields,1,len(@selectfields)-1) + ' from ' + @LastSourceTable + ' where isnull(DataValidationStatus, '''') not in (''Rejected'', ''Excluded'')'   -- 20/11/26: Excluded = a user kept the row out
 			exec (@SQLCmd)
 /*
 select '###',@SQLCmd
@@ -1516,6 +1554,10 @@ if @ErrorCode=0 BEGIN --- Copy data from Import RAW to RepType Raw
 
 	--- Now delete the blank rows that may have got pulled in fromthe raw file
 	select @SQLCmd='delete from CFG.DHS_AData_Raw_DataTemp_DataLines where ' + substring(@SQLAllFieldList,1,CHARINDEX(',',@SQLAllFieldList)-1) + ' is null'
+	--- 20/11/2026: the staged rows (portal upload) are in the column map order, so the first column can be empty in a real
+	--- row: only a row with every column empty is blank
+	if CHARINDEX('BULKIMPORT', isnull(@inCommand, '')) = 0
+		select @SQLCmd='delete from CFG.DHS_AData_Raw_DataTemp_DataLines where coalesce(' + SUBSTRING(@SQLAllFieldList,1,LEN(@SQLAllFieldList)-1) + ', null) is null'
 
 	--- write the info to the log
 	select @MsgText='--- Delete null rows in RAW import table SQLCmd:' + @SQLCmd
