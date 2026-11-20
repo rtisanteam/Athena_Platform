@@ -1,0 +1,321 @@
+@* The columns of one uploaded file against the data set's fields (CFG.Data_Upload PROFILE / MAPCOLUMNS / IMPORT).
+   Each column of the file is shown with its real header (line breaks kept), its key, its first values and how it matched:
+   Matched (same name), Alias (a name mapped to the field before), Suggested (a similar name: check it), New.
+   For each one the person chooses the field it goes to, or adds it as a new field with its settings (the options are the
+   DHS_Map_* keywords; the first of each is the default). The first file of a data set has no fields yet, so every column
+   is a new field: this is how the column map is built. Saving maps the columns, then imports the file in the map order. *@
+@inherits AcePage
+@inject IDialogService DialogService
+@inject CFGC.Portal.Services.DataUploader Uploader
+
+@if (up is not null)
+{
+    <MudPaper Outlined="true" Class="pa-3 mb-3">
+        <div class="d-flex align-center gap-2 flex-wrap mb-1">
+            <MudText Typo="Typo.subtitle1"><strong>Columns of @up.SourceFileName</strong></MudText>
+            <StateChip State="@up.UploadStatus" />
+            <MudSpacer />
+            <span class="ace-muted">@up.FileFormat · @up.LinesStaged?.ToString("N0") rows · data date @up.DataDate?.ToString("dd/MM/yyyy")</span>
+        </div>
+
+        @if (Editing)
+        {
+            <MudText Typo="Typo.body2" Class="mb-2">
+                @if (fields.Count == 0)
+                {
+                    <span>This is the first file for this data set, so each of its columns becomes a field. Check the names and settings below
+                        (the defaults come from the file), then save: the column map is created and the file is imported.</span>
+                }
+                else
+                {
+                    <span>@rows.Count(r => r.Col.MatchType is "Matched" or "Alias") of @rows.Count columns matched the data set by name.
+                        Check the others: choose the field each one goes to, or add it as a new field. Then save to import the file.</span>
+                }
+            </MudText>
+            <div class="cfg-scroll-x">
+                <MudSimpleTable Dense="true" Bordered="true" Hover="true" Class="cfg-map">
+                    <thead>
+                        <tr>
+                            <th style="width:36px">#</th><th style="min-width:180px">In the file</th><th style="min-width:120px">First values</th><th>Match</th>
+                            <th style="min-width:210px">Goes to</th><th style="width:80px">Load</th><th style="min-width:170px">Stored as</th><th style="width:130px">Type</th>
+                            <th style="width:80px">Length</th><th style="width:100px">Duplicate key</th><th style="width:100px">Load if empty</th><th style="width:100px">Auto-detect</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in rows)
+                        {
+                            var add = r.D.Action == "Add";
+                            <tr class="@(r.Col.MatchType is "New" or "Suggested" ? "cfg-changed" : "")">
+                                <td class="ace-muted">@r.Col.FilePosition</td>
+                                <td><div style="white-space:pre-line">@r.Col.HeaderText</div><div class="ace-muted" style="font-size:11px">@r.Col.ColumnKey</div></td>
+                                <td class="ace-muted" style="white-space:pre-line;font-size:12px">@r.Col.Samples</td>
+                                <td><MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@MatchColor(r.Col.MatchType)" title="@Label("DHS_Map_MatchType", r.Col.MatchType)">@r.Col.MatchType</MudChip></td>
+                                <td>
+                                    <MudSelect T="string" Value="@(add ? AddValue : r.D.DataKey)" ValueChanged="@(v => SetTarget(r, v))" Dense="true" Margin="Margin.Dense" Disabled="busy">
+                                        <MudSelectItem T="string" Value="@AddValue">+ Add as a new field</MudSelectItem>
+                                        @foreach (var f in fields)
+                                        {
+                                            <MudSelectItem T="string" Value="@f.DataKey">@f.DesiredTitle (@f.DHRAWColumnName)</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                </td>
+                                @if (add)
+                                {
+                                    <td>@Options("DHS_Map_ForDataHub", r.D.ForDataHub ? "Yes" : "No", v => r.D.ForDataHub = v == "Yes")</td>
+                                    <td><MudTextField T="string" @bind-Value="r.D.DesiredTitle" Margin="Margin.Dense" Variant="Variant.Text" Immediate="true" Disabled="busy"
+                                                      Error="@(TitleProblem(r) is not null)" ErrorText="@TitleProblem(r)" /></td>
+                                    <td>@Options("DHS_Map_DataType", r.D.DesiredType, v => r.D.DesiredType = v)</td>
+                                    <td>
+                                        @if (r.D.DesiredType == "varchar")
+                                        {
+                                            <MudNumericField T="int?" @bind-Value="r.D.DesiredLength" Margin="Margin.Dense" Variant="Variant.Text" HideSpinButtons="true" Min="1" Max="8000" Disabled="busy" />
+                                        }
+                                    </td>
+                                    <td>@Options("DHS_Map_DeDuplicate", r.D.DeDuplicateField, v => r.D.DeDuplicateField = v)</td>
+                                    <td>@Options("DHS_Map_LoadIfNotNULL", r.D.LoadIfNotNULL, v => r.D.LoadIfNotNULL = v)</td>
+                                    <td>@Options("DHS_Map_AutoDetect", r.D.ForHubAutoDetect, v => r.D.ForHubAutoDetect = v)</td>
+                                }
+                                else
+                                {
+                                    var f = Field(r.D.DataKey);
+                                    <td colspan="7" class="ace-muted">
+                                        @if (f is not null)
+                                        {
+                                            <span>Already a field: <strong>@f.DesiredTitle</strong> · @f.DesiredType@(f.DesiredType == "varchar" ? $"({f.DesiredLength})" : "") · load @(f.ForDataHub == 1 ? "Yes" : "No")</span>
+                                            @if (r.Col.MatchType == "Suggested") { <span> · a similar name: check it is the same data</span> }
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </div>
+
+            var notes = Notes().ToList(); var problems = Problems().ToList();
+            @if (notes.Count > 0)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2"><ul class="mb-0">@foreach (var n in notes) { <li>@n</li> }</ul></MudAlert>
+            }
+            @if (problems.Count > 0)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2"><ul class="mb-0">@foreach (var p in problems) { <li>@p</li> }</ul></MudAlert>
+            }
+            <div class="mt-2 ace-muted" style="font-size:12px">
+                The checks and the data screens look for these field names:
+                @foreach (var s in StandardNames)
+                {
+                    var used = Titles().Contains(s, StringComparer.OrdinalIgnoreCase);
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@(used ? Color.Success : Color.Default)" Icon="@(used ? Icons.Material.Filled.Check : null)">@s</MudChip>
+                }
+                <br />A field stored under another name is still imported and loaded, but a check that needs one of these names is skipped.
+            </div>
+        }
+        else if (up.UploadStatus is "Mapped" or "Failed")
+        {
+            <MudText Typo="Typo.body2" Class="mb-2">@(up.UploadStatus == "Failed" ? up.Message : "Every column is mapped.") Import the file to load its rows into the raw data.</MudText>
+        }
+
+        @if (Session.CanEdit)
+        {
+            <div class="d-flex gap-2 align-center flex-wrap mt-3">
+                @if (Editing)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="@(busy || Problems().Any())" OnClick="SaveAsync">
+                        @(fields.Count == 0 ? "Create the column map and import" : "Save the mapping and import")
+                    </MudButton>
+                }
+                else if (up.UploadStatus is "Mapped" or "Failed")
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Input" Disabled="busy" OnClick="ImportAsync">Import</MudButton>
+                }
+                @if (up.UploadStatus is "Needs mapping" or "Profiled" or "Mapped" or "Failed")
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Block" Disabled="busy" OnClick="RejectAsync">Reject this file</MudButton>
+                }
+                @if (busy) { <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" /> <span class="ace-muted">@step</span> }
+            </div>
+        }
+    </MudPaper>
+}
+
+@code {
+    [Parameter, EditorRequired] public string UploadId { get; set; } = "";
+    /// <summary>After the file was imported or rejected (the upload as it is now).</summary>
+    [Parameter] public EventCallback<DataUploadRow?> Done { get; set; }
+
+    private const string AddValue = "+add";
+    /// <summary>The field names the checks (DHS_ConfigValidationRules) and Data_Rows_View use.</summary>
+    private static readonly string[] StandardNames = ["Invoice_Number", "CustomerID", "Customer_Name", "Country", "Region", "Invoice_Currency",
+        "Invoice_Value", "Invoice_Date", "Due_Date", "Payment_Date", "Terms_of_Payment", "Payment_Method", "Factored"];
+
+    private sealed class Row
+    {
+        public required UploadColumnRow Col { get; init; }
+        public required CFGC.Portal.Services.DataUploader.ColumnDecision D { get; init; }
+    }
+
+    private DataUploadRow? up;
+    private List<ColumnMapRow> fields = [];
+    private List<ChoiceKeyword> choices = [];
+    private List<Row> rows = [];
+    private bool busy;
+    private string? step;
+    private string? loadedFor;
+
+    private bool Editing => up?.UploadStatus is "Needs mapping" or "Profiled";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedFor == UploadId) return;
+        loadedFor = UploadId;
+        await TryAsync(ReadAsync);
+    }
+
+    private async Task ReadAsync()
+    {
+        up = await Uploader.UploadAsync(UploadId);
+        fields = await Uploader.FieldsAsync();
+        choices = await Uploader.ChoicesAsync();
+        var cols = await Uploader.UploadColumnsAsync(UploadId);
+        rows = cols.Select(c => new Row { Col = c, D = Decide(c) }).ToList();
+    }
+
+    private string Default(string category, string fallback) => choices.Where(c => c.Category == category).OrderBy(c => c.SortOrder).FirstOrDefault()?.Value ?? fallback;
+    private string? Label(string category, string? value) => choices.FirstOrDefault(c => c.Category == category && c.Value == value)?.Label;
+
+    /// <summary>A column that matched goes to its field; any other is a new field with the defaults: loaded, named after its
+    /// header, text as long as its longest value, not a duplicate key, loaded when empty, auto-detect on.</summary>
+    private CFGC.Portal.Services.DataUploader.ColumnDecision Decide(UploadColumnRow c) => c.DataKey is not null
+        ? new() { Position = c.FilePosition, Action = "Map", DataKey = c.DataKey }
+        : new()
+        {
+            Position = c.FilePosition, Action = "Add", DesiredTitle = c.ColumnKey,
+            ForDataHub = Default("DHS_Map_ForDataHub", "Yes") == "Yes",
+            DesiredType = Default("DHS_Map_DataType", "varchar"),
+            DesiredLength = c.MaxLength is > 0 ? Math.Min(c.MaxLength.Value, 8000) : 50,
+            DeDuplicateField = Default("DHS_Map_DeDuplicate", "NO"),
+            LoadIfNotNULL = Default("DHS_Map_LoadIfNotNULL", "YES"),
+            ForHubAutoDetect = Default("DHS_Map_AutoDetect", "YES")
+        };
+
+    private void SetTarget(Row r, string? v)
+    {
+        if (v is null || v == AddValue)
+        {
+            var d = Decide(new UploadColumnRow { FilePosition = r.Col.FilePosition, ColumnKey = r.Col.ColumnKey, MaxLength = r.Col.MaxLength });
+            Copy(d, r.D);
+        }
+        else { r.D.Action = "Map"; r.D.DataKey = v; }
+    }
+
+    private static void Copy(CFGC.Portal.Services.DataUploader.ColumnDecision from, CFGC.Portal.Services.DataUploader.ColumnDecision to)
+    {
+        to.Action = from.Action; to.DataKey = from.DataKey; to.DesiredTitle = from.DesiredTitle; to.ForDataHub = from.ForDataHub;
+        to.DesiredType = from.DesiredType; to.DesiredLength = from.DesiredLength; to.DeDuplicateField = from.DeDuplicateField;
+        to.LoadIfNotNULL = from.LoadIfNotNULL; to.ForHubAutoDetect = from.ForHubAutoDetect;
+    }
+
+    private ColumnMapRow? Field(string? key) => fields.FirstOrDefault(f => f.DataKey == key);
+
+    private RenderFragment Options(string category, string? value, Action<string> set) =>
+        @<MudSelect T="string" Value="@value" ValueChanged="@(v => set(v))" Dense="true" Margin="Margin.Dense" Disabled="busy"
+                    HelperText="@(category is "DHS_Map_LoadIfNotNULL" or "DHS_Map_DeDuplicate" && value != Default(category, value ?? "") ? Label(category, value) : null)">
+            @foreach (var c in choices.Where(c => c.Category == category))
+            {
+                <MudSelectItem T="string" Value="@c.Value" title="@c.Label">@c.Value</MudSelectItem>
+            }
+        </MudSelect>;
+
+    private static Color MatchColor(string? m) => m switch
+    {
+        "Matched" or "Alias" or "Mapped" or "Added" => Color.Success,
+        "Suggested" => Color.Warning,
+        _ => Color.Info
+    };
+
+    /// <summary>Every field name in use once this mapping is saved: the existing fields and the new ones.</summary>
+    private IEnumerable<string> Titles() =>
+        fields.Select(f => f.DesiredTitle ?? "").Concat(rows.Where(r => r.D.Action == "Add").Select(r => r.D.DesiredTitle?.Trim() ?? ""));
+
+    private string? TitleProblem(Row r)
+    {
+        var t = r.D.DesiredTitle?.Trim() ?? "";
+        if (t.Length == 0) return "Give it a name";
+        if (!System.Text.RegularExpressions.Regex.IsMatch(t, "^[A-Za-z_][A-Za-z0-9_]*$")) return "Letters, digits and _ only";
+        if (t.Length > 100) return "100 characters at most";
+        if (Titles().Count(x => string.Equals(x, t, StringComparison.OrdinalIgnoreCase)) > 1) return "Already used";
+        return null;
+    }
+
+    private IEnumerable<string> Problems()
+    {
+        foreach (var g in rows.Where(r => r.D.Action == "Map").GroupBy(r => r.D.DataKey).Where(g => g.Count() > 1))
+            yield return $"Columns {string.Join(" and ", g.Select(r => r.Col.FilePosition))} go to the same field ({Field(g.Key)?.DesiredTitle}): choose one.";
+        var bad = rows.Where(r => r.D.Action == "Add" && TitleProblem(r) is not null).Select(r => r.Col.FilePosition).ToList();
+        if (bad.Count > 0) yield return $"Check the name of the new field for column(s) {string.Join(", ", bad)}.";
+        var noLength = rows.Where(r => r.D.Action == "Add" && r.D.DesiredType == "varchar" && r.D.DesiredLength is null or < 1 or > 8000).Select(r => r.Col.FilePosition).ToList();
+        if (noLength.Count > 0) yield return $"Give a length from 1 to 8000 for column(s) {string.Join(", ", noLength)}.";
+    }
+
+    private IEnumerable<string> Notes()
+    {
+        var missing = fields.Where(f => !rows.Any(r => r.D.Action == "Map" && r.D.DataKey == f.DataKey)).Select(f => f.DesiredTitle).ToList();
+        if (fields.Count > 0 && missing.Count > 0)
+            yield return $"In the data set but not in this file (left empty for this file): {string.Join(", ", missing)}.";
+        var dups = rows.Where(r => r.D.Action == "Add" && r.D.DeDuplicateField == "YES").Select(r => r.D.DesiredTitle)
+                       .Concat(fields.Where(f => string.Equals(f.DeDuplicateField, "YES", StringComparison.OrdinalIgnoreCase)).Select(f => f.DesiredTitle)).ToList();
+        if (dups.Count > 0) yield return $"Duplicate key: {string.Join(" + ", dups)}. Rows equal on all of these are warned as duplicates (the newest copy is kept).";
+        var required = rows.Where(r => r.D.Action == "Add" && r.D.LoadIfNotNULL == "NO").Select(r => r.D.DesiredTitle).ToList();
+        if (required.Count > 0) yield return $"A row with {string.Join(" or ", required)} empty will be excluded from the data store.";
+    }
+
+    private async Task SaveAsync()
+    {
+        busy = true; step = "Saving the column map…"; StateHasChanged();
+        DataUploadRow? result = null;
+        var ok = await TryAsync(async () =>
+        {
+            await Uploader.MapColumnsAsync(UploadId, rows.Select(r => r.D));
+            result = await Uploader.ImportAsync(UploadId, Progress());
+        });
+        await FinishAsync(ok, result);
+    }
+
+    private async Task ImportAsync()
+    {
+        busy = true; step = "Importing…"; StateHasChanged();
+        DataUploadRow? result = null;
+        var ok = await TryAsync(async () => result = await Uploader.ImportAsync(UploadId, Progress()));
+        await FinishAsync(ok, result);
+    }
+
+    private Progress<CFGC.Portal.Services.DataUploader.Step> Progress() =>
+        new(s => { step = s.Text; _ = InvokeAsync(StateHasChanged); });
+
+    private async Task FinishAsync(bool ok, DataUploadRow? result)
+    {
+        busy = false; step = null;
+        loadedFor = null;
+        await TryAsync(ReadAsync);
+        if (!ok) return;
+        if (result?.UploadStatus == "Imported") Snackbar.Add($"{result.SourceFileName}: {result.RowsImported:N0} rows imported. Next: run the checks.", Severity.Success);
+        else if (result is not null) Snackbar.Add($"{result.SourceFileName} was not imported: {result.Message}", Severity.Error);
+        await Done.InvokeAsync(result);
+    }
+
+    private async Task RejectAsync()
+    {
+        var reason = await ReasonDialog.AskAsync(DialogService, $"Reject {up?.SourceFileName}", "Reason",
+            "The file is not imported (rows it imported earlier are taken out). Upload it again to use it.", "Reject the file");
+        if (string.IsNullOrWhiteSpace(reason)) return;
+        busy = true;
+        DataUploadRow? result = null;
+        if (await TryAsync(async () => result = await Uploader.RejectAsync(UploadId, reason), "File rejected."))
+        {
+            busy = false; await TryAsync(ReadAsync);
+            await Done.InvokeAsync(result);
+        }
+        busy = false;
+    }
+}

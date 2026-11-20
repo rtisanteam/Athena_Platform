@@ -109,6 +109,10 @@ else
                         }
                     </MudAlert>
                 }
+                @if (pendingUpload is not null && !uploading && IsDataFile)
+                {
+                    <div class="mt-3"><DataColumnMapping UploadId="@pendingUpload" Done="PendingDoneAsync" /></div>
+                }
                 @if (CanEdit && !uploading && IsDataFile)
                 {
                     <div class="d-flex gap-3 mt-3 flex-wrap align-center">
@@ -117,7 +121,8 @@ else
                                        Error="@(dataDate is null)" ErrorText="Required" />
                         <MudText Typo="Typo.caption" Class="ace-muted" Style="max-width:420px">
                             The date the data relates to (e.g. the extract or transaction date), needed before the file can be uploaded. The file's own date is taken from the file.
-                            The file is saved, then imported into the Data Harvester for @(Db.Session.Current?.Organisation); uploading the same file again replaces it.
+                            Excel (.xlsx) or CSV. The file is saved and its columns are matched to the data set by name: when they all match it is imported
+                            straight away, otherwise you map them first. Uploading the same file again replaces it.
                         </MudText>
                     </div>
                 }
@@ -275,9 +280,9 @@ else
                 progress = Math.Min(100, done * 100.0 / size);
                 if (progress - shown >= 5) { shown = progress; _ = InvokeAsync(StateHasChanged); }
             });
-            if (IsDataFile && Path.GetExtension(file.Name).ToLowerInvariant() is not (".csv" or ".txt"))
+            if (IsDataFile && Path.GetExtension(file.Name).ToLowerInvariant() is not (".csv" or ".txt" or ".xlsx" or ".xls"))
             {
-                Snackbar.Add("The transaction file is imported as text: save it from Excel as CSV (separated by ~) and upload that.", Severity.Warning);
+                Snackbar.Add("Upload the transaction file as Excel (.xlsx) or CSV.", Severity.Warning);
                 return;
             }
             uploadStep = "Uploading";
@@ -297,23 +302,33 @@ else
             var answer = $"Document provided: {file.Name}";
             if (IsDataFile)
             {
-                // into the Data Harvester: the lines are staged, then DHS_ImportFile reads them
-                var steps = new Progress<CFGC.Portal.Services.DataUploader.Step>(s => { uploadStep = s.Text; progress = s.Percent; _ = InvokeAsync(StateHasChanged); });
-                var imported = await Uploader.ImportAsync(Q.WorkbooksID!, Q.Workbooks_QuestionsID, file.Name, saved.StorageUri, saved.FullPath,
-                                                          dataDate!.Value, file.LastModified.LocalDateTime, steps);
-                if (imported?.UploadStatus == "Failed")
+                // into the Data Harvester: the columns are matched to the data set by name; all matched = imported now,
+                // otherwise the person maps them first (below the upload button)
+                uploadStep = "Reading the file and matching its columns"; progress = 100; StateHasChanged();
+                failedImport = null;
+                var profiled = await Uploader.ProfileAsync(Q.WorkbooksID!, Q.Workbooks_QuestionsID, file.Name, saved.StorageUri, saved.FullPath,
+                                                           dataDate!.Value, file.LastModified.LocalDateTime);
+                if (saved.Note is not null) Snackbar.Add(saved.Note, Severity.Warning);
+                if (profiled?.UploadStatus != "Mapped")
                 {
-                    failedImport = imported;
-                    Snackbar.Add($"{file.Name} was saved but not imported: {imported.Message}", Severity.Error);
+                    pendingUpload = profiled?.Data_UploadsID;
+                    Snackbar.Add($"{file.Name} saved to {saved.Where}. {profiled?.Message}", Severity.Info);
                     return;
                 }
-                failedImport = null;
-                answer = $"{file.Name}: {imported?.RowsImported:N0} rows imported, data date {dataDate:dd/MM/yyyy}.";
+                var steps = new Progress<CFGC.Portal.Services.DataUploader.Step>(s => { uploadStep = s.Text; progress = s.Percent; _ = InvokeAsync(StateHasChanged); });
+                var imported = await Uploader.ImportAsync(profiled.Data_UploadsID!, steps);
+                if (imported?.UploadStatus != "Imported")
+                {
+                    failedImport = imported;
+                    Snackbar.Add($"{file.Name} was saved but not imported: {imported?.Message}", Severity.Error);
+                    return;
+                }
+                answer = ImportedAnswer(imported);
             }
             var provided = MainOptions.FirstOrDefault(o => o.AnswerText == "Provided")?.Workbooks_Answer_OptionsID;
             await Db.ProcAsync("Workbook_Answer", new { inCmd = "ANSWER", inQuestionID = Q.Workbooks_QuestionsID, inOptionID = provided, inComment = answer });
-            Snackbar.Add(IsDataFile ? $"{answer} Saved to {saved.Where}. Next: check the column map on the Data tab, then run the checks." : $"{file.Name} uploaded to {saved.Where}.", Severity.Success);
-            if (saved.Note is not null) Snackbar.Add(saved.Note, Severity.Warning);
+            Snackbar.Add(IsDataFile ? $"{answer} Saved to {saved.Where}. Next: run the checks on the Data tab." : $"{file.Name} uploaded to {saved.Where}.", Severity.Success);
+            if (saved.Note is not null && !IsDataFile) Snackbar.Add(saved.Note, Severity.Warning);
             await Saved.InvokeAsync();
         }
         catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
@@ -327,6 +342,40 @@ else
     private string? uploadStep;
     private DateTime? dataDate;                 // required before a data file can be uploaded
     private DataUploadRow? failedImport;        // the last upload that did not import, with its column problems
+    private string? pendingUpload;              // an upload of this question whose columns need mapping (or importing)
+    private string? pendingFor;
+
+    private static string ImportedAnswer(DataUploadRow r) =>
+        $"{r.SourceFileName}: {r.RowsImported:N0} rows imported, data date {r.DataDate:dd/MM/yyyy}.";
+
+    /// <summary>An upload of this question still waiting for its columns to be mapped, e.g. after leaving the page.</summary>
+    private async Task FindPendingAsync()
+    {
+        if (!IsDataFile || pendingFor == Q.Workbooks_QuestionsID) return;
+        pendingFor = Q.Workbooks_QuestionsID;
+        pendingUpload = (await Db.FirstAsync<DataUploadRow>(
+            "select top 1 * from {S}.Portal_Data_Uploads where Workbooks_QuestionsID = @q and UploadStatus in ('Profiled', 'Needs mapping', 'Mapped') order by UploadedDate desc",
+            new { q = Q.Workbooks_QuestionsID }))?.Data_UploadsID;
+        StateHasChanged();
+    }
+
+    /// <summary>The mapping screen imported (or rejected) the pending upload.</summary>
+    private async Task PendingDoneAsync(DataUploadRow? r)
+    {
+        if (r?.UploadStatus is "Imported")
+        {
+            pendingUpload = null; failedImport = null;
+            var provided = MainOptions.FirstOrDefault(o => o.AnswerText == "Provided")?.Workbooks_Answer_OptionsID;
+            await Db.ProcAsync("Workbook_Answer", new { inCmd = "ANSWER", inQuestionID = Q.Workbooks_QuestionsID, inOptionID = provided, inComment = ImportedAnswer(r) });
+            await Saved.InvokeAsync();
+        }
+        else if (r?.UploadStatus is "Rejected") pendingUpload = null;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try { await FindPendingAsync(); } catch (Exception) { /* the upload panel works without it */ }
+    }
 
     private async Task FakeUploadAsync(string name)
     {

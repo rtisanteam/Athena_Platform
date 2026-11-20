@@ -1527,4 +1527,5 @@ from        CFG.Keywords k
 left join   CFG.Keywords ks on ks.KeywordsID = k.StatusID
 where       k.kCategoryName like 'ResponseSet[_]%'
 or          k.kCategoryName in ('RACI', 'PartnerAccessLevel', 'EvidenceKind', 'UserRole', 'OrgType', 'InclusionBasis', 'DefaultGroup', 'RecordState')
+or          k.kCategoryName like 'DHS[_]Map[_]%'                -- 20/11/26: the data import options (29)
 GO

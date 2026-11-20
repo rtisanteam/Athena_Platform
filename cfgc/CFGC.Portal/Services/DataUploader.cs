@@ -1,58 +1,172 @@
 using System.Data;
-using System.Text;
+using System.Text.Json;
 using Dapper;
 using CFGC.Portal.Data;
 
 namespace CFGC.Portal.Services;
 
 /// <summary>A client's data file, from the workbook into the Data Harvester, through CFG.Data_Upload (sql/cfg/code/30).
-/// The file is read the way BULK INSERT read it (the data set's code page, 850 by default; rows end with CR+LF only, so a
-/// line break typed inside an Excel cell stays in its row), then sent in a few large batches (a table-valued parameter,
-/// streamed like a bulk copy) to the staging table, and DHS_ImportFile reads it from there. No bulk rights or file access
-/// are needed on the database server, so it works the same on Azure SQL.</summary>
-public sealed class DataUploader(AceDb db)
+/// The portal reads the file itself (<see cref="DataFileReader"/>: CSV or Excel) and works by column NAME:
+///   1. Profile  the file's columns are matched to the data set's fields: by key, by an alias learned earlier, or (where the
+///               field allows it) suggested by a similar name. All matched = Mapped; otherwise Needs mapping.
+///   2. Map      the person maps each remaining column to a field, or adds it as a new field (the first file of a data set
+///               builds the whole map this way).
+///   3. Import   the rows are sent in the column map's own order (first line = the field keys), so DHS_ImportFile, which
+///               works by position, always sees the same order whatever the client's file had. Sent in a few large
+///               batches (a table-valued parameter, streamed like a bulk copy); no bulk rights or file access are needed on
+///               the database server, so it works the same on Azure SQL.</summary>
+public sealed class DataUploader(AceDb db, FileStorage files)
 {
     private const int BatchLines = 20_000;
     private const int LongSeconds = 900;          // a check of a few hundred thousand rows takes minutes
+    private const char StageSeparator = '\u001F'; // the unit separator: never typed in a value
 
     public sealed record Step(string Text, double Percent);
 
+    /// <summary>A person's decision for one column of the file: Map (to <see cref="DataKey"/>) or Add (a new field).</summary>
+    public sealed class ColumnDecision
+    {
+        public int Position { get; set; }
+        public string Action { get; set; } = "Add";
+        public string? DataKey { get; set; }
+        public bool ForDataHub { get; set; } = true;
+        public string? DesiredTitle { get; set; }
+        public string DeDuplicateField { get; set; } = "NO";
+        public string DesiredType { get; set; } = "varchar";
+        public int? DesiredLength { get; set; }
+        public string LoadIfNotNULL { get; set; } = "YES";
+        public string ForHubAutoDetect { get; set; } = "YES";
+    }
+
     public Task<DataSetRow?> DataSetAsync() => db.FirstAsync<DataSetRow>("select * from {S}.Portal_Data_Set");
 
-    public async Task<DataUploadRow?> ImportAsync(string workbookId, string? questionId, string fileName, string storageUri, string fullPath,
-                                                  DateTime dataDate, DateTime? fileDate, IProgress<Step>? progress = null)
+    /// <summary>The data set's fields (the column map, without the harvester's own System rows), in map order.</summary>
+    public Task<List<ColumnMapRow>> FieldsAsync() =>
+        db.QueryAsync<ColumnMapRow>("select * from {S}.Portal_Data_ColumnMap where IsSystem = 0 order by SourceColumnNumber");
+
+    public Task<DataUploadRow?> UploadAsync(string uploadId) =>
+        db.FirstAsync<DataUploadRow>("select * from {S}.Portal_Data_Uploads where Data_UploadsID = @id", new { id = uploadId });
+
+    public Task<List<UploadColumnRow>> UploadColumnsAsync(string uploadId) =>
+        db.QueryAsync<UploadColumnRow>("select * from {S}.Portal_Data_Upload_Columns where Data_UploadsID = @id order by FilePosition", new { id = uploadId });
+
+    /// <summary>The choices for the column map's options (keywords DHS_Map_*), first = the default.</summary>
+    public Task<List<ChoiceKeyword>> ChoicesAsync() =>
+        db.QueryAsync<ChoiceKeyword>("select Category, Value, Label, SortOrder from {S}.Portal_Choices where Category like 'DHS[_]Map[_]%' order by Category, SortOrder");
+
+    // ------------------------------------------------------------------ 1. profile
+    public async Task<DataUploadRow?> ProfileAsync(string workbookId, string? questionId, string fileName, string storageUri, string fullPath,
+                                                   DateTime dataDate, DateTime? fileDate)
     {
         var set = await DataSetAsync();
-        progress?.Report(new Step("Reading the file", 0));
-        var text = await File.ReadAllTextAsync(fullPath, Encoding.GetEncoding(set?.CodePage ?? 850));
-        var lines = text.Split("\r\n");
-        var count = lines.Length > 0 && lines[^1].Length == 0 ? lines.Length - 1 : lines.Length;
-        if (count < 2) throw new AceUserException("The file has no data rows.");
+        var parsed = DataFileReader.Read(fullPath, set?.HeaderLine ?? 1, set?.CodePage ?? 1252);
+        if (parsed.Rows.Count == 0) throw new AceUserException("The file has a header but no data rows.");
+        var fields = set is null ? [] : await FieldsAsync();
+        var json = JsonSerializer.Serialize(Match(parsed.Columns, fields).Select(m => new
+        {
+            m.Column.Position, m.Column.Header, Key = m.Column.Key, m.Column.MaxLength, Samples = string.Join("\n", m.Column.Samples),
+            m.MatchType, m.DataKey
+        }));
+        return (await db.ProcAsync<DataUploadRow>("Data_Upload", new
+        {
+            inCmd = "PROFILE", inWorkbookID = workbookId, inQuestionID = questionId, inFileName = fileName, inStorageURI = storageUri,
+            inFormat = parsed.Format, inRows = parsed.Rows.Count, inDataDate = dataDate.Date, inFileDate = fileDate, inJson = json
+        }, LongSeconds)).FirstOrDefault();
+    }
 
+    public sealed record ColumnMatch(DataFileReader.FileColumn Column, string MatchType, string? DataKey);
+
+    /// <summary>Each file column against the fields: the same key (Matched), a key mapped to the field before (Alias), or a
+    /// similar name on a field that allows it (Suggested: shown to the person to confirm). A field feeds one column only.</summary>
+    public static List<ColumnMatch> Match(IReadOnlyList<DataFileReader.FileColumn> columns, List<ColumnMapRow> fields)
+    {
+        var used = new HashSet<string>();
+        var result = new ColumnMatch?[columns.Count];
+        static IEnumerable<string> Aliases(ColumnMapRow f) => (f.SourceColumnAliases ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries);
+        for (var i = 0; i < columns.Count; i++)
+        {
+            var key = columns[i].Key;
+            var f = fields.FirstOrDefault(x => !used.Contains(x.DataKey!) && string.Equals(x.SourceColumnName, key, StringComparison.OrdinalIgnoreCase));
+            var type = "Matched";
+            if (f is null) { f = fields.FirstOrDefault(x => !used.Contains(x.DataKey!) && Aliases(x).Contains(key, StringComparer.OrdinalIgnoreCase)); type = "Alias"; }
+            if (f is not null) { used.Add(f.DataKey!); result[i] = new(columns[i], type, f.DataKey); }
+        }
+        for (var i = 0; i < columns.Count; i++)
+        {
+            if (result[i] is not null) continue;
+            var c = DataFileReader.Compact(columns[i].Key);
+            var f = fields.Where(x => !used.Contains(x.DataKey!) && !string.Equals(x.ForHubAutoDetect, "NO", StringComparison.OrdinalIgnoreCase))
+                          .FirstOrDefault(x => Similar(c, DataFileReader.Compact(x.SourceColumnName)) || Similar(c, DataFileReader.Compact(x.DesiredTitle))
+                                               || Aliases(x).Any(a => Similar(c, DataFileReader.Compact(a))));
+            if (f is not null) { used.Add(f.DataKey!); result[i] = new(columns[i], "Suggested", f.DataKey); }
+            else result[i] = new(columns[i], "New", null);
+        }
+        return result.Select(r => r!).ToList();
+    }
+
+    private static bool Similar(string a, string b) =>
+        a.Length > 0 && b.Length > 0 && (a == b || (Math.Min(a.Length, b.Length) >= 4 && (a.StartsWith(b) || b.StartsWith(a))));
+
+    // ------------------------------------------------------------------ 2. map
+    public async Task<DataUploadRow?> MapColumnsAsync(string uploadId, IEnumerable<ColumnDecision> decisions) =>
+        (await db.ProcAsync<DataUploadRow>("Data_Upload", new
+        {
+            inCmd = "MAPCOLUMNS", inUploadID = uploadId,
+            inJson = JsonSerializer.Serialize(decisions.Select(d => new
+            {
+                d.Position, d.Action, d.DataKey, d.ForDataHub, d.DesiredTitle, d.DeDuplicateField, d.DesiredType,
+                DesiredLength = d.DesiredType == "varchar" ? d.DesiredLength : 0, d.LoadIfNotNULL, d.ForHubAutoDetect
+            }))
+        }, LongSeconds)).FirstOrDefault();
+
+    public async Task<DataUploadRow?> RejectAsync(string uploadId, string reason) =>
+        (await db.ProcAsync<DataUploadRow>("Data_Upload", new { inCmd = "REJECTFILE", inUploadID = uploadId, inReason = reason }, LongSeconds)).FirstOrDefault();
+
+    // ------------------------------------------------------------------ 3. import
+    /// <summary>Reads the saved file again and sends its rows in the column map's order (a field this file does not have is
+    /// left empty), then imports them.</summary>
+    public async Task<DataUploadRow?> ImportAsync(string uploadId, IProgress<Step>? progress = null)
+    {
+        var up = await UploadAsync(uploadId) ?? throw new AceUserException("Upload not found.");
+        if (up.UploadStatus is "Profiled" or "Needs mapping") throw new AceUserException("Map the columns of the file first.");
+        var set = await DataSetAsync();
+        progress?.Report(new Step("Reading the file", 0));
+        var parsed = DataFileReader.Read(await files.PathOfAsync(up.StorageURI!), set?.HeaderLine ?? 1, set?.CodePage ?? 1252);
+        var columns = await UploadColumnsAsync(uploadId);
+        if (parsed.Columns.Count != columns.Count) throw new AceUserException("The saved file no longer matches this upload: upload it again.");
+        var Line = StagedLine(parsed, columns, await FieldsAsync());
+        var count = parsed.Rows.Count + 1;
         for (var start = 0; start < count; start += BatchLines)
         {
             var table = new DataTable();
             table.Columns.Add("LineNumber", typeof(int));
             table.Columns.Add("LineText", typeof(string));
-            for (var i = start; i < Math.Min(count, start + BatchLines); i++) table.Rows.Add(i + 1, lines[i]);
+            for (var i = start; i < Math.Min(count, start + BatchLines); i++) table.Rows.Add(i + 1, Line(i));
             await db.ProcAsync<object>("Data_Upload", new
             {
-                inCmd = "STAGE", inWorkbookID = workbookId, inAppend = start > 0,
+                inCmd = "STAGE", inUploadID = uploadId, inAppend = start > 0,
                 inLines = table.AsTableValuedParameter(db.TypeName("Data_Upload_Lines"))
             }, LongSeconds);
-            progress?.Report(new Step($"Sending lines ({Math.Min(count, start + BatchLines):N0} of {count:N0})", 60.0 * Math.Min(count, start + BatchLines) / count));
+            progress?.Report(new Step($"Sending rows ({Math.Min(count, start + BatchLines) - 1:N0} of {count - 1:N0})", 60.0 * Math.Min(count, start + BatchLines) / count));
         }
 
         progress?.Report(new Step("Importing into the Data Harvester", 70));
-        var result = await db.ProcAsync<DataUploadRow>("Data_Upload", new
-        {
-            inCmd = "IMPORT", inWorkbookID = workbookId, inQuestionID = questionId, inFileName = fileName, inStorageURI = storageUri,
-            inDataDate = dataDate.Date, inFileDate = fileDate
-        }, LongSeconds);
+        var result = await db.ProcAsync<DataUploadRow>("Data_Upload", new { inCmd = "IMPORT", inUploadID = uploadId }, LongSeconds);
         progress?.Report(new Step("Imported", 100));
         return result.FirstOrDefault();
     }
 
+    /// <summary>Line i of what is staged: 0 = the field keys, then each row of the file, its values in the column map's order
+    /// (taken from whichever file column feeds each field; empty where the file has none), separated by the unit separator.</summary>
+    public static Func<int, string> StagedLine(DataFileReader.ParsedFile parsed, List<UploadColumnRow> columns, List<ColumnMapRow> fields)
+    {
+        var at = fields.Select(f => columns.FirstOrDefault(c => c.DataKey == f.DataKey)?.FilePosition - 1 ?? -1).ToArray();
+        return i => i == 0
+            ? string.Join(StageSeparator, fields.Select(f => f.SourceColumnName))
+            : string.Join(StageSeparator, at.Select(p => p < 0 ? "" : parsed.Rows[i - 1][p].Replace(StageSeparator, ' ')));
+    }
+
+    // ------------------------------------------------------------------ checks, map changes, load, row decisions
     public Task<List<DataValidationRow>> CheckAsync(string workbookId, bool rebuildStore = false) =>
         db.ProcAsync<DataValidationRow>("Data_Upload", new { inCmd = "BUILD", inWorkbookID = workbookId, inRebuild = rebuildStore }, LongSeconds);
 
@@ -61,20 +175,20 @@ public sealed class DataUploader(AceDb db)
         db.ProcAsync<DataValidationRow>("Data_Upload", new
         {
             inCmd = "MAP", inWorkbookID = workbookId,
-            inJson = System.Text.Json.JsonSerializer.Serialize(changed.Select(c => new
+            inJson = JsonSerializer.Serialize(changed.Select(c => new
             {
-                c.DataKey, c.ForDataHub, c.DesiredTitle, c.DesiredType, c.DesiredLength, c.DeDuplicateField, c.LoadIfNotNULL
+                c.DataKey, c.ForDataHub, c.DesiredTitle, c.DesiredType, c.DesiredLength, c.DeDuplicateField, c.LoadIfNotNULL, c.ForHubAutoDetect
             }))
         }, LongSeconds);
 
     public async Task<DataLoadRow?> LoadAsync(string workbookId) =>
         (await db.ProcAsync<DataLoadRow>("Data_Upload", new { inCmd = "LOAD", inWorkbookID = workbookId }, LongSeconds)).FirstOrDefault();
 
-    /// <summary>Every row a rule flagged: Reject (its warnings), Accept (its rejections) or Clear (undo those decisions).</summary>
+    /// <summary>Every row a rule flagged: Exclude (its warnings), Include (its rejections) or Clear (undo those decisions).</summary>
     public Task OverrideRuleAsync(string workbookId, string ruleCode, string action, string? reason) =>
         db.ProcAsync<object>("Data_Upload", new { inCmd = "OVERRIDERULE", inWorkbookID = workbookId, inRuleCode = ruleCode, inAction = action, inReason = reason }, 300);
 
-    /// <summary>Accept (load it anyway), Reject (keep it out) or Clear (undo) a row.</summary>
+    /// <summary>Include (load it although a check flagged it), Exclude (keep it out) or Clear (undo) a row.</summary>
     public Task OverrideAsync(string workbookId, int rawRowId, string action, string? reason) =>
         db.ProcAsync<object>("Data_Upload", new { inCmd = "OVERRIDE", inWorkbookID = workbookId, inRowID = rawRowId, inAction = action, inReason = reason }, 120);
 }

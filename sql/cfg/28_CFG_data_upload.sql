@@ -35,7 +35,7 @@ INSERT @T VALUES
     [ReportType] varchar(70) NOT NULL,                  -- e.g. Nova_Forge_AR: the raw table is DHS_AData_Raw_Data_<owner>_<type>
     [FieldSeparator] varchar(1) NOT NULL DEFAULT (`~`),
     [HeaderLine] int NOT NULL DEFAULT (1),
-    [CodePage] int NOT NULL DEFAULT (850),              -- how the file is read; 850 (OEM) is what BULK INSERT used
+    [CodePage] int NOT NULL DEFAULT (1252),             -- a text file that is not UTF-8 is read as this (Windows-1252: the euro sign is 0x80)
 {@AuditColumns}
 );'),
 ('Data_Uploads', 'Client data files uploaded in a workbook', N'CREATE TABLE {[SchemaName]}.{@TableName} (
@@ -51,6 +51,7 @@ INSERT @T VALUES
     [PeriodStart] date NULL,
     [PeriodEnd] date NULL,
     [LinesStaged] int NULL,
+    [FileFormat] varchar(100) NULL,                     -- how the portal read it, e.g. Excel (.xlsx) or Text (UTF-8, separated by ~)
     [RowsImported] int NULL,
     [UploadStatus] varchar(20) NOT NULL DEFAULT (`Staged`),   -- Staged | Imported | Checked | Loaded | Failed
     [Message] nvarchar(2000) NULL,
@@ -65,12 +66,35 @@ INSERT @T VALUES
     [ReportType] varchar(70) NOT NULL,
     [SourceFileName] varchar(200) NOT NULL,
     [RawRowID] int NOT NULL,
-    [OverrideAction] varchar(10) NOT NULL,              -- Accept | Exclude
+    [OverrideAction] varchar(10) NOT NULL,              -- Accept | Reject
     [Reason] nvarchar(500) NULL,
     [OriginalStatus] varchar(10) NULL,
     [OriginalValidation] varchar(2000) NULL,
     [OverriddenBy] varchar(60) NULL,
     [OverriddenDate] datetime NULL,
+{@AuditColumns}
+);'),
+('Data_Rule_Overrides', 'A decision on every row one check flagged (Include all or Exclude all)', N'CREATE TABLE {[SchemaName]}.{@TableName} (
+{@KeyColumns}
+    [ReportOwner] varchar(50) NOT NULL,
+    [ReportType] varchar(70) NOT NULL,
+    [RuleCode] varchar(20) NOT NULL,
+    [OverrideAction] varchar(10) NOT NULL,              -- Include (the rows it rejected) | Exclude (the rows it warned about)
+    [Reason] nvarchar(500) NULL,
+    [OverriddenBy] varchar(60) NULL,
+    [OverriddenDate] datetime NULL,
+{@AuditColumns}
+);'),
+('Data_Upload_Columns','The columns of an uploaded file and the data set field each one feeds', N'CREATE TABLE {[SchemaName]}.{@TableName} (
+{@KeyColumns}
+    [Data_UploadsID] nvarchar(20) NOT NULL,
+    [FilePosition] int NOT NULL,                        -- where the column is in this file (1 = the first)
+    [HeaderText] nvarchar(1000) NULL,                   -- the header as it is in the file, line breaks kept
+    [ColumnKey] varchar(100) NOT NULL,                  -- the header as a column name (letters, digits, _), unique in the file
+    [MaxLength] int NULL,                               -- the longest value in the file
+    [Samples] nvarchar(1000) NULL,                      -- the first few values, one per line
+    [MatchType] varchar(20) NULL,                       -- Matched | Alias | Suggested | New | Mapped (by hand) | Added (a new field)
+    [DataKey] varchar(100) NULL,                        -- the data set field it feeds (DHS_ConfigDataColumnMap.DataKey)
 {@AuditColumns}
 );');
 DECLARE @n sysname, @d varchar(200), @c nvarchar(max);
@@ -108,7 +132,7 @@ GO
 --      Data_Rows_View_Build, Data_Upload) are {[SchemaName]} templates in sql/cfg/code, stored in CodeStore and installed by
 --      sql/shared/install-code.ps1 -Schema CFG -Folder sql/cfg/code (build_cfg.ps1 runs it after this script)
 
-DELETE CFG.Security_Permissions WHERE ProcName = 'Data_Upload' OR (ProcName = 'Notes_Save' AND Command IN ('Data_Uploads', 'Data_Row_Overrides', 'Data_Sets'));
+DELETE CFG.Security_Permissions WHERE ProcName = 'Data_Upload' OR (ProcName = 'Notes_Save' AND Command IN ('Data_Uploads', 'Data_Row_Overrides', 'Data_Rule_Overrides', 'Data_Sets'));
 INSERT INTO CFG.Security_Permissions (ProcName, Command, Requirement, Notes, Modified, ModifiedBy)
 VALUES ('Data_Upload', 'STAGE',    'Write', 'Send an uploaded data file''s lines', GETDATE(), 'System'),
        ('Data_Upload', 'IMPORT',   'Write', 'Import the staged file into the Data Harvester', GETDATE(), 'System'),
@@ -116,8 +140,13 @@ VALUES ('Data_Upload', 'STAGE',    'Write', 'Send an uploaded data file''s lines
        ('Data_Upload', 'BUILD',    'Write', 'Check the data (validation)', GETDATE(), 'System'),
        ('Data_Upload', 'OVERRIDE', 'Write', 'Accept or exclude a row', GETDATE(), 'System'),
        ('Data_Upload', 'LOAD',     'Write', 'Load the checked data into the store', GETDATE(), 'System'),
+       ('Data_Upload', 'OVERRIDERULE', 'Write', 'Accept or reject every row a rule flagged', GETDATE(), 'System'),
+       ('Data_Upload', 'PROFILE',  'Write', 'Record an uploaded file and match its columns to the data set', GETDATE(), 'System'),
+       ('Data_Upload', 'MAPCOLUMNS', 'Write', 'Map a file''s columns to the data set (new fields are added)', GETDATE(), 'System'),
+       ('Data_Upload', 'REJECTFILE', 'Write', 'Reject an uploaded file', GETDATE(), 'System'),
        ('Notes_Save', 'Data_Uploads', 'Write', 'Notes on an uploaded file', GETDATE(), 'System'),
-       ('Notes_Save', 'Data_Row_Overrides', 'Write', 'Notes on an override', GETDATE(), 'System');
+       ('Notes_Save', 'Data_Row_Overrides', 'Write', 'Notes on an override', GETDATE(), 'System'),
+       ('Notes_Save', 'Data_Rule_Overrides', 'Write', 'Notes on a decision for a whole rule', GETDATE(), 'System');
 GO
 
 ---------------------------------------------------------------------------------------------- 6. the scripted import: BULKIMPORT, and drop the tables by their current names

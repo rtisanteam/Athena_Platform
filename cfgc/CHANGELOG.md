@@ -1,5 +1,19 @@
 # CFGC changelog
 
+## 6.11.13.011 (20 November 2026)
+
+**Client data files are imported by column name, not position** (design: `docs/data-import-v2.md`).
+
+- **Excel and CSV.** The portal reads the file itself: `.xlsx`/`.xls` (the first sheet; dates as dd/mm/yyyy) or CSV with any separator (`~ , ; tab |`, detected). Quoted values may hold separators and line breaks, so a header typed on two lines in Excel stays one column. Text that is not UTF-8 is read as Windows-1252, so `€` is no longer `Ç`.
+- **Every column gets a key and keeps its real header.** The key is the header with line breaks removed and anything other than letters and digits as `_` (e.g. `COUNTRY_if_there_are_differing_countries`); the header itself, line breaks included, is kept in the column map (`SourceColumnHeader`). A header that appears twice gets `_Column_N` on the later copy.
+- **Matching.** Each file column is matched to the data set by key, or by an alias (a header mapped to that field by hand before). Fields with Auto-detect = YES also suggest a field with a similar name, for the person to confirm. When every column matches, the file is imported straight away, whatever order the columns are in. Otherwise the mapping screen opens under the upload (and on the Data tab).
+- **The mapping screen** shows each column (header, key, first values, match) and where it goes: an existing field, or a new field with its settings. The first file of a data set builds the column map this way, with the agreed defaults: Load Yes; Stored as = the key; type varchar, as long as the longest value; Duplicate key NO; Load if empty YES; Auto-detect YES. It lists the fields this file does not have and the standard field names the checks use. A file can also be rejected (with a reason).
+- **The options are keywords** (`DHS_Map_*`, via `Portal_Choices`): ForDataHub, data type, de-duplicate, load if empty, auto-detect, match type, column action, row decision, upload status.
+- **Two new checks from the column map.** Load if empty = NO rejects a row with that field empty (`NUL`). De-duplicate = YES fields together identify a record; every copy but the newest is warned as a duplicate (`DUP`).
+- **Row decisions are Include / Exclude** (were Accept / Reject). Excluded rows are kept out of the load. Include all / Exclude all on a rule is kept as one decision per rule (`Data_Rule_Overrides`) and applied in one statement: 63,000 rows take about 2 seconds.
+- **Behind it:** `Data_Upload` 2.0 (PROFILE, MAPCOLUMNS, REJECTFILE; IMPORT from a mapped upload). The rows are sent in the column map's order, so `DHS_ImportFile` (which works by position) always sees the map's own order. New fields get their raw column added. A staged row is blank only when every column is empty (was: when the first column was empty). `Data_Rows_View` shows a standard field a data set does not have as empty instead of failing. Scripts `28` (tables `Data_Upload_Columns`, `Data_Rule_Overrides`; Data_Uploads.FileFormat) and `29` (column map header and aliases, keywords, code page 1252).
+- **Tested on the database** with your new EXN file: 63,387 rows imported, identical to the 13 Nov copies except CUSTOMER NAME, now read correctly (quotes and accented letters). A file with COUNTRY moved to column 5 imported without mapping; a renamed header mapped by hand matched by alias on the next upload. EXN was then reset to a blank column map for the demo.
+
 ## 6.11.13.010 (20 November 2026)
 
 - **Uploads no longer stick at 0%.** The upload button (the file input) was taken off the page as soon as an upload started, which cuts the browser's link to the file, so the read never finished and a 0-byte file was left. It is now only hidden while uploading. Any other failure while uploading is reported instead of leaving the bar showing.

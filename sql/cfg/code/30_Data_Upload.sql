@@ -1,31 +1,40 @@
--- Code: Procedure  Data_Upload  v1.2  A client's data file, from the workbook upload to the Data Harvester store
-/*  STAGE    the portal sends the file's lines (a table-valued parameter, a few large batches) into <raw table>_Temp
-    IMPORT   DHS_ImportFile without BULKIMPORT reads the staged lines; an earlier import of the same file is replaced;
-             the upload is logged in Data_Uploads and every raw row gets a RawRowID
-    MAP      saves changes to the column map (ForDataHub, titles, types ...), then BUILD with the store rebuilt
-    BUILD    DHS_DataStoreBuild (which runs the validation), then the users' overrides are applied again
-    OVERRIDE Accept (load it anyway) | Reject (keep it out, e.g. a warning) | Clear (undo) a row, with a reason
-    OVERRIDERULE  the same for every row a rule flagged (e.g. reject all 3.05 warnings), or Clear them
-    LOAD     DHS_DataStoreLoad: the store is refilled from the raw table, so the file is merged with the others
+-- Code: Procedure  Data_Upload  v2.0  A client's data file, from the workbook upload to the Data Harvester store
+/*  The portal reads the file itself (CSV or Excel) and works by column NAME; DHS_ImportFile still works by position, but
+    the portal always sends the columns in the column map's own order, so the order in the client's file does not matter.
+    PROFILE     records the upload and its columns (header as it is, a unique key, longest value, samples) with the field
+                each matched (by key or by an alias); Mapped when every column matched, otherwise Needs mapping
+    MAPCOLUMNS  for each file column: Map (to an existing field) or Add (a new field in the column map, with its settings);
+                a column mapped by hand to a field with another key becomes an alias of that field, so the next file matches
+    REJECTFILE  the upload is rejected (with a reason); rows it imported earlier are taken out of the raw table
+    STAGE       the portal sends the rows (already in map order, the first line the map keys) into <raw table>_Temp
+    IMPORT      DHS_ImportFile reads the staged lines; an earlier import of the same file is replaced; every raw row gets a RawRowID
+    MAP         saves changes to the column map (ForDataHub, titles, types ...), then BUILD with the store rebuilt
+    BUILD       DHS_DataStoreBuild (which runs the validation), then the users' overrides are applied again
+    OVERRIDE    Include (load it although a check flagged it) | Exclude (keep it out, e.g. a warning) | Clear (undo) a row, with a reason
+    OVERRIDERULE  the same for every row a rule flagged (e.g. exclude all 3.05 warnings), or Clear them
+    LOAD        DHS_DataStoreLoad: the store is refilled from the raw table, so the file is merged with the others
 */
 CREATE OR ALTER PROCEDURE {[SchemaName]}.Data_Upload (
-        @inCmd          varchar(12),                            -- STAGE | IMPORT | MAP | BUILD | OVERRIDE | OVERRIDERULE | LOAD
+        @inCmd          varchar(12),                            -- PROFILE | MAPCOLUMNS | REJECTFILE | STAGE | IMPORT | MAP | BUILD | OVERRIDE | OVERRIDERULE | LOAD
         @inWorkbookID   nvarchar(20)    = null,                 -- the workbook (its organisation's data set is used)
-        @inQuestionID   nvarchar(20)    = null,                 -- IMPORT: the upload question
-        @inLines        {[SchemaName]}.Data_Upload_Lines READONLY,  -- STAGE: the file's lines
+        @inQuestionID   nvarchar(20)    = null,                 -- PROFILE: the upload question
+        @inUploadID     nvarchar(20)    = null,                 -- MAPCOLUMNS, REJECTFILE, IMPORT: the upload (Data_Uploads)
+        @inLines        {[SchemaName]}.Data_Upload_Lines READONLY,  -- STAGE: the lines
         @inAppend       bit             = 0,                    -- STAGE: 0 = the first batch (starts the staging table again)
-        @inFileName     varchar(200)    = null,                 -- IMPORT
-        @inStorageURI   varchar(1000)   = null,                 -- IMPORT: where the file was saved
-        @inDataDate     date            = null,                 -- IMPORT: the date the data relates to (required)
-        @inFileDate     datetime        = null,                 -- IMPORT: the file's own date (last modified)
-        @inPeriodStart  date            = null,                 -- IMPORT (default: the data date)
-        @inPeriodEnd    date            = null,                 -- IMPORT
-        @inJson         nvarchar(max)   = null,                 -- MAP: [{DataKey, ForDataHub, DesiredTitle, DesiredType, DesiredLength, DeDuplicateField, LoadIfNotNULL}]
+        @inFileName     varchar(200)    = null,                 -- PROFILE
+        @inStorageURI   varchar(1000)   = null,                 -- PROFILE: where the file was saved
+        @inFormat       varchar(100)    = null,                 -- PROFILE: how the portal read it
+        @inRows         int             = null,                 -- PROFILE: data rows in the file
+        @inDataDate     date            = null,                 -- PROFILE: the date the data relates to (required)
+        @inFileDate     datetime        = null,                 -- PROFILE: the file's own date (last modified)
+        @inPeriodStart  date            = null,                 -- PROFILE (default: the data date)
+        @inPeriodEnd    date            = null,                 -- PROFILE
+        @inJson         nvarchar(max)   = null,                 -- PROFILE: the columns; MAPCOLUMNS: the decisions; MAP: the map changes
         @inRebuild      bit             = 0,                    -- BUILD: rebuild the store (MAP always does)
         @inRowID        int             = null,                 -- OVERRIDE: RawRowID
-        @inAction       varchar(10)     = null,                 -- OVERRIDE / OVERRIDERULE: Accept | Reject | Clear (Exclude = Reject)
+        @inAction       varchar(10)     = null,                 -- OVERRIDE / OVERRIDERULE: Include | Exclude | Clear (Accept, Reject: the old names)
         @inRuleCode     varchar(20)     = null,                 -- OVERRIDERULE: e.g. 3.05
-        @inReason       nvarchar(500)   = null,                 -- OVERRIDE
+        @inReason       nvarchar(500)   = null,                 -- OVERRIDE, REJECTFILE
         @inBy           varchar(60)     = 'System'
 )
 as
@@ -33,13 +42,17 @@ as
 --[1.0              13/11/26    Rab / Claude    Initial release
 --[1.2              20/11/26    Rab / Claude    data date (required) + file date; organisation and dates passed to DHS_ImportFile;
 --[                                              the column problems kept on the upload; Reject (was Exclude); OVERRIDERULE
+--[2.0              20/11/26    Rab / Claude    columns matched by name: PROFILE, MAPCOLUMNS, REJECTFILE; IMPORT from a mapped upload
+--[                                              row decisions are Include / Exclude (were Accept / Reject)
 set nocount on
 declare @Org nvarchar(20), @OrgName nvarchar(200), @Owner varchar(50), @Type varchar(70), @Sep varchar(1), @Header int,
-        @Raw nvarchar(300), @Temp nvarchar(300), @sql nvarchar(max), @n int, @Now datetime = getdate(), @Msg nvarchar(2000),
+        @Raw nvarchar(300), @Temp nvarchar(300), @RawPlain varchar(100), @ViewPlain varchar(100), @sql nvarchar(max), @n int,
+        @Now datetime = getdate(), @Msg nvarchar(2000), @UploadID nvarchar(20), @Status varchar(20),
         @Active nvarchar(20) = {[SchemaName]}.GETKeywordID('GETID', '/System', 'RecordState', 'Active')
-if @inCmd not in ('STAGE', 'IMPORT', 'MAP', 'BUILD', 'OVERRIDE', 'OVERRIDERULE', 'LOAD') BEGIN raiserror('Use STAGE, IMPORT, MAP, BUILD, OVERRIDE, OVERRIDERULE or LOAD.', 16, 1); return 1; END
-if @inAction = 'Exclude' set @inAction = 'Reject'
+if @inCmd not in ('PROFILE', 'MAPCOLUMNS', 'REJECTFILE', 'STAGE', 'IMPORT', 'MAP', 'BUILD', 'OVERRIDE', 'OVERRIDERULE', 'LOAD')
+BEGIN raiserror('Use PROFILE, MAPCOLUMNS, REJECTFILE, STAGE, IMPORT, MAP, BUILD, OVERRIDE, OVERRIDERULE or LOAD.', 16, 1); return 1; END
 if @inQuestionID is not null and @inWorkbookID is null select @inWorkbookID = WorkbooksID from {[SchemaName]}.Workbooks_Questions where Workbooks_QuestionsID = @inQuestionID
+if @inUploadID is not null and @inWorkbookID is null select @inWorkbookID = WorkbooksID from {[SchemaName]}.Data_Uploads where Data_UploadsID = @inUploadID
 select @Org = w.OrganisationsID, @OrgName = o.oName
 from   {[SchemaName]}.Workbooks w join {[SchemaName]}.Organisations o on o.OrganisationsID = w.OrganisationsID where w.WorkbooksID = @inWorkbookID
 if @Org is null BEGIN raiserror('Workbook not found.', 16, 1); return 1; END
@@ -49,15 +62,151 @@ if {[SchemaName]}.Session_IsPortal() = 1 set @inBy = coalesce(cast(SESSION_CONTE
 
 -- the organisation's data set (made on its first upload: <name>_AR)
 if not exists (select 1 from {[SchemaName]}.Data_Sets where OrganisationsID = @Org) BEGIN
-    if @inCmd <> 'STAGE' BEGIN raiserror('No data has been uploaded for %s yet.', 16, 1, @OrgName); return 1; END
+    if @inCmd not in ('PROFILE', 'STAGE') BEGIN raiserror('No data has been uploaded for %s yet.', 16, 1, @OrgName); return 1; END
     insert into {[SchemaName]}.Data_Sets (StatusID, OrganisationsID, ReportOwner, ReportType, Created, CreatedBy)
     values (@Active, @Org, 'CFGC', concat(left(translate(trim(@OrgName), ' -.&''/', '______'), 60), '_AR'), @Now, @inBy)
 END
 select @Owner = ReportOwner, @Type = ReportType, @Sep = FieldSeparator, @Header = HeaderLine from {[SchemaName]}.Data_Sets where OrganisationsID = @Org
-select @Raw  = concat('{[SchemaName]}.', quotename(concat('DHS_AData_Raw_Data_', @Owner, '_', @Type))),
-       @Temp = concat('{[SchemaName]}.', quotename(concat('DHS_AData_Raw_Data_', @Owner, '_', @Type, '_Temp')))
+select @Raw       = concat('{[SchemaName]}.', quotename(concat('DHS_AData_Raw_Data_', @Owner, '_', @Type))),
+       @Temp      = concat('{[SchemaName]}.', quotename(concat('DHS_AData_Raw_Data_', @Owner, '_', @Type, '_Temp'))),
+       @RawPlain  = concat('{[SchemaName]}.DHS_AData_Raw_Data_', @Owner, '_', @Type),
+       @ViewPlain = concat('{[SchemaName]}.DHS_AllData_Data_View_', @Owner, '_', @Type)
+if @inUploadID is not null BEGIN
+    select @UploadID = Data_UploadsID, @Status = UploadStatus, @inFileName = SourceFileName
+    from   {[SchemaName]}.Data_Uploads where Data_UploadsID = @inUploadID and ReportOwner = @Owner and ReportType = @Type
+    if @UploadID is null BEGIN raiserror('Upload not found.', 16, 1); return 1; END
+END
 
 BEGIN TRY
+if @inCmd = 'PROFILE' BEGIN
+    set @inFileName = nullif(trim(replace(@inFileName, '''', '')), '')
+    if @inFileName is null throw 50000, N'Give the file name.', 1
+    if @inDataDate is null throw 50000, N'Give the data date: the date the data in the file relates to.', 1
+    if isjson(@inJson) <> 1 throw 50000, N'No columns were given.', 1
+    declare @PStart date = isnull(@inPeriodStart, @inDataDate)
+    BEGIN TRAN
+    -- an earlier upload of the same file is replaced (its rows stay in the raw table until this one is imported)
+    delete c from {[SchemaName]}.Data_Upload_Columns c join {[SchemaName]}.Data_Uploads u on u.Data_UploadsID = c.Data_UploadsID
+    where  u.ReportOwner = @Owner and u.ReportType = @Type and u.SourceFileName = @inFileName
+    delete {[SchemaName]}.Data_Uploads where ReportOwner = @Owner and ReportType = @Type and SourceFileName = @inFileName
+    insert into {[SchemaName]}.Data_Uploads (StatusID, OrganisationsID, WorkbooksID, Workbooks_QuestionsID, ReportOwner, ReportType, SourceFileName,
+           StorageURI, FileFormat, DataDate, FileDate, PeriodStart, PeriodEnd, LinesStaged, UploadStatus, UploadedBy, UploadedDate, Created, CreatedBy)
+    values (@Active, @Org, @inWorkbookID, @inQuestionID, @Owner, @Type, @inFileName, @inStorageURI, @inFormat, @inDataDate, @inFileDate,
+            @PStart, isnull(@inPeriodEnd, @PStart), @inRows, 'Profiled', @inBy, @Now, @Now, @inBy)
+    select @UploadID = Data_UploadsID from {[SchemaName]}.Data_Uploads where ReportOwner = @Owner and ReportType = @Type and SourceFileName = @inFileName
+    insert into {[SchemaName]}.Data_Upload_Columns (StatusID, OrganisationsID, Data_UploadsID, FilePosition, HeaderText, ColumnKey, MaxLength, Samples,
+           MatchType, DataKey, Created, CreatedBy)
+    select @Active, @Org, @UploadID, j.Position, j.Header, j.ColumnKey, j.MaxLength, j.Samples, j.MatchType,
+           case when j.MatchType in ('Matched', 'Alias', 'Suggested') then nullif(j.DataKey, '') end, @Now, @inBy
+    from   openjson(@inJson) with (Position int, Header nvarchar(1000), ColumnKey varchar(100) '$.Key', MaxLength int, Samples nvarchar(1000),
+                                  MatchType varchar(20), DataKey varchar(100)) j
+    -- a matched field must exist, and feed only one column
+    update c set MatchType = 'New', DataKey = null
+    from   {[SchemaName]}.Data_Upload_Columns c
+    where  c.Data_UploadsID = @UploadID and c.DataKey is not null
+    and   (not exists (select 1 from {[SchemaName]}.DHS_ConfigDataColumnMap m where m.ReportOwner = @Owner and m.ReportType = @Type
+                       and m.ColumnType = 'Report' and m.DataKey = c.DataKey)
+           or exists (select 1 from {[SchemaName]}.Data_Upload_Columns x where x.Data_UploadsID = @UploadID and x.DataKey = c.DataKey and x.FilePosition < c.FilePosition))
+    select @n = count(*) from {[SchemaName]}.Data_Upload_Columns where Data_UploadsID = @UploadID and MatchType not in ('Matched', 'Alias')
+    update {[SchemaName]}.Data_Uploads
+    set    UploadStatus = case when @n = 0 then 'Mapped' else 'Needs mapping' end,
+           Message = case when @n = 0 then null
+                          when not exists (select 1 from {[SchemaName]}.DHS_ConfigDataColumnMap where ReportOwner = @Owner and ReportType = @Type and ColumnType = 'Report')
+                          then N'The first file for this data set: check the proposed column map, then save it to import the file.'
+                          else concat(@n, N' column(s) did not match the data set by name: map them, then import.') end
+    where  Data_UploadsID = @UploadID
+    COMMIT
+    select * from {[SchemaName]}.Portal_Data_Uploads where Data_UploadsID = @UploadID
+    return 0
+END
+
+if @inCmd = 'MAPCOLUMNS' BEGIN
+    if @UploadID is null throw 50000, N'Give the upload.', 1
+    if @Status = 'Rejected' throw 50000, N'This upload was rejected: upload the file again.', 1
+    if isjson(@inJson) <> 1 throw 50000, N'No decisions were given.', 1
+    declare @Dec table (Position int primary key, Act varchar(10), DataKey varchar(100), ForDataHub bit, DesiredTitle varchar(100), DeDuplicateField varchar(50),
+                        DesiredType varchar(10), DesiredLength int, LoadIfNotNULL varchar(10), ForHubAutoDetect varchar(50), NewKey varchar(100), Num int)
+    insert @Dec (Position, Act, DataKey, ForDataHub, DesiredTitle, DeDuplicateField, DesiredType, DesiredLength, LoadIfNotNULL, ForHubAutoDetect)
+    select Position, Act, nullif(trim(DataKey), ''), ForDataHub, nullif(trim(DesiredTitle), ''), upper(isnull(nullif(trim(DeDuplicateField), ''), 'NO')),
+           lower(isnull(nullif(trim(DesiredType), ''), 'varchar')), DesiredLength, upper(isnull(nullif(trim(LoadIfNotNULL), ''), 'YES')),
+           upper(isnull(nullif(trim(ForHubAutoDetect), ''), 'YES'))
+    from   openjson(@inJson) with (Position int, Act varchar(10) '$.Action', DataKey varchar(100), ForDataHub bit, DesiredTitle varchar(100),
+                                  DeDuplicateField varchar(50), DesiredType varchar(10), DesiredLength int, LoadIfNotNULL varchar(10), ForHubAutoDetect varchar(50))
+    -- every column of the file, each mapped or added
+    if exists (select 1 from {[SchemaName]}.Data_Upload_Columns c where c.Data_UploadsID = @UploadID and not exists (select 1 from @Dec d where d.Position = c.FilePosition))
+       or exists (select 1 from @Dec where isnull(Act, '') not in ('Map', 'Add'))
+        throw 50000, N'Map each column of the file to a field, or add it as a new field.', 1
+    if exists (select 1 from @Dec d where not exists (select 1 from {[SchemaName]}.Data_Upload_Columns c where c.Data_UploadsID = @UploadID and c.FilePosition = d.Position))
+        throw 50000, N'A column is not in this upload.', 1
+    if exists (select 1 from @Dec d where d.Act = 'Map' and not exists (select 1 from {[SchemaName]}.DHS_ConfigDataColumnMap m
+               where m.ReportOwner = @Owner and m.ReportType = @Type and m.ColumnType = 'Report' and m.DataKey = d.DataKey))
+        throw 50000, N'A column is mapped to a field this data set does not have.', 1
+    select @Msg = string_agg(cast(f.DesiredTitle as nvarchar(max)), ', ')
+    from  (select m.DesiredTitle from @Dec d join {[SchemaName]}.DHS_ConfigDataColumnMap m on m.DataKey = d.DataKey and m.ReportOwner = @Owner and m.ReportType = @Type
+           where d.Act = 'Map' group by m.DesiredTitle having count(*) > 1) f
+    if @Msg is not null BEGIN set @Msg = concat(N'Two columns of the file are mapped to the same field: ', @Msg, N'.'); throw 50000, @Msg, 1; END
+    if exists (select 1 from @Dec where Act = 'Add' and (DesiredTitle is null or DesiredTitle like '%[^A-Za-z0-9_]%' or DesiredTitle like '[0-9]%'))
+        throw 50000, N'Give each new field a name of letters, digits and _ only (not starting with a digit).', 1
+    if exists (select 1 from @Dec where Act = 'Add' and DesiredType not in ('varchar', 'int', 'real', 'money', 'datetime', 'date'))
+        throw 50000, N'Use a type of varchar, int, real, money, datetime or date.', 1
+    if exists (select 1 from @Dec where Act = 'Add' and DesiredType = 'varchar' and isnull(DesiredLength, 0) not between 1 and 8000)
+        throw 50000, N'Give each new text (varchar) field a length from 1 to 8000.', 1
+    select @Msg = string_agg(cast(t as nvarchar(max)), ', ')
+    from  (select t from (select t = DesiredTitle from {[SchemaName]}.DHS_ConfigDataColumnMap where ReportOwner = @Owner and ReportType = @Type
+                          union all select DesiredTitle from @Dec where Act = 'Add') x group by t having count(*) > 1) d
+    if @Msg is not null BEGIN set @Msg = concat(N'These names are used by more than one field: ', @Msg, N'. Give each new field its own name.'); throw 50000, @Msg, 1; END
+
+    BEGIN TRAN
+    declare @Next int
+    select @Next = isnull(max(SourceColumnNumber), 0) from {[SchemaName]}.DHS_ConfigDataColumnMap where ReportOwner = @Owner and ReportType = @Type and ColumnType = 'Report'
+    ;with a as (select Position, n = @Next + row_number() over (order by Position) from @Dec where Act = 'Add')
+    update d set Num = a.n, NewKey = concat(@Owner, '_', @Type, '_C', format(a.n, '00000')) from @Dec d join a on a.Position = d.Position
+    insert into {[SchemaName]}.DHS_ConfigDataColumnMap (ColumnType, ReportOwner, ReportType, ReportScope, SourceFileName, SourcePeriodStart, SourcePeriodEnd,
+           SourceTable, SourceView, DataKey, SourceColumnNumber, SourceColumnName, SourceColumnHeader, SourceColumnType, SourceColumnLength, DHRAWColumnName,
+           DHColumnName, ForDataHub, DesiredTitle, DeDuplicateField, DesiredType, DesiredLength, LoadIfNotNULL, ForHubAutoDetect)
+    select 'Report', @Owner, @Type, 'ALL', @inFileName, u.PeriodStart, u.PeriodEnd, @RawPlain, @ViewPlain, d.NewKey, d.Num, c.ColumnKey, c.HeaderText,
+           'Char', 8000, concat('C', format(d.Num, '00000')), null, isnull(d.ForDataHub, 1), d.DesiredTitle, d.DeDuplicateField, d.DesiredType,
+           case when d.DesiredType = 'varchar' then d.DesiredLength else 0 end, d.LoadIfNotNULL, d.ForHubAutoDetect
+    from   @Dec d
+    join   {[SchemaName]}.Data_Upload_Columns c on c.Data_UploadsID = @UploadID and c.FilePosition = d.Position
+    join   {[SchemaName]}.Data_Uploads u on u.Data_UploadsID = @UploadID
+    where  d.Act = 'Add'
+    order  by d.Num
+    update c set DataKey = isnull(d.NewKey, d.DataKey),
+                 MatchType = case when d.Act = 'Add' then 'Added'
+                                  when d.DataKey = c.DataKey and c.MatchType in ('Matched', 'Alias') then c.MatchType else 'Mapped' end,
+                 Modified = @Now, ModifiedBy = @inBy
+    from   {[SchemaName]}.Data_Upload_Columns c join @Dec d on d.Position = c.FilePosition
+    where  c.Data_UploadsID = @UploadID
+    -- a column mapped by hand: its key becomes an alias of the field, so the next file with this header matches by itself
+    update m set SourceColumnAliases = concat_ws('|', nullif(m.SourceColumnAliases, ''), c.ColumnKey)
+    from   {[SchemaName]}.DHS_ConfigDataColumnMap m
+    join   {[SchemaName]}.Data_Upload_Columns c on c.DataKey = m.DataKey and c.Data_UploadsID = @UploadID
+    where  m.ReportOwner = @Owner and m.ReportType = @Type and c.MatchType = 'Mapped' and c.ColumnKey <> m.SourceColumnName
+    and    charindex(concat('|', c.ColumnKey, '|'), concat('|', isnull(m.SourceColumnAliases, ''), '|')) = 0
+    update {[SchemaName]}.Data_Uploads set UploadStatus = 'Mapped', Message = null, Modified = @Now, ModifiedBy = @inBy where Data_UploadsID = @UploadID
+    COMMIT
+    select * from {[SchemaName]}.Portal_Data_Uploads where Data_UploadsID = @UploadID
+    return 0
+END
+
+if @inCmd = 'REJECTFILE' BEGIN
+    if @UploadID is null throw 50000, N'Give the upload.', 1
+    if nullif(trim(@inReason), '') is null throw 50000, N'Give a reason.', 1
+    BEGIN TRAN
+    if object_id(@Raw) is not null BEGIN
+        set @sql = concat('delete ', @Raw, ' where SourceFileName = @f')
+        exec sp_executesql @sql, N'@f varchar(200)', @f = @inFileName
+    END
+    delete {[SchemaName]}.Data_Row_Overrides where ReportOwner = @Owner and ReportType = @Type and SourceFileName = @inFileName
+    update {[SchemaName]}.Data_Uploads set UploadStatus = 'Rejected', RowsImported = 0, Message = left(concat(N'Rejected by ', @inBy, N': ', trim(@inReason)), 2000),
+           Modified = @Now, ModifiedBy = @inBy
+    where  Data_UploadsID = @UploadID
+    COMMIT
+    select * from {[SchemaName]}.Portal_Data_Uploads where Data_UploadsID = @UploadID
+    return 0
+END
+
 if @inCmd = 'STAGE' BEGIN
     if @inAppend = 0 or object_id(@Temp) is null BEGIN
         set @sql = concat('drop table if exists ', @Temp, '; create table ', @Temp, ' (LineNumber int not null primary key, LineText varchar(max) null);')
@@ -70,27 +219,29 @@ if @inCmd = 'STAGE' BEGIN
 END
 
 if @inCmd = 'IMPORT' BEGIN
-    set @inFileName = nullif(trim(replace(@inFileName, '''', '')), '')
-    if @inFileName is null throw 50000, N'Give the file name.', 1
-    if @inDataDate is null throw 50000, N'Give the data date: the date the data in the file relates to.', 1
-    if object_id(@Temp) is null throw 50000, N'The file''s lines have not been sent yet (STAGE).', 1
-    set @sql = concat('select @c = count(*) from ', @Temp)
-    exec sp_executesql @sql, N'@c int output', @c = @n output
-    declare @Start date = isnull(@inPeriodStart, @inDataDate)
-    declare @End date = isnull(@inPeriodEnd, @Start)
-    declare @ImportStarted datetime = getdate()
-    -- the upload's log row (an earlier upload of the same file is replaced)
-    delete {[SchemaName]}.Data_Uploads where ReportOwner = @Owner and ReportType = @Type and SourceFileName = @inFileName
-    insert into {[SchemaName]}.Data_Uploads (StatusID, OrganisationsID, WorkbooksID, Workbooks_QuestionsID, ReportOwner, ReportType, SourceFileName,
-           StorageURI, DataDate, FileDate, PeriodStart, PeriodEnd, LinesStaged, UploadStatus, UploadedBy, UploadedDate, Created, CreatedBy)
-    values (@Active, @Org, @inWorkbookID, @inQuestionID, @Owner, @Type, @inFileName, @inStorageURI, @inDataDate, @inFileDate, @Start, @End, @n,
-            'Staged', @inBy, @Now, @Now, @inBy)
+    if @UploadID is null throw 50000, N'Give the upload.', 1
+    if @Status in ('Profiled', 'Needs mapping') throw 50000, N'Map the columns of the file first.', 1
+    if @Status = 'Rejected' throw 50000, N'This upload was rejected: upload the file again.', 1
+    if object_id(@Temp) is null throw 50000, N'The rows of the file have not been sent yet (STAGE).', 1
+    declare @DataDate date, @FileDate datetime, @Start date, @End date, @ImportStarted datetime = getdate()
+    select @DataDate = DataDate, @FileDate = FileDate, @Start = PeriodStart, @End = PeriodEnd from {[SchemaName]}.Data_Uploads where Data_UploadsID = @UploadID
+    -- fields added to the column map since the raw table was made get their raw column first (DHS_ImportFile only adds
+    -- columns it finds beyond the end of the map)
+    if object_id(@Raw) is not null BEGIN
+        select @sql = string_agg(cast(concat('alter table ', @Raw, ' add ', quotename(DHRAWColumnName), ' varchar(max) null;') as nvarchar(max)), ' ')
+        from   {[SchemaName]}.DHS_ConfigDataColumnMap
+        where  ReportOwner = @Owner and ReportType = @Type and ColumnType = 'Report' and col_length(@Raw, DHRAWColumnName) is null
+        if @sql is not null exec (@sql)
+    END
+    update {[SchemaName]}.Data_Uploads set UploadStatus = 'Staged', Message = null, ColumnIssues = null, Modified = @Now, ModifiedBy = @inBy where Data_UploadsID = @UploadID
 
+    -- the portal staged the rows in the map order, separated by char(31), with the map keys as the first line
+    declare @StageSep varchar(1) = char(31)
     exec {[SchemaName]}.DHS_ImportFile @inFileName = @inFileName, @inReportOwner = @Owner, @inReportType = @Type, @inReportScope = 'ALL',
-         @inPeriodStart = @Start, @inPeriodEnd = @End, @inFieldsep = @Sep, @inDataHeaderLine = @Header,
-         @inOrganisationID = @Org, @inOrganisationName = @OrgName, @inDataDate = @inDataDate, @inFileDate = @inFileDate
+         @inPeriodStart = @Start, @inPeriodEnd = @End, @inFieldsep = @StageSep, @inDataHeaderLine = 1,
+         @inOrganisationID = @Org, @inOrganisationName = @OrgName, @inDataDate = @DataDate, @inFileDate = @FileDate
 
-    -- the column problems the import found (each mismatch and each missing column), for the screen
+    -- any column problems the import still found (it should find none: the portal sends the map order)
     declare @Issues nvarchar(max)
     select @Issues = string_agg(cast(MsgText as nvarchar(max)), char(10)) within group (order by MsgDate)
     from  (select distinct MsgDate, MsgText = trim(replace(replace(MsgText, '*** File and DB Check - ', ''), '  ', ' '))
@@ -113,11 +264,11 @@ if @inCmd = 'IMPORT' BEGIN
     update {[SchemaName]}.Data_Uploads set RowsImported = @n, UploadStatus = case when @n > 0 then 'Imported' else 'Failed' end,
            ColumnIssues = @Issues,
            Message = case when @n > 0 then null
-                          when @Issues is not null then N'The file''s columns do not match this data set''s column map, so nothing was imported.'
+                          when @Issues is not null then N'The rows did not line up with the column map, so nothing was imported.'
                           else N'No rows were imported: see the Data Harvester event log (DHS_LogEvents).' end,
            Modified = @Now, ModifiedBy = @inBy
-    where  ReportOwner = @Owner and ReportType = @Type and SourceFileName = @inFileName
-    select * from {[SchemaName]}.Portal_Data_Uploads where ReportType = @Type and SourceFileName = @inFileName
+    where  Data_UploadsID = @UploadID
+    select * from {[SchemaName]}.Portal_Data_Uploads where Data_UploadsID = @UploadID
     return 0
 END
 
@@ -125,15 +276,31 @@ if @inCmd = 'MAP' BEGIN
     if isjson(@inJson) <> 1 throw 50000, N'No column map changes were given.', 1
     BEGIN TRAN
     update m set ForDataHub = j.ForDataHub, DesiredTitle = nullif(trim(j.DesiredTitle), ''), DesiredType = nullif(trim(j.DesiredType), ''),
-                 DesiredLength = j.DesiredLength, DeDuplicateField = nullif(trim(j.DeDuplicateField), ''), LoadIfNotNULL = nullif(trim(j.LoadIfNotNULL), '')
+                 DesiredLength = j.DesiredLength, DeDuplicateField = nullif(trim(j.DeDuplicateField), ''), LoadIfNotNULL = nullif(trim(j.LoadIfNotNULL), ''),
+                 ForHubAutoDetect = isnull(nullif(trim(j.ForHubAutoDetect), ''), m.ForHubAutoDetect)
     from   {[SchemaName]}.DHS_ConfigDataColumnMap m
     join   openjson(@inJson) with (DataKey varchar(200), ForDataHub int, DesiredTitle varchar(100), DesiredType varchar(50), DesiredLength int,
-                                  DeDuplicateField varchar(10), LoadIfNotNULL varchar(10)) j on j.DataKey collate database_default = m.DataKey
+                                  DeDuplicateField varchar(10), LoadIfNotNULL varchar(10), ForHubAutoDetect varchar(50)) j on j.DataKey collate database_default = m.DataKey
     where  m.ReportOwner = @Owner and m.ReportType = @Type and isnull(m.ColumnType, '') <> 'System'
     COMMIT
     set @inRebuild = 1
     set @inCmd = 'BUILD'
 END
+
+-- a user decision on a row: Include (load it although a check flagged it) or Exclude (keep it out); Accept / Reject are the old names
+if @inAction in ('Accept', 'Accepted') set @inAction = 'Include'
+if @inAction in ('Reject', 'Rejected') set @inAction = 'Exclude'
+
+-- a decision on a whole rule (Data_Rule_Overrides: one row per rule, not one per data row) applied to the rows it covers:
+-- Exclude takes the rows the rule warned about, Include the rows it rejected. The text added to DataValidation,
+-- "; [Excluded: all <rule>, by <who>] <reason>", is how Clear finds the rows again and restores them.
+declare @RuleApply nvarchar(max) = concat(
+    'update r set DataValidationStatus = case a.OverrideAction when ''Include'' then ''Included'' else ''Excluded'' end,',
+    ' DataValidation = left(concat(nullif(trim(trailing ''; '' from r.DataValidation), ''''), ''; ['', case a.OverrideAction when ''Include'' then ''Included'' else ''Excluded'' end,',
+    ' '': all '', a.RuleCode, '', by '', a.OverriddenBy, ''] '', a.Reason), 2000)',
+    ' from ', @Raw, ' r join {[SchemaName]}.Data_Rule_Overrides a on charindex(concat(''['', a.RuleCode, '']''), r.DataValidation) > 0',
+    '  and r.DataValidationStatus = case a.OverrideAction when ''Exclude'' then ''Warned'' else ''Rejected'' end',
+    ' where a.ReportOwner = @o and a.ReportType = @t and (@code is null or a.RuleCode = @code); set @n = @@rowcount;')
 
 if @inCmd = 'BUILD' BEGIN
     if object_id(@Raw) is null throw 50000, N'Upload a file first: there is no data to check.', 1
@@ -141,13 +308,16 @@ if @inCmd = 'BUILD' BEGIN
     exec {[SchemaName]}.DHS_DataStoreBuild @inReportOwner = @Owner, @inReportType = @Type, @inReportScope = 'ALL', @inCommand = @BuildCmd
     -- the users' decisions on rows, kept across checks
     if col_length(@Raw, 'RawRowID') is not null and exists (select 1 from {[SchemaName]}.Data_Row_Overrides where ReportOwner = @Owner and ReportType = @Type) BEGIN
-        set @sql = concat('update r set DataValidationStatus = case o.OverrideAction when ''Accept'' then ''Accepted'' else ''Rejected'' end,',
+        set @sql = concat('update r set DataValidationStatus = case o.OverrideAction when ''Include'' then ''Included'' else ''Excluded'' end,',
                    ' DataValidation = left(concat(nullif(trim(trailing ''; '' from r.DataValidation), ''''), case when nullif(trim(trailing ''; '' from r.DataValidation), '''') is null then '''' else ''; '' end, ''['',',
-                   ' case o.OverrideAction when ''Accept'' then ''Accepted'' else ''Rejected'' end, '' by '', o.OverriddenBy, ''] '', o.Reason), 2000)',
+                   ' case o.OverrideAction when ''Include'' then ''Included'' else ''Excluded'' end, '' by '', o.OverriddenBy, ''] '', o.Reason), 2000)',
                    ' from ', @Raw, ' r join {[SchemaName]}.Data_Row_Overrides o on o.RawRowID = r.RawRowID and o.SourceFileName = r.SourceFileName',
                    ' where o.ReportOwner = @o and o.ReportType = @t')
         exec sp_executesql @sql, N'@o varchar(50), @t varchar(70)', @o = @Owner, @t = @Type
     END
+    -- then the decisions on whole rules (rows a user decided one by one are already Included / Excluded, so left alone)
+    if col_length(@Raw, 'RawRowID') is not null
+        exec sp_executesql @RuleApply, N'@o varchar(50), @t varchar(70), @code varchar(20), @n int output', @o = @Owner, @t = @Type, @code = null, @n = @n output
     exec {[SchemaName]}.Data_Rows_View_Build
     update {[SchemaName]}.Data_Uploads set UploadStatus = 'Checked', Modified = @Now, ModifiedBy = @inBy
     where  ReportOwner = @Owner and ReportType = @Type and UploadStatus in ('Imported', 'Checked', 'Loaded')
@@ -156,16 +326,20 @@ if @inCmd = 'BUILD' BEGIN
 END
 
 if @inCmd = 'OVERRIDE' BEGIN
-    if isnull(@inAction, '') not in ('Accept', 'Reject', 'Clear') throw 50000, N'Use Accept, Reject or Clear.', 1
-    if col_length(@Raw, 'RawRowID') is null throw 50000, N'Rows can be overridden once a file has been uploaded here.', 1
+    if isnull(@inAction, '') not in ('Include', 'Exclude', 'Clear') throw 50000, N'Use Include, Exclude or Clear.', 1
+    if col_length(@Raw, 'RawRowID') is null throw 50000, N'Rows can be included or excluded once a file has been uploaded here.', 1
     declare @File varchar(200), @St varchar(10), @Val varchar(2000)
     set @sql = concat('select @f = SourceFileName, @s = DataValidationStatus, @v = DataValidation from ', @Raw, ' where RawRowID = @id')
     exec sp_executesql @sql, N'@id int, @f varchar(200) output, @s varchar(10) output, @v varchar(2000) output',
          @id = @inRowID, @f = @File output, @s = @St output, @v = @Val output
     if @File is null throw 50000, N'Row not found.', 1
     if @inAction <> 'Clear' and nullif(trim(@inReason), '') is null throw 50000, N'Give a reason.', 1
+    -- a row decided by a decision on its whole rule: its own result is what came before that decision
+    declare @RuleMark int = charindex(concat('; [', @St, ': all '), @Val)
+    if @St in ('Included', 'Excluded') and @RuleMark > 0
+        select @Val = nullif(left(@Val, @RuleMark - 1), ''), @St = case @St when 'Excluded' then 'Warned' else 'Rejected' end
     BEGIN TRAN
-    -- the row's own validation result, from before any override
+    -- the row's own validation result, from before any decision
     select @St = OriginalStatus, @Val = OriginalValidation
     from   {[SchemaName]}.Data_Row_Overrides where ReportOwner = @Owner and ReportType = @Type and SourceFileName = @File and RawRowID = @inRowID
     delete {[SchemaName]}.Data_Row_Overrides where ReportOwner = @Owner and ReportType = @Type and SourceFileName = @File and RawRowID = @inRowID
@@ -175,8 +349,8 @@ if @inCmd = 'OVERRIDE' BEGIN
         insert into {[SchemaName]}.Data_Row_Overrides (StatusID, OrganisationsID, ReportOwner, ReportType, SourceFileName, RawRowID, OverrideAction, Reason,
                OriginalStatus, OriginalValidation, OverriddenBy, OverriddenDate, Created, CreatedBy)
         values (@Active, @Org, @Owner, @Type, @File, @inRowID, @inAction, trim(@inReason), @St, @Val, @inBy, @Now, @Now, @inBy)
-        set @sql = concat('update ', @Raw, ' set DataValidationStatus = case @a when ''Accept'' then ''Accepted'' else ''Rejected'' end,',
-                   ' DataValidation = left(concat(nullif(trim(trailing ''; '' from @v), ''''), case when nullif(trim(trailing ''; '' from @v), '''') is null then '''' else ''; '' end, ''['', case @a when ''Accept'' then ''Accepted'' else ''Rejected'' end,',
+        set @sql = concat('update ', @Raw, ' set DataValidationStatus = case @a when ''Include'' then ''Included'' else ''Excluded'' end,',
+                   ' DataValidation = left(concat(nullif(trim(trailing ''; '' from @v), ''''), case when nullif(trim(trailing ''; '' from @v), '''') is null then '''' else ''; '' end, ''['', case @a when ''Include'' then ''Included'' else ''Excluded'' end,',
                    ' '' by '', @by, ''] '', @r), 2000) where RawRowID = @id')
     END
     exec sp_executesql @sql, N'@id int, @s varchar(10), @v varchar(2000), @a varchar(10), @by varchar(60), @r nvarchar(500)',
@@ -187,45 +361,35 @@ if @inCmd = 'OVERRIDE' BEGIN
 END
 
 if @inCmd = 'OVERRIDERULE' BEGIN
-    -- every row one rule flagged: Reject (e.g. all its warnings), Accept (e.g. all its rejections) or Clear the decisions made this way
-    if isnull(@inAction, '') not in ('Accept', 'Reject', 'Clear') throw 50000, N'Use Accept, Reject or Clear.', 1
+    -- a decision on every row one rule flagged, kept as ONE row (Data_Rule_Overrides) and applied in one statement:
+    -- Exclude = the rows it warned about are kept out; Include = the rows it rejected are loaded; Clear = undo
+    if isnull(@inAction, '') not in ('Include', 'Exclude', 'Clear') throw 50000, N'Use Include, Exclude or Clear.', 1
     if nullif(trim(@inRuleCode), '') is null throw 50000, N'Give the rule (e.g. 3.05).', 1
-    if col_length(@Raw, 'RawRowID') is null throw 50000, N'Rows can be overridden once a file has been uploaded here.', 1
+    if col_length(@Raw, 'RawRowID') is null throw 50000, N'Rows can be included or excluded once a file has been uploaded here.', 1
     if @inAction <> 'Clear' and nullif(trim(@inReason), '') is null throw 50000, N'Give a reason.', 1
-    declare @Tag varchar(30) = concat('[', trim(@inRuleCode), ']'), @Done int
+    set @inRuleCode = trim(@inRuleCode)
+    declare @Done int = 0, @Undone int = 0
     BEGIN TRAN
-    if @inAction = 'Clear' BEGIN
-        set @sql = concat('update r set DataValidationStatus = o.OriginalStatus, DataValidation = o.OriginalValidation from ', @Raw, ' r',
-                   ' join {[SchemaName]}.Data_Row_Overrides o on o.RawRowID = r.RawRowID and o.SourceFileName = r.SourceFileName',
-                   ' where o.ReportOwner = @o and o.ReportType = @t and charindex(@tag, o.OriginalValidation) > 0')
-        exec sp_executesql @sql, N'@o varchar(50), @t varchar(70), @tag varchar(30)', @o = @Owner, @t = @Type, @tag = @Tag
-        delete {[SchemaName]}.Data_Row_Overrides where ReportOwner = @Owner and ReportType = @Type and charindex(@Tag, OriginalValidation) > 0
-        set @Done = @@rowcount
-    END
-    ELSE BEGIN
-        -- Reject takes the rows the rule warned about; Accept the rows it rejected (rows already decided are left as they are)
-        set @sql = concat('insert into {[SchemaName]}.Data_Row_Overrides (StatusID, OrganisationsID, ReportOwner, ReportType, SourceFileName, RawRowID,',
-                   ' OverrideAction, Reason, OriginalStatus, OriginalValidation, OverriddenBy, OverriddenDate, Created, CreatedBy)',
-                   ' select @act, @org, @o, @t, r.SourceFileName, r.RawRowID, @a, @r, r.DataValidationStatus, r.DataValidation, @by, @now, @now, @by',
-                   ' from ', @Raw, ' r where charindex(@tag, r.DataValidation) > 0',
-                   ' and r.DataValidationStatus = case @a when ''Reject'' then ''Warned'' else ''Rejected'' end',
-                   ' and not exists (select 1 from {[SchemaName]}.Data_Row_Overrides x where x.ReportOwner = @o and x.ReportType = @t',
-                   ' and x.SourceFileName = r.SourceFileName and x.RawRowID = r.RawRowID);',
-                   ' select @n = @@rowcount;',
-                   ' update r set DataValidationStatus = case @a when ''Accept'' then ''Accepted'' else ''Rejected'' end,',
-                   ' DataValidation = left(concat(nullif(trim(trailing ''; '' from o.OriginalValidation), ''''), ''; ['', case @a when ''Accept'' then ''Accepted'' else ''Rejected'' end,',
-                   ' '' by '', @by, ''] '', @r), 2000)',
-                   ' from ', @Raw, ' r join {[SchemaName]}.Data_Row_Overrides o on o.RawRowID = r.RawRowID and o.SourceFileName = r.SourceFileName',
-                   ' where o.ReportOwner = @o and o.ReportType = @t and o.OverriddenDate = @now and o.OverrideAction = @a and charindex(@tag, o.OriginalValidation) > 0')
-        exec sp_executesql @sql, N'@act nvarchar(20), @org nvarchar(20), @o varchar(50), @t varchar(70), @a varchar(10), @r nvarchar(500), @by varchar(60), @now datetime, @tag varchar(30), @n int output',
-             @act = @Active, @org = @Org, @o = @Owner, @t = @Type, @a = @inAction, @r = @inReason, @by = @inBy, @now = @Now, @tag = @Tag, @n = @Done output
+    -- first undo any earlier decision on this rule: its rows go back to what the check found
+    set @sql = concat('update r set DataValidationStatus = case r.DataValidationStatus when ''Excluded'' then ''Warned'' else ''Rejected'' end,',
+               ' DataValidation = nullif(left(r.DataValidation, p.At - 1), '''')',
+               ' from ', @Raw, ' r cross apply (select At = charindex(concat(''; ['', r.DataValidationStatus, '': all '', @code, '', by ''), r.DataValidation)) p',
+               ' where r.DataValidationStatus in (''Included'', ''Excluded'') and p.At > 0; set @n = @@rowcount;')
+    exec sp_executesql @sql, N'@code varchar(20), @n int output', @code = @inRuleCode, @n = @Undone output
+    delete {[SchemaName]}.Data_Rule_Overrides where ReportOwner = @Owner and ReportType = @Type and RuleCode = @inRuleCode
+    if @inAction <> 'Clear' BEGIN
+        insert into {[SchemaName]}.Data_Rule_Overrides (StatusID, OrganisationsID, ReportOwner, ReportType, RuleCode, OverrideAction, Reason,
+               OverriddenBy, OverriddenDate, Created, CreatedBy)
+        values (@Active, @Org, @Owner, @Type, @inRuleCode, @inAction, trim(@inReason), @inBy, @Now, @Now, @inBy)
+        exec sp_executesql @RuleApply, N'@o varchar(50), @t varchar(70), @code varchar(20), @n int output', @o = @Owner, @t = @Type, @code = @inRuleCode, @n = @Done output
     END
     COMMIT
-    select RuleCode = @inRuleCode, Action = @inAction, Rows = @Done
+    select RuleCode = @inRuleCode, Action = @inAction, Rows = case when @inAction = 'Clear' then @Undone else @Done end
     return 0
 END
 
-if @inCmd = 'LOAD' BEGIN    if object_id(@Raw) is null throw 50000, N'Upload a file first: there is no data to load.', 1
+if @inCmd = 'LOAD' BEGIN
+    if object_id(@Raw) is null throw 50000, N'Upload a file first: there is no data to load.', 1
     if object_id(concat('{[SchemaName]}.DHS_AData_Store_', @Owner, '_', @Type)) is null
         exec {[SchemaName]}.DHS_DataStoreBuild @inReportOwner = @Owner, @inReportType = @Type, @inReportScope = 'ALL'
     exec {[SchemaName]}.DHS_DataStoreLoad @inReportOwner = @Owner, @inReportType = @Type, @inReportScope = 'ALL'
@@ -239,8 +403,8 @@ END TRY
 BEGIN CATCH
     if @@TRANCOUNT > 0 ROLLBACK;
     set @Msg = error_message()
-    if @inCmd = 'IMPORT' and @inFileName is not null
+    if @inCmd = 'IMPORT' and @UploadID is not null
         update {[SchemaName]}.Data_Uploads set UploadStatus = 'Failed', Message = left(@Msg, 2000), Modified = @Now, ModifiedBy = @inBy
-        where  ReportOwner = @Owner and ReportType = @Type and SourceFileName = @inFileName;
+        where  Data_UploadsID = @UploadID;
     THROW;
 END CATCH

@@ -409,6 +409,8 @@ public sealed class DataUploadRow
     public string? ReportType { get; set; }
     public string? SourceFileName { get; set; }
     public string? StorageURI { get; set; }
+    public string? FileFormat { get; set; }
+    public string? Workbooks_QuestionsID { get; set; }
     public DateTime? DataDate { get; set; }
     public DateTime? FileDate { get; set; }
     public string? ColumnIssues { get; set; }
@@ -436,9 +438,27 @@ public sealed class ColumnMapRow
     public int? DesiredLength { get; set; }
     public string? DeDuplicateField { get; set; }
     public string? LoadIfNotNULL { get; set; }
+    public string? ForHubAutoDetect { get; set; }
+    public string? SourceColumnHeader { get; set; }
+    public string? SourceColumnAliases { get; set; }
     public bool IsSystem { get; set; }
     public bool Load { get => ForDataHub == 1; set => ForDataHub = value ? 1 : 0; }
     public ColumnMapRow Copy() => (ColumnMapRow)MemberwiseClone();
+}
+
+/// <summary>A column of an uploaded file (Portal_Data_Upload_Columns) and the field it feeds.</summary>
+public sealed class UploadColumnRow
+{
+    public string? Data_UploadsID { get; set; }
+    public int FilePosition { get; set; }
+    public string? HeaderText { get; set; }
+    public string? ColumnKey { get; set; }
+    public int? MaxLength { get; set; }
+    public string? Samples { get; set; }
+    public string? MatchType { get; set; }
+    public string? DataKey { get; set; }
+    public string? FieldTitle { get; set; }
+    public int? FieldNumber { get; set; }
 }
 
 public sealed class DataLoadRow
