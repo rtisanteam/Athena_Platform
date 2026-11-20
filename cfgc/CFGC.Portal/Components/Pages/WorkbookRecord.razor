@@ -106,7 +106,7 @@ else
                 {
                     <MudPaper Outlined="true" Class="pa-5 mt-3">
                         <div class="d-flex justify-end"><MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="@(() => selectedId = null)" /></div>
-                        <AnswerPanel Q="g" Options="options" CanEdit="Session.CanEdit" CanAdmin="canAdmin" Live="wb.IsLive" Columns="columns" Saved="ReloadAsync" />
+                        <AnswerPanel Q="g" Options="options" CanEdit="Session.CanEdit" CanAdmin="canAdmin" Live="wb.IsLive" Columns="columns" WorkbookName="@wb.WorkBookName" Saved="ReloadAsync" />
                     </MudPaper>
                 }
             }
@@ -133,7 +133,7 @@ else
                     <MudPaper Outlined="true" Class="ace-split-detail pa-5">
                         @if (Current is { } c)
                         {
-                            <AnswerPanel Q="c" Options="options" CanEdit="Session.CanEdit" CanAdmin="canAdmin" Live="wb.IsLive" Columns="columns" Saved="ReloadAsync" />
+                            <AnswerPanel Q="c" Options="options" CanEdit="Session.CanEdit" CanAdmin="canAdmin" Live="wb.IsLive" Columns="columns" WorkbookName="@wb.WorkBookName" Saved="ReloadAsync" />
                             <div class="d-flex justify-space-between mt-4">
                                 <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.ChevronLeft" Disabled="@(Step(-1) is null)" OnClick="@(() => selectedId = Step(-1))">Previous</MudButton>
                                 <MudButton Size="Size.Small" EndIcon="@Icons.Material.Filled.ChevronRight" Disabled="@(Step(1) is null)" OnClick="@(() => selectedId = Step(1))">Next</MudButton>

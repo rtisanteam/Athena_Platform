@@ -1,5 +1,20 @@
 # CFGC changelog
 
+## 6.11.13.008 (20 November 2026)
+
+**Uploaded files kept in a readable folder structure.** This applies in SharePoint (`CFG_App`) and, when SharePoint is off, on this server alike:
+
+```
+Uploads\<organisation>\<area>\<folders>\<yyyy-MM-dd HHmmss> <file name>
+  Data\<data set>\<data date>\              client data files, e.g. Uploads\Nova Forge\Data\Nova_Forge_AR\2023-03-30\
+  Workbooks\<workbook>\<question>\          evidence and documents, e.g. Uploads\Nova Forge\Workbooks\AR review Q4 2026\2.5 Transaction file\
+```
+
+- **Areas:** other parts of the system add their own area (Organisation, Library, Reports …) through `FileStorage.Place`.
+- **Names:** folder and file names stay readable. Only characters Windows or SharePoint refuse become `_`.
+- **No overwrites:** the upload time at the front means a re-upload never overwrites an earlier copy.
+- **Unchanged:** `CFG_App\Import` (the scripted imports).
+
 ## 6.11.13.007 (20 November 2026)
 
 **Data file import, ready for the demo**

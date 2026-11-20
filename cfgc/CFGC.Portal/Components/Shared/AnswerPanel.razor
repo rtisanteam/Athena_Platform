@@ -233,6 +233,8 @@ else
     [Parameter] public bool Live { get; set; }
     /// <summary>The client file's columns (Data Harvester), for the upload and column mapping questions.</summary>
     [Parameter] public List<DataColumnRow> Columns { get; set; } = [];
+    /// <summary>The workbook's name, for the folder its documents are kept in.</summary>
+    [Parameter] public string? WorkbookName { get; set; }
 
     // ---------------------------------------------------------------- CFGC: data review, column mapping, demo upload and system steps
     private string? phase, uploadName;
@@ -278,8 +280,17 @@ else
             }
             uploadStep = "Uploading";
             CFGC.Portal.Services.FileStorage.Saved saved;
+            // where it is kept: client data under Data\<data set>\<data date>; any other document under Workbooks\<workbook>\<question>
+            CFGC.Portal.Services.FileStorage.Place place;
+            if (IsDataFile)
+            {
+                var set = await Uploader.DataSetAsync();
+                var dataSet = set?.ReportType ?? $"{(Db.Session.Current?.Organisation ?? "Client").Replace(' ', '_')}_AR";
+                place = new("Data", dataSet, $"{dataDate:yyyy-MM-dd}");
+            }
+            else place = new("Workbooks", WorkbookName ?? Q.WorkbooksID ?? "Workbook", $"{Q.Reference} {Q.Heading}".Trim());
             await using (var stream = file.OpenReadStream(Files.MaxBytes))
-                saved = await Files.SaveAsync(Q.WorkbooksID ?? "workbook", file.Name, stream, report);
+                saved = await Files.SaveAsync(place, file.Name, stream, report);
             await Db.ProcAsync("Workbook_Evidence", new { inCmd = "ADD", inQuestionID = Q.Workbooks_QuestionsID, inFileName = file.Name, inStorageURI = saved.StorageUri, inGeneratedDate = DateTime.Now });
             var answer = $"Document provided: {file.Name}";
             if (IsDataFile)

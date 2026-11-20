@@ -54,7 +54,7 @@ public sealed partial class LocalDocumentStore(IOptions<DocumentStoreOptions> op
 
 /// <summary>Where uploads go, decided by App settings (File storage) at the moment of each upload, so switching
 /// "Use SharePoint for CFGC files" takes effect straight away. Yes: the SharePoint CFG_App folder, through the copy
-/// OneDrive syncs on this server (Uploads\organisation\workbook\...); until the Graph connection exists. No, or the
+/// OneDrive syncs on this server (Uploads\organisation\area\...); until the Graph connection exists. No, or the
 /// synced folder cannot be found: the portal's own folder, as before, and the caller is told why.</summary>
 public sealed partial class FileStorage(AceDb db, UserSession session, IOptions<DocumentStoreOptions> options, IWebHostEnvironment env)
 {
@@ -75,7 +75,16 @@ public sealed partial class FileStorage(AceDb db, UserSession session, IOptions<
 
     public long MaxBytes => o.MaxBytes;
 
-    public async Task<Saved> SaveAsync(string workbookId, string fileName, Stream content, IProgress<long>? progress = null, CancellationToken cancel = default)
+    /// <summary>Where in the organisation's upload folder a file belongs: an area (Data, Workbooks, Organisation, Library,
+    /// Reports ...) and the folders under it, e.g. new("Data", "Nova_Forge_AR", "2023-03-30").</summary>
+    public sealed record Place(string Area, params string[] Folders);
+
+    /// <summary>The upload folders, the same in SharePoint and on this server:
+    ///   Uploads\&lt;organisation&gt;\&lt;area&gt;\&lt;folders&gt;\&lt;yyyy-MM-dd HHmmss&gt; &lt;file name&gt;
+    /// e.g. Uploads\Nova Forge\Data\Nova_Forge_AR\2023-03-30\2026-11-20 081512 Nova_Forge_AR Transactional Data 2019-2020.csv
+    ///      Uploads\Nova Forge\Workbooks\AR review Q4 2026\2.5 Transaction file\2026-11-20 081512 ledger.pdf
+    /// The time in front keeps every upload: uploading the same file again never overwrites the earlier copy.</summary>
+    public async Task<Saved> SaveAsync(Place place, string fileName, Stream content, IProgress<long>? progress = null, CancellationToken cancel = default)
     {
         var setting = await db.FirstAsync<StorageRow>("select UseSharePoint, SyncFolder from {S}.Portal_File_Storage");
         string? note = null;
@@ -91,8 +100,10 @@ public sealed partial class FileStorage(AceDb db, UserSession session, IOptions<
             root = Path.IsPathRooted(o.Root) ? o.Root : Path.Combine(env.ContentRootPath, o.Root); prefix = ""; where = "this server";
         }
 
-        var org = Safe(session.Current?.Organisation ?? session.Current?.OrganisationsID ?? "Unknown");
-        var relative = Path.Combine(org, Safe(workbookId), $"{DateTime.Now:yyyyMMdd-HHmmss}_{Safe(Path.GetFileName(fileName))}");
+        var parts = new List<string> { Folder(session.Current?.Organisation ?? session.Current?.OrganisationsID ?? "Unknown organisation"), Folder(place.Area) };
+        parts.AddRange(place.Folders.Where(f => !string.IsNullOrWhiteSpace(f)).Select(Folder));
+        parts.Add($"{DateTime.Now:yyyy-MM-dd HHmmss} {Folder(Path.GetFileName(fileName), 150)}");
+        var relative = Path.Combine([.. parts]);
         var full = Path.GetFullPath(Path.Combine(root, relative));
         if (!full.StartsWith(Path.GetFullPath(root), StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Invalid upload path.");
 
@@ -112,8 +123,15 @@ public sealed partial class FileStorage(AceDb db, UserSession session, IOptions<
         return new Saved(prefix + relative.Replace('\\', '/'), prefix.Length > 0, where, note, full);
     }
 
-    private static string Safe(string part) => SafeName().Replace(part, "_").Trim();
+    /// <summary>A readable folder or file name: keeps letters, digits, spaces and . _ - ( ) &amp;; anything Windows or
+    /// SharePoint refuses becomes _, no leading or trailing dots or spaces, and a sensible length.</summary>
+    private static string Folder(string part, int max = 80)
+    {
+        var s = Unsafe().Replace(part, "_").Trim().Trim('.').Trim();
+        if (s.Length > max) s = s[..max].Trim();
+        return s.Length == 0 ? "_" : s;
+    }
 
-    [GeneratedRegex(@"[^A-Za-z0-9._ -]")]
-    private static partial Regex SafeName();
+    [GeneratedRegex(@"[^\p{L}\p{N} ._()&'-]")]
+    private static partial Regex Unsafe();
 }
