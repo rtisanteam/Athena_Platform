@@ -293,6 +293,10 @@ DECLARE rl CURSOR LOCAL FAST_FORWARD FOR SELECT Code, Name, CheckType, OnDetect,
 OPEN rl; FETCH NEXT FROM rl INTO @Code, @Name, @Check, @OnDetect, @F1, @F2, @Thr, @Blank, @UType, @UF1;
 WHILE @@FETCH_STATUS = 0
 BEGIN
+    -- 21/11/26: a rule's field is found ignoring _ and case, so Invoice_Date finds a field the person named InvoiceDate
+    SELECT @F1 = ISNULL((SELECT TOP 1 name FROM sys.columns WHERE object_id = OBJECT_ID(N'CFG.' + QUOTENAME(@ViewName)) AND REPLACE(name, '_', '') = REPLACE(@F1, '_', '')), @F1),
+           @F2 = ISNULL((SELECT TOP 1 name FROM sys.columns WHERE object_id = OBJECT_ID(N'CFG.' + QUOTENAME(@ViewName)) AND REPLACE(name, '_', '') = REPLACE(@F2, '_', '')), @F2),
+           @UF1 = ISNULL((SELECT TOP 1 name FROM sys.columns WHERE object_id = OBJECT_ID(N'CFG.' + QUOTENAME(@ViewName)) AND REPLACE(name, '_', '') = REPLACE(@UF1, '_', '')), @UF1);
     SELECT @cond = NULL, @skip = NULL, @n = NULL, @c1 = N'v.' + QUOTENAME(@F1), @c2 = N'v.' + QUOTENAME(@F2);
     IF COL_LENGTH(N'CFG.' + QUOTENAME(@ViewName), @F1) IS NULL SET @skip = CONCAT('no column ', @F1, ' in this data');
     ELSE IF @Check = 'DateBefore' AND COL_LENGTH(N'CFG.' + QUOTENAME(@ViewName), ISNULL(@F2, '')) IS NULL SET @skip = CONCAT('no column ', @F2, ' in this data');
@@ -363,9 +367,9 @@ CLOSE rl; DEALLOCATE rl;
 
 -- 4b. the column map's own checks (20/11/26)
 --     Load if not null = NO: a row with that field empty is rejected (kept out of the store)
---     De-duplicate = YES: those fields together identify a record; every copy but the newest (latest data date, then the
---     latest import) is warned as a duplicate
-DECLARE @mapCond nvarchar(max), @mapNames varchar(500), @ord nvarchar(300);
+--     De-duplicate = YES: those fields together are the duplicate key; every row whose key appears more than once is
+--     warned (no field YES = no duplicate check)
+DECLARE @mapCond nvarchar(max), @mapNames varchar(500);
 SELECT @mapCond = STRING_AGG(CAST(N'NULLIF(LTRIM(RTRIM(' + QUOTENAME(DHRAWColumnName) + N')), '''') IS NULL' AS nvarchar(max)), N' OR '),
        @mapNames = LEFT(STRING_AGG(CAST(DesiredTitle AS varchar(max)), ', '), 450)
 FROM   CFG.DHS_ConfigDataColumnMap
@@ -387,13 +391,11 @@ WHERE  ReportOwner = @Owner AND ReportType = @Type AND ColumnType = 'Report' AND
 AND    DHRAWColumnName LIKE 'C[0-9][0-9][0-9][0-9][0-9]' AND COL_LENGTH(N'CFG.' + QUOTENAME(@RawName), DHRAWColumnName) IS NOT NULL;
 IF @mapCond IS NOT NULL
 BEGIN
-    SET @ord = CONCAT(CASE WHEN COL_LENGTH(N'CFG.' + QUOTENAME(@RawName), 'SourceDataDate') IS NOT NULL THEN N'SourceDataDate DESC, ' END,
-                      N'ProcessDate DESC',
-                      CASE WHEN COL_LENGTH(N'CFG.' + QUOTENAME(@RawName), 'RawRowID') IS NOT NULL THEN N', RawRowID DESC' END);
-    SET @sql = N'WITH v AS (SELECT DataValidation, DataValidationStatus, rn = ROW_NUMBER() OVER (PARTITION BY ' + @mapCond + N' ORDER BY ' + @ord + N')'
+    -- 21/11/26 (Rab): every row whose duplicate key appears more than once is warned (group by the key, count > 1)
+    SET @sql = N'WITH v AS (SELECT DataValidation, DataValidationStatus, Copies = COUNT(*) OVER (PARTITION BY ' + @mapCond + N')'
              + N' FROM CFG.' + QUOTENAME(@RawName) + N')'
-             + N' UPDATE v SET DataValidation = LEFT(CONCAT(DataValidation, ''[DUP] Duplicate of a newer row; ''), 2000),'
-             + N' DataValidationStatus = CASE WHEN DataValidationStatus = ''Rejected'' THEN ''Rejected'' ELSE ''Warned'' END WHERE rn > 1; SET @n = @@ROWCOUNT;';
+             + N' UPDATE v SET DataValidation = LEFT(CONCAT(DataValidation, ''[DUP] Duplicate record ('', Copies, '' rows with this key); ''), 2000),'
+             + N' DataValidationStatus = CASE WHEN DataValidationStatus = ''Rejected'' THEN ''Rejected'' ELSE ''Warned'' END WHERE Copies > 1; SET @n = @@ROWCOUNT;';
     EXEC sp_executesql @sql, N'@n int OUTPUT', @n = @n OUTPUT;
     INSERT CFG.DHS_LogValidation (RunID, ProcessDate, ReportOwner, ReportType, SourceTable, Step, RuleCode, RuleName, OnDetection, RowsCounted, Comments)
     VALUES (@RunID, @Now, @Owner, @Type, @Source, 'Rule', 'DUP', 'Duplicate record', 'Warn', @n, 'De-duplicate fields: ' + @mapNames);

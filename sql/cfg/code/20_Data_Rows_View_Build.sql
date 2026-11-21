@@ -1,8 +1,9 @@
--- Code: Procedure  Data_Rows_View_Build  v1.2  Rebuilds Data_Rows_View over every data set's raw view
+-- Code: Procedure  Data_Rows_View_Build  v1.3  Rebuilds Data_Rows_View over every data set's raw view
 --[1.0  11/11/26  Rab / Claude  one view over every raw data view, with the fields the portal shows (sql/cfg/23)
 --[1.1  13/11/26  Rab / Claude  adds RawRowID (when the raw table has it) so a row can be included or excluded
 --[1.2  20/11/26  Rab / Claude  a data set without one of the standard field names shows it empty instead of breaking the view
 --[                             (a column map built from a client file names its fields as the person chose)
+--[1.3  21/11/26  Rab / Claude  a standard field is found ignoring _ and case (InvoiceDate shows as Invoice_Date)
 CREATE OR ALTER PROCEDURE {[SchemaName]}.Data_Rows_View_Build AS
 BEGIN
     SET NOCOUNT ON;
@@ -25,9 +26,12 @@ BEGIN
     FROM   sys.views v
     JOIN   {[SchemaName]}.Data_Sources_View s ON v.name = CONCAT('DHS_AData_Raw_View_', s.ReportOwner, '_', s.ReportType)
     CROSS APPLY (SELECT Cols = STRING_AGG(x.e, ', ') WITHIN GROUP (ORDER BY x.Ord)
-                 FROM (SELECT f.Ord, e = CAST(CASE WHEN COL_LENGTH('{[SchemaName]}.' + v.name, f.Name) IS NOT NULL THEN QUOTENAME(f.Name)
+                 FROM (SELECT f.Ord, e = CAST(CASE WHEN a.name IS NOT NULL THEN CONCAT(QUOTENAME(f.Name), ' = ', QUOTENAME(a.name))
                                                    ELSE CONCAT(QUOTENAME(f.Name), ' = CAST(NULL AS ', f.Typ, ')') END AS nvarchar(max))
-                       FROM @F f) x) c
+                       FROM @F f
+                       -- the data set's own field, found ignoring _ and case (InvoiceDate for Invoice_Date)
+                       OUTER APPLY (SELECT TOP 1 c.name FROM sys.columns c
+                                    WHERE c.object_id = v.object_id AND REPLACE(c.name, '_', '') = REPLACE(f.Name, '_', '')) a) x) c
     WHERE  v.schema_id = SCHEMA_ID('{[SchemaName]}');
     SET @sql = CONCAT('CREATE OR ALTER VIEW {[SchemaName]}.Data_Rows_View AS', CHAR(10), '--[built by {[SchemaName]}.Data_Rows_View_Build]', CHAR(10), ISNULL(@sql,
                       'SELECT CAST(NULL AS nvarchar(20)) OrganisationsID, CAST(NULL AS varchar(50)) ReportType, CAST(NULL AS int) RawRowID, CAST(NULL AS varchar(20)) DataValidationStatus, CAST(NULL AS varchar(2000)) DataValidation, CAST(NULL AS varchar(260)) SourceFileName, CAST(NULL AS varchar(100)) Invoice_Number, CAST(NULL AS varchar(100)) CustomerID, CAST(NULL AS varchar(200)) Customer_Name, CAST(NULL AS varchar(100)) Country, CAST(NULL AS varchar(100)) Region, CAST(NULL AS varchar(10)) Invoice_Currency, CAST(NULL AS varchar(50)) Invoice_Value, CAST(NULL AS varchar(50)) Invoice_Date, CAST(NULL AS varchar(50)) Due_Date, CAST(NULL AS varchar(50)) Payment_Date, CAST(NULL AS varchar(100)) Terms_of_Payment, CAST(NULL AS varchar(100)) Payment_Method, CAST(NULL AS varchar(50)) Factored WHERE 1 = 0'));

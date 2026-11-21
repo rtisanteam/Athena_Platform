@@ -102,10 +102,10 @@
                 <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2"><ul class="mb-0">@foreach (var p in problems) { <li>@p</li> }</ul></MudAlert>
             }
             <div class="mt-2 ace-muted" style="font-size:12px">
-                The checks and the data screens look for these field names:
+                The checks and the data screens look for these field names (_ and capitals do not matter):
                 @foreach (var s in StandardNames)
                 {
-                    var used = Titles().Contains(s, StringComparer.OrdinalIgnoreCase);
+                    var used = Titles().Any(t => string.Equals(t.Replace("_", ""), s.Replace("_", ""), StringComparison.OrdinalIgnoreCase));
                     <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@(used ? Color.Success : Color.Default)" Icon="@(used ? Icons.Material.Filled.Check : null)">@s</MudChip>
                 }
                 <br />A field stored under another name is still imported and loaded, but a check that needs one of these names is skipped.
