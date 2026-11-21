@@ -31,6 +31,20 @@ else if (chosen is null ? notChecked > 0 : chosen.UploadStatus == "Imported")
 }
 else
 {
+    @* the parts of the section, each under a sub-heading: what is shown, the checks, the rows *@
+    <SubHeader Title="@(chosen?.SourceFileName ?? "All files")" Class="cfg-first">
+        <Actions>
+            @if (chosen is not null) { <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => FileChanged(null))">Show all files</MudButton> }
+        </Actions>
+        <ChildContent>
+            Checked @summary[0].ProcessDate?.ToString("d MMM yyyy HH:mm") · data set @summary[0].ReportType
+            @if (chosen is not null)
+            {
+                <span> · this file only (the checks run across every file in the data set, e.g. for duplicates)@(chosen.UploadStatus == "Loaded" ? " · loaded, so read-only" : "")</span>
+            }
+            else { <span> · every file in the data set together</span> }
+        </ChildContent>
+    </SubHeader>
     <div class="cfg-stats">
         <div class="cfg-stat"><div class="cfg-stat-value">@Count("Checked")</div><div class="cfg-stat-label">rows checked</div></div>
         <div class="cfg-stat cfg-stat-bad"><div class="cfg-stat-value">@Count("Rejected")</div><div class="cfg-stat-label">rejected</div></div>
@@ -52,15 +66,9 @@ else
             <div class="cfg-stat"><div class="cfg-stat-value">@loaded.ToString("N0")</div><div class="cfg-stat-label">loaded @summary[0].LoadedDate?.ToString("d MMM")</div></div>
         }
     </div>
-    <MudText Typo="Typo.caption" Class="ace-muted d-block mb-2">
-        Checked @summary[0].ProcessDate?.ToString("d MMM yyyy HH:mm") · data set @summary[0].ReportType
-        @if (chosen is not null)
-        {
-            <span> · showing <strong>@chosen.SourceFileName</strong> only (the checks run across every file in the data set, e.g. for duplicates)@(chosen.UploadStatus == "Loaded" ? "; loaded, so read-only" : "")</span>
-            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => FileChanged(null))">Show all files</MudButton>
-        }
-    </MudText>
 
+    <SubHeader Title="Checks"
+               Caption="@($"The rows each check flagged{(chosen is null ? "" : " in this file")}. Click a check to see its rows below. Exclude all and Undo cover every file in the data set.")" />
     <div class="cfg-scroll-x mb-3"><MudSimpleTable Dense="true" Bordered="true" Hover="true">
         @* the standard: the status (what the check does, how many rows), then what to do, then what the row is *@
         <thead><tr><th style="width:110px">On finding</th><th style="width:90px" class="text-right">Rows</th>@if (CanOverride) { <th style="width:190px" title="A decision on a whole rule covers every file in the data set">All files</th> }<th style="width:70px">Rule</th><th>Check</th><th>Detail</th></tr></thead>
@@ -93,6 +101,8 @@ else
 
     @if (ShowRows)
     {
+        <SubHeader Title="Rows"
+                   Caption="@($"The rows{(chosen is null ? " of every file" : " of this file")}, 500 at a time in file order: choose which (rejected, warned, all ...), a check, a file, or search; Go to row opens a row by its number in the file.")" />
         <div class="d-flex gap-3 align-center flex-wrap mb-2">
             <MudSelect T="string" Value="status" ValueChanged="StatusChanged" Label="Rows" Dense="true" Variant="Variant.Outlined" Style="max-width:200px">
                 <MudSelectItem T="string" Value="@("All")">All rows</MudSelectItem>

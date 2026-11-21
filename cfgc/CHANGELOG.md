@@ -1,5 +1,17 @@
 # CFGC changelog
 
+## 6.11.13.023 (21 November 2026)
+
+**The parts inside each Data tab section have their own sub-heading.** Each is a bold title over a grey line, with a short line saying what is shown.
+
+- **3. Checks and rows** is split into three parts:
+  - **The file's name** (or **All files**): when it was checked, the data set, and "this file only" or "every file together". "Show all files" is on the right.
+  - **Checks:** the rows each check flagged in this file. Click a check to see its rows; Exclude all and Undo cover every file.
+  - **Rows:** the rows, 500 at a time in file order, with the filters and Go to row.
+- **1. Files:** the chosen file's title line (status, Reject this file, name) sits over a grey line. **History** explains what it lists.
+- **2. Column map:** the Save / Run the checks / Load buttons sit under **Next steps**, which says the order to use them in.
+- `SubHeader` takes a caption, like `SectionHeader`.
+
 ## 6.11.13.022 (21 November 2026)
 
 - **More garbled characters fixed in the playbook outline:** the middle dot showed as `Â·`, and ≤ / ≥ as `â‰¤` / `â‰¥`.
