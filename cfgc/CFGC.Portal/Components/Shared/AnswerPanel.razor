@@ -270,6 +270,23 @@ else
     {
         if (file is null) return;
         if (Files.Validate(file.Name, file.Size) is { } problem) { Snackbar.Add(problem, Severity.Warning); return; }
+        // a data file with the name of one already uploaded replaces it: ask first (rename the file to keep both)
+        if (IsDataFile)
+        {
+            DataUploadRow? earlier = null;
+            try { earlier = await Db.FirstAsync<DataUploadRow>("select top 1 * from {S}.Portal_Data_Uploads where SourceFileName = @f", new { f = file.Name }); }
+            catch (Exception) { /* no list to check against: the upload goes ahead as before */ }
+            if (earlier is not null)
+            {
+                var replace = await DialogService.ShowMessageBoxAsync($"Replace {file.Name}?",
+                    $"A file with this name was uploaded on {earlier.UploadedDate:d MMM yyyy HH:mm} by {earlier.UploadedBy} " +
+                    $"({earlier.RowsImported?.ToString("N0") ?? "no"} rows, {earlier.UploadStatus}). Uploading it again replaces its rows in the data, " +
+                    "and any Include / Exclude decisions made on single rows of it (decisions on whole checks are kept). The earlier copy stays in the upload folder. " +
+                    "To keep both, cancel, rename the file and upload it again.",
+                    yesText: "Replace it", cancelText: "Cancel");
+                if (replace != true) return;
+            }
+        }
         uploading = true; uploadName = file.Name; progress = 0; busy = true; StateHasChanged();
         try
         {

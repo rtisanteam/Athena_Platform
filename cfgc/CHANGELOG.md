@@ -1,5 +1,10 @@
 # CFGC changelog
 
+## 6.11.13.015 (21 November 2026)
+
+- **After an import the earlier check results are not shown.** Until the checks run again, the checks and rows area says that a file has been imported since the last check, and points to 3. Run the checks. The counts, duplicates and averages cover every file, so the old results no longer apply. They are hidden, not deleted, and the next check replaces them.
+- **Uploading a data file with the name of one already uploaded asks first.** The message gives when and by whom it was uploaded, its rows and status, and what replacing it does. Its rows are replaced, along with the decisions made on its single rows; decisions on whole checks are kept, and the earlier copy stays in the upload folder. Replace it, or cancel, rename the file and upload it again to keep both.
+
 ## 6.11.13.014 (21 November 2026)
 
 - **The Data tab opened with "Something went wrong"** (6.11.13.013). The query for a page of rows was put together without a line break between the table name and its filter, so SQL Server could not read it. The combined rows view also still lacked the new Row column, because it is only rebuilt when the checks run. It has been rebuilt, and `build_cfg.ps1` now rebuilds it after installing code.
