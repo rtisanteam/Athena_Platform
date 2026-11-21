@@ -17,15 +17,14 @@ else if (set is not null)
 {
     <MudText Typo="Typo.caption" Class="ace-muted d-block mb-2">Data set <strong>@set.ReportType</strong> · Excel or CSV (any separator); a text file that is not UTF-8 is read as code page @set.CodePage</MudText>
 
-    <div class="d-flex align-center mb-1">
-        <MudText Typo="Typo.subtitle2">1. Files</MudText>
-        <MudSpacer />
-        @if (files.Any(f => f.UploadStatus is "Superseded" or "Rejected"))
-        {
-            <MudSwitch T="bool" @bind-Value="showOld" Color="Color.Primary" Label="@($"Show replaced and rejected files ({files.Count(f => f.UploadStatus is "Superseded" or "Rejected")})")" Size="Size.Small" />
-        }
-    </div>
-    <MudText Typo="Typo.caption" Class="ace-muted d-block mb-1">Click a file to see its history and to show only its checks and rows below; click it again for all files.</MudText>
+    <SectionHeader Title="1. Files" Class="cfg-first" Caption="Click a file to see its history and to show only its checks and rows below; click it again for all files.">
+        <Actions>
+            @if (files.Any(f => f.UploadStatus is "Superseded" or "Rejected"))
+            {
+                <MudSwitch T="bool" @bind-Value="showOld" Color="Color.Primary" Label="@($"Show replaced and rejected files ({files.Count(f => f.UploadStatus is "Superseded" or "Rejected")})")" Size="Size.Small" />
+            }
+        </Actions>
+    </SectionHeader>
     <div class="cfg-scroll-x mb-2"><MudSimpleTable Dense="true" Bordered="true" Hover="true">
         <thead><tr><th style="min-width:220px">Status</th><th>File</th><th>Data date</th><th>File date</th><th class="text-right">Rows in file</th><th class="text-right">Rows imported</th><th class="text-right">Rows loaded</th><th>Uploaded</th><th class="text-right">Decisions</th></tr></thead>
         <tbody>
@@ -81,7 +80,7 @@ else if (set is not null)
                 <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="@(() => SelectAsync(s))" title="Show all files" />
             </div>
             <MudText Typo="Typo.body2" Class="mb-2">@Explain(s)</MudText>
-            <MudText Typo="Typo.caption" Class="ace-muted d-block mb-1">History</MudText>
+            <SubHeader Title="History" />
             <div class="cfg-scroll-x"><MudSimpleTable Dense="true" Bordered="true">
                 <thead><tr><th style="width:130px">When</th><th style="width:110px">Who</th><th style="width:130px">What</th><th>Detail</th></tr></thead>
                 <tbody>
@@ -96,7 +95,12 @@ else if (set is not null)
     }
 
     @* the whole data set as it is now: every file in it together (the checks run across all of them) *@
-    <MudText Typo="Typo.subtitle2" Class="mb-1">Data set now</MudText>
+    <SectionHeader Title="Data set now">
+        Every file in data set <strong>@set.ReportType</strong> together.
+        @if (setSummary.FirstOrDefault()?.ProcessDate is { } checkedAt) { <span> Last checked @checkedAt.ToString("d MMM yyyy HH:mm").</span> }
+        The checks run across all of them (e.g. duplicates, the average); the counts per file are under Checks and rows below.
+        @if (files.Any(f => f.UploadStatus == "Imported")) { <strong> A file has been imported since: run the checks for up-to-date counts.</strong> }
+    </SectionHeader>
     <div class="cfg-stats">
         <div class="cfg-stat"><div class="cfg-stat-value">@files.Count(f => f.IsLive)</div><div class="cfg-stat-label">file(s) in the data</div></div>
         <div class="cfg-stat"><div class="cfg-stat-value">@files.Where(f => f.IsLive).Sum(f => f.RowsImported ?? 0).ToString("N0")</div><div class="cfg-stat-label">rows imported</div></div>
@@ -105,22 +109,11 @@ else if (set is not null)
         <div class="cfg-stat cfg-stat-good"><div class="cfg-stat-value">@SetCount("Passed")</div><div class="cfg-stat-label">passed</div></div>
         <div class="cfg-stat"><div class="cfg-stat-value">@(setSummary.FirstOrDefault()?.RowsLoaded?.ToString("N0") ?? "—")</div><div class="cfg-stat-label">rows loaded @setSummary.FirstOrDefault()?.LoadedDate?.ToString("d MMM HH:mm")</div></div>
     </div>
-    <MudText Typo="Typo.caption" Class="ace-muted d-block mb-4">
-        Every file in data set @set.ReportType together.
-        @if (setSummary.FirstOrDefault()?.ProcessDate is { } checkedAt) { <span>Last checked @checkedAt.ToString("d MMM yyyy HH:mm").</span> }
-        @if (files.Any(f => f.UploadStatus == "Imported")) { <strong> A file has been imported since: run the checks for up-to-date counts.</strong> }
-        The checks run across all of them (e.g. duplicates, the average); the counts per file are under Checks and rows below.
-    </MudText>
 
-    <div class="d-flex align-center mb-1">
-        <MudText Typo="Typo.subtitle2">2. Column map</MudText>
-        <MudSpacer />
-        <MudSwitch T="bool" @bind-Value="showSystem" Color="Color.Primary" Label="Show the harvester's own columns" Size="Size.Small" />
-    </div>
-    <MudText Typo="Typo.caption" Class="ace-muted d-block mb-2">
-        Each column of the client's file: whether it is loaded into the data store, under what name and type, and whether it identifies a duplicate.
-        Saving runs the checks again and rebuilds the store, so load afterwards.
-    </MudText>
+    <SectionHeader Title="2. Column map"
+                   Caption="Each column of the client's file: whether it is loaded into the data store, under what name and type, and whether it identifies a duplicate. Saving runs the checks again and rebuilds the store, so load afterwards.">
+        <Actions><MudSwitch T="bool" @bind-Value="showSystem" Color="Color.Primary" Label="Show the harvester's own columns" Size="Size.Small" /></Actions>
+    </SectionHeader>
     <div class="cfg-scroll-x mb-2">
         <MudSimpleTable Dense="true" Bordered="true" Hover="true" Class="cfg-map">
             <thead><tr><th style="width:44px">#</th><th>In the file</th><th style="width:70px">Load</th><th>Stored as</th><th style="width:130px">Type</th><th style="width:90px">Length</th><th style="width:110px">Duplicate key</th><th style="width:110px">Load if empty</th><th style="width:110px">Auto-detect</th></tr></thead>
@@ -159,7 +152,6 @@ else if (set is not null)
                             </MudSelect>
                         </td>
                     </tr>
-                }
                 }
             </tbody>
         </MudSimpleTable>

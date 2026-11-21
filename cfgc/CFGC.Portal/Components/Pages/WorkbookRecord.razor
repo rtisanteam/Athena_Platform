@@ -155,7 +155,7 @@ else
         <MudTabPanel Text="Data" Icon="@Icons.Material.Outlined.TableChart">
             <MudText Typo="Typo.body2" Class="ace-muted mb-3">The client's data in the Data Harvester: the files uploaded, the column map, the checks, the rows per rule with why each was flagged, and the load.</MudText>
             <DataImportPanel WorkbookId="@Id" @bind-Selected="dataUpload" Changed_="@(() => dataPanel?.RefreshAsync() ?? Task.CompletedTask)" />
-            <MudText Typo="Typo.subtitle2" Class="mb-1">Checks and rows</MudText>
+            <SectionHeader Title="3. Checks and rows" Caption="What the checks found, for the file chosen in 1. Files (or every file), and the rows: include or exclude a flagged row, then load." />
             <DataPanel @ref="dataPanel" ShowRows="true" AllowAccept="@(Session.CanEdit)" WorkbookId="@Id" @bind-Upload="dataUpload" />
         </MudTabPanel>
 

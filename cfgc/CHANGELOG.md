@@ -1,5 +1,10 @@
 # CFGC changelog
 
+## 6.11.13.021 (21 November 2026)
+
+- **Sections on the Data tab stand out like chapter headings.** **1. Files**, **Data set now**, **2. Column map** and **3. Checks and rows** each get a larger bold title in the brand colour, with a rule across the page. Each section's explanation sits under its title, and its switches sit on the right of it. The parts inside a section, such as a file's **History**, get a smaller bold sub-heading with a light rule. These are the reusable `SectionHeader` and `SubHeader` components, for the other tabs and pages to follow.
+- A stray `}` under the column map has been removed.
+
 ## 6.11.13.020 (21 November 2026)
 
 - **The Data tab opens on the file being processed.** That is the latest upload, not replaced or rejected, and it is picked out in the files list. **Checks and rows** then show that file's own counts, rows per check and rows, so its 63,387 rows are no longer mixed with the whole data set's 124,530. Click the file again, or **Show all files**, for the whole data set.

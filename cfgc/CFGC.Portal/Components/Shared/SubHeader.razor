@@ -1,0 +1,11 @@
+@* A part of a section (under a SectionHeader): smaller, bold, with a light rule. *@
+<div class="cfg-subhead @Class">
+    <span>@Title</span>
+    @if (Actions is not null) { <div class="cfg-section-actions">@Actions</div> }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public string? Class { get; set; }
+}
