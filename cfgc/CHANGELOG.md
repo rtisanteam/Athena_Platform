@@ -1,5 +1,9 @@
 # CFGC changelog
 
+## 6.11.13.018 (21 November 2026)
+
+- **The files list on the Data tab shows the latest upload first.**
+
 ## 6.11.13.017 (21 November 2026)
 
 - **Uploading a data file shows that it is still working.** The upload shows **Processing** with a spinner, the step it is on and the time since it started (m:ss, updated every second). During the long steps on the server (reading the file, importing), the bar keeps moving instead of stopping at 70%. A line asks you to keep the page open.
