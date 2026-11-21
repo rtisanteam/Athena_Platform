@@ -11,9 +11,10 @@
 @if (up is not null)
 {
     <MudPaper Outlined="true" Class="pa-3 mb-3">
-        <div class="d-flex align-center gap-2 flex-wrap mb-1">
-            <MudText Typo="Typo.subtitle1"><strong>Columns of @up.SourceFileName</strong></MudText>
+        @* the standard: the status first, then what the part is, over a grey line *@
+        <div class="cfg-subhead cfg-first flex-wrap">
             <StateChip State="@up.UploadStatus" />
+            <span>Columns of @up.SourceFileName</span>
             <MudSpacer />
             <span class="ace-muted">@up.FileFormat · @up.LinesStaged?.ToString("N0") rows · data date @up.DataDate?.ToString("dd/MM/yyyy")</span>
         </div>

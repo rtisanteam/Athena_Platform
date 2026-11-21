@@ -94,7 +94,7 @@
             var opts = Options.Where(o => o.Playbooks_QuestionsID == q.Playbooks_QuestionsID).ToList();
             @if (opts.Count > 0)
             {
-                <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Answers</MudText>
+                <SubHeader Title="Answers" Caption="The answers someone can choose, the score each gives and whether it needs a comment." />
                 <MudSimpleTable Dense="true" Bordered="true">
                     <thead><tr><th>Answer</th><th>Score</th><th>Risk level</th><th>Needs a comment</th></tr></thead>
                     <tbody>
@@ -114,7 +114,7 @@
             var reps = Reports.Where(r => r.Playbooks_QuestionsID == q.Playbooks_QuestionsID).ToList();
             @if (reps.Count > 0)
             {
-                <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Evidence</MudText>
+                <SubHeader Title="Evidence" Caption="The reports or files that show this is met." />
                 @foreach (var r in reps)
                 {
                     <div class="mb-1"><MudIcon Icon="@Icons.Material.Outlined.Description" Size="Size.Small" /> <strong>@r.Name</strong> @(r.IsRequired ? "(required)" : "(optional)")
@@ -123,7 +123,7 @@
             }
             @if (ShowNotes)
             {
-                <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Notes</MudText>
+                <SubHeader Title="Notes" Caption="Notes on this question in the playbook; every change is kept in its history." />
                 <RowNotes Table="Playbooks_Questions" RecordId="@q.Playbooks_QuestionsID" Notes="@q.Notes" History="@q.Notes_History" Editable="NotesEditable" Saved="NotesSaved" />
             }
         }

@@ -153,7 +153,7 @@ else
                 }
                 @if (Q.IsAnswered && Columns.Count > 0 && !uploading)
                 {
-                    <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">@Columns.Count columns found in the file</MudText>
+                    <SubHeader Title="@($"{Columns.Count} columns found in the file")" Caption="The columns of the file as the data set stores them (hover over one to see its field)." />
                     <div class="cfg-columns">
                         @foreach (var c in Columns.OrderBy(c => c.SourceColumnNumber)) { <span class="cfg-column" title="@($"Stored as {c.Field}")">@c.SourceColumnName</span> }
                     </div>
@@ -178,16 +178,16 @@ else
                 }
                 @if (Q.IsAnswered && phase is null && ActionKind != "import")
                 {
-                    <MudText Typo="Typo.subtitle2" Class="mt-4 mb-2">Result</MudText>
+                    <SubHeader Title="Result" Caption="What the last run found." />
                     <DataPanel />
                 }
                 break;
             default:
                 @if (IsDataReview)
                 {
-                    <MudText Typo="Typo.subtitle2" Class="mb-2">The validation result</MudText>
+                    <SubHeader Title="The validation result" Caption="What the checks found in the client data, and the rows: include or exclude a flagged row before you give your review." Class="cfg-first" />
                     <DataPanel ShowRows="true" AllowAccept="CanEdit" WorkbookId="@Q.WorkbooksID" />
-                    <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Your review</MudText>
+                    <SubHeader Title="Your review" Caption="Your answer to this question, once you have looked at the result above." />
                 }
                 <MudRadioGroup T="string" @bind-Value="optionId" ReadOnly="!CanEdit">
                     @foreach (var o in MainOptions)
@@ -237,7 +237,7 @@ else
     </MudPaper>
 }
 
-<MudText Typo="Typo.subtitle2" Class="mb-1">Notes</MudText>
+<SubHeader Title="Notes" Caption="Notes on this question; every change is kept in its history." />
 <RowNotes Table="Workbooks_Questions" RecordId="@Q.Workbooks_QuestionsID" Notes="@Q.Notes" History="@Q.Notes_History" Editable="CanEdit" Saved="() => Saved.InvokeAsync()" />
 
 @code {

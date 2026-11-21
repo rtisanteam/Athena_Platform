@@ -23,13 +23,13 @@
                      Filterable="true" FilterMode="DataGridFilterMode.ColumnFilterMenu" SortMode="SortMode.Multiple"
                      ColumnResizeMode="ResizeMode.Column" HorizontalScrollbar="true" Class="ace-sheet">
             <Columns>
+                <PropertyColumn Property="x => x.IncludedText" Title="Included" />
                 <PropertyColumn Property="x => x.SectionLabel" Title="Section" />
                 <PropertyColumn Property="x => x.Reference" Title="Ref" />
                 <PropertyColumn Property="x => x.Title" Title="Title" />
                 <PropertyColumn Property="x => x.QuestionPlain ?? x.Question" Title="Question" CellClass="ace-wrap" />
                 <PropertyColumn Property="x => x.AnswerType" Title="Answer type" />
                 <PropertyColumn Property="x => x.Answers" Title="Answers" />
-                <PropertyColumn Property="x => x.IncludedText" Title="Included" />
                 <PropertyColumn Property="x => x.ExclusionReason" Title="Why excluded" CellClass="ace-wrap" />
                 <PropertyColumn Property="x => x.Unit" Title="Unit" />
                 <PropertyColumn Property="x => x.Direction" Title="Better when" />
@@ -57,6 +57,7 @@
                      Filterable="true" FilterMode="DataGridFilterMode.ColumnFilterMenu" SortMode="SortMode.Multiple"
                      ColumnResizeMode="ResizeMode.Column" HorizontalScrollbar="true" Class="ace-sheet">
             <Columns>
+                <PropertyColumn Property="x => x.Included" Title="Included" />
                 <PropertyColumn Property="x => x.Section" Title="Section" />
                 <PropertyColumn Property="x => x.Reference" Title="Ref" />
                 <PropertyColumn Property="x => x.Title" Title="Question" />
@@ -66,7 +67,6 @@
                 <PropertyColumn Property="x => x.Score" Title="Score" Format="0" />
                 <PropertyColumn Property="x => x.RiskLevel" Title="Risk level" />
                 <PropertyColumn Property="x => x.NeedsComment" Title="Needs a comment" />
-                <PropertyColumn Property="x => x.Included" Title="Included" />
             </Columns>
             <NoRecordsContent>No answers match. Text, date and number questions have no fixed answers.</NoRecordsContent>
         </MudDataGrid>
