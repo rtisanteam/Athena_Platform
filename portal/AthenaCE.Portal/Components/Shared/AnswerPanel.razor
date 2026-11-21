@@ -108,7 +108,7 @@ else
     </MudPaper>
 }
 
-<SubHeader Title="Notes" />
+<SubHeader Title="Notes" Caption="Notes on this question; every change is kept in its history." />
 <RowNotes Table="Workbooks_Questions" RecordId="@Q.Workbooks_QuestionsID" Notes="@Q.Notes" History="@Q.Notes_History" Editable="CanEdit" Saved="() => Saved.InvokeAsync()" />
 
 @code {

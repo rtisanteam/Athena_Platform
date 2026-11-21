@@ -23,7 +23,7 @@ else
                            OnClick="SaveClickedAsync" Disabled="@(saving || !Dirty)">@(saving ? "Saving…" : "Save note")</MudButton>
             </div>
         }
-        <SubHeader Title="History" />
+        <SubHeader Title="History" Caption="Every earlier version of the notes, newest first, with who changed them and when." />
         @if (string.IsNullOrWhiteSpace(row.Notes_History))
         {
             <MudText Typo="Typo.body2" Class="ace-muted">No notes have been added yet.</MudText>
