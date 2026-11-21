@@ -1,5 +1,9 @@
 # CFGC changelog
 
+## 6.11.13.014 (21 November 2026)
+
+- **The Data tab opened with "Something went wrong"** (6.11.13.013). The query for a page of rows was put together without a line break between the table name and its filter, so SQL Server could not read it. The combined rows view also still lacked the new Row column, because it is only rebuilt when the checks run. It has been rebuilt, and `build_cfg.ps1` now rebuilds it after installing code.
+
 ## 6.11.13.013 (21 November 2026)
 
 - **Every imported row keeps its row number in the file** (`SourceRowNumber`, numbered as Excel numbers rows: the header is row 1). A blank row is skipped but keeps the numbering, and a value typed over two lines in one cell is still one row. It is in the raw table, the store and the row list. Files imported before this have no row number until they are uploaded again (the scripted BULKIMPORT route leaves it empty).

@@ -234,7 +234,7 @@ else
                 select RawRowID, SourceFileName, SourceRowNumber, DataValidationStatus, DataValidation, Invoice_Number, CustomerID, Customer_Name, Country, Region,
                        Invoice_Currency, Invoice_Value, Invoice_Date, Due_Date, Payment_Date, Terms_of_Payment, Payment_Method
                 from   {S}.Portal_Data_Rows
-                """ + RowFilter + """
+                """ + "\n" + RowFilter + "\n" + """
                 order by SourceFileName, SourceRowNumber, RawRowID
                 offset @Skip rows fetch next 500 rows only
                 """, RowArgs());

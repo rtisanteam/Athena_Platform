@@ -56,5 +56,7 @@ try {
   }
   # procedures and views kept in CodeStore as {[SchemaName]} templates (sql/cfg/code)
   & (Join-Path $here '..\shared\install-code.ps1') -Schema CFG -Folder (Join-Path $here 'code') -Server $Server -Database $Database 2>&1 | Tee-Object -FilePath $log -Append
+  # the rows view the Data tab reads is built from the data sets: build it again so it has the installed version's columns
+  sqlcmd -S $Server -d $Database @auth -C -b -Q "EXEC CFG.Data_Rows_View_Build" 2>&1 | Tee-Object -FilePath $log -Append
 } finally { $env:SQLCMDPASSWORD = $oldPwd }
 "Done. Log: $log"
