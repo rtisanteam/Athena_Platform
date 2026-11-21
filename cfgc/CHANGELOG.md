@@ -1,5 +1,12 @@
 # CFGC changelog
 
+## 6.11.13.012 (21 November 2026)
+
+- **Duplicate key: every row whose key appears more than once is warned** (group by the YES fields, count > 1), not every copy but the newest. No field set to YES = no duplicate check (as before).
+- **The checks and the row list find a field ignoring _ and capitals**, so a field named `InvoiceDate` is used by the checks that need `Invoice_Date` (and shows in the Invoiced column).
+- **Out-of-date results are flagged.** When a file was imported after the checks last ran, the Data tab says so: run the checks.
+- The EXN check results left from testing on 20 Nov (and the 13 Nov runs on the old tables) were removed.
+
 ## 6.11.13.011 (20 November 2026)
 
 **Client data files are imported by column name, not position** (design: `docs/data-import-v2.md`).
