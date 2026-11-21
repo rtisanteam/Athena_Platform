@@ -13,6 +13,15 @@ else if (summary.Count == 0)
 {
     <MudAlert Severity="Severity.Info" Dense="true">No data has been imported and checked for @Session.Current?.Organisation yet.</MudAlert>
 }
+else if (notChecked > 0)
+{
+    @* the last results are for the data as it was before this import (counts, duplicates and averages cover every file),
+       so they are not shown until the checks run again *@
+    <MudAlert Severity="Severity.Info" Dense="true">
+        @(notChecked == 1 ? "A file has" : $"{notChecked} files have") been imported since the checks last ran, so the earlier results no longer apply.
+        Run the checks (<strong>3. Run the checks</strong>) to see the results and the rows.
+    </MudAlert>
+}
 else
 {
     <div class="cfg-stats">
@@ -25,12 +34,6 @@ else
             <div class="cfg-stat"><div class="cfg-stat-value">@loaded.ToString("N0")</div><div class="cfg-stat-label">loaded @summary[0].LoadedDate?.ToString("d MMM")</div></div>
         }
     </div>
-    @if (notChecked > 0)
-    {
-        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
-            @notChecked file(s) were imported after these checks ran, so the results and rows below are out of date: run the checks.
-        </MudAlert>
-    }
     <MudText Typo="Typo.caption" Class="ace-muted d-block mb-2">
         Checked @summary[0].ProcessDate?.ToString("d MMM yyyy HH:mm") · data set @summary[0].ReportType
     </MudText>
@@ -194,7 +197,7 @@ else
             notChecked = (await Db.QueryAsync<int>("select count(*) from {S}.Portal_Data_Uploads where UploadStatus = 'Imported'")).FirstOrDefault();
         });
         summary ??= [];
-        if (ShowRows && summary.Count > 0) await LoadRowsAsync();
+        if (ShowRows && summary.Count > 0 && notChecked == 0) await LoadRowsAsync();
     }
 
     private string Count(string what) => summary?.FirstOrDefault(s => s.RuleCode == what)?.RowsCounted?.ToString("N0") ?? "0";
