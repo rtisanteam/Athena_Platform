@@ -1005,7 +1005,9 @@ if @inReportScopeKeyField ='Yes'	select @ReportScopeKeyFieldValue	=	rtrim(@inRep
 else								select @ReportScopeKeyFieldValue		=	'%'
 
 --- the organisation and dates every raw row carries (system columns; also added to an existing raw table)
-declare	@SysCreateFields	varchar(400)	= 'OrganisationsID nvarchar(20) null, OrganisationName nvarchar(200) null, SourceDataDate date null, SourceFileDate datetime null, ',
+--- 21/11/2026: and SourceRowNumber, the row the record was on in the file (as Excel numbers rows: the header is row 1);
+--- the portal stages each record under that number. BULKIMPORT leaves it empty.
+declare	@SysCreateFields	varchar(400)	= 'OrganisationsID nvarchar(20) null, OrganisationName nvarchar(200) null, SourceDataDate date null, SourceFileDate datetime null, SourceRowNumber int null, ',
 		@SysFields			varchar(200)	= 'OrganisationsID, OrganisationName, SourceDataDate, SourceFileDate, ',
 		@SysValues			nvarchar(800)	= concat(
 			case when @inOrganisationID is null then 'null' else concat('N''', replace(@inOrganisationID, '''', ''''''), '''') end, ',',
@@ -1410,6 +1412,9 @@ if @ErrorCode=0 BEGIN ---  import the data into the raw table DHS_AData_Raw_Data
 											else concat('nullif(string_agg(case when s.ordinal >= ', column_id, ' then s.value end, ''', @inFieldsep, ''') within group (order by s.ordinal), '''')') end
 										as varchar(max)), ',') within group (order by column_id)
 		from	sys.columns where object_id = object_id('CFG.DHS_AData_Raw_DataTemp_DataLines')
+		--- the row number in the file: the line number the portal staged the record under
+		exec ('alter table CFG.DHS_AData_Raw_DataTemp_DataLines add SourceRowNumber int null')
+		select @StagedCols = @StagedCols + ',SourceRowNumber', @StagedVals = @StagedVals + ',t.LineNumber'
 		select @SQLCmd='insert into CFG.DHS_AData_Raw_DataTemp_DataLines (' + @StagedCols + ') select ' + @StagedVals +
 					   ' from ' + @oSourceTable + '_Temp t cross apply string_split(t.LineText, ''' + @inFieldsep + ''', 1) s' +
 					   ' where t.LineNumber > ' + cast(@inDataHeaderLine as varchar(4)) + ' group by t.LineNumber'
@@ -1427,6 +1432,9 @@ if @ErrorCode=0 BEGIN ---  import the data into the raw table DHS_AData_Raw_Data
 		select @MsgText='*** Import data into RAW data SQLCmd:' + @SQLCmd
 		exec CFG.DHS_LogEvent	@MsgSource=@ModuleName , 	@MsgLevel=1, @MsgText=@ErrorFlag
 	END --- bulk command error
+	--- BULK INSERT has no row numbers: the column is there, empty, so the copy below is the same for both routes
+	if COL_LENGTH('CFG.DHS_AData_Raw_DataTemp_DataLines', 'SourceRowNumber') is null
+		exec ('alter table CFG.DHS_AData_Raw_DataTemp_DataLines add SourceRowNumber int null')
 
 END ---  import the data into the raw table CFG.DHS_AData_Raw_DataTemp_DataLines
 
@@ -1527,13 +1535,17 @@ if @ErrorCode=0 BEGIN --- Copy data from Import RAW to RepType Raw
 		select @SQLCmd = 'alter table ' + @oSourceTable + ' add ' + left(@SysCreateFields, len(@SysCreateFields) - 1)
 		exec (@SQLCmd)
 	END
+	if COL_LENGTH(@oSourceTable, 'SourceRowNumber') is null BEGIN
+		select @SQLCmd = 'alter table ' + @oSourceTable + ' add SourceRowNumber int null'
+		exec (@SQLCmd)
+	END
 	insert into CFG.DHS_ConfigDataColumnMap (ColumnType, ReportOwner, ReportType, ReportScope, SourceFileName, SourcePeriodStart, SourcePeriodEnd, SourceView, SourceTable,
 				DataKey, SourceColumnNumber, SourceColumnName, SourceColumnType, SourceColumnLength, DHRAWColumnName, DHColumnName, ForDataHub, DesiredTitle,
 				DeDuplicateField, DesiredType, DesiredLength, LoadIfNotNULL, ForHubAutoDetect)
 	select	'System', @oReportOwner, @oReportType, @oReportScope, @oSourceFileName, @oSourcePeriodStart, @oSourcePeriodEnd, @oSourceView, @oSourceTable,
 			concat(rtrim(@oReportOwner), '_', rtrim(@oReportType), '_', s.Col), s.Num, s.Col, 'Char', 8000, s.Col, null, 1, s.Col,
 			null, s.DType, s.DLen, null, 'NO matches'
-	from	(values ('OrganisationsID', 8, 'varchar', 20), ('OrganisationName', 9, 'varchar', 200), ('SourceDataDate', 10, 'datetime', 0), ('SourceFileDate', 11, 'datetime', 0)) s (Col, Num, DType, DLen)
+	from	(values ('OrganisationsID', 8, 'varchar', 20), ('OrganisationName', 9, 'varchar', 200), ('SourceDataDate', 10, 'datetime', 0), ('SourceFileDate', 11, 'datetime', 0), ('SourceRowNumber', 12, 'int', 0)) s (Col, Num, DType, DLen)
 	where	not exists (select 1 from CFG.DHS_ConfigDataColumnMap m where m.ReportOwner = @oReportOwner and m.ReportType = @oReportType
 						and m.DataKey = concat(rtrim(@oReportOwner), '_', rtrim(@oReportType), '_', s.Col))
 
@@ -1569,10 +1581,10 @@ if @ErrorCode=0 BEGIN --- Copy data from Import RAW to RepType Raw
 
 	select @TotalFileRecords=COUNT(*) from CFG.DHS_AData_Raw_DataTemp_DataLines
 		--- Now copy the records from this file 
-	select @SQLCmd='insert into ' + @oSourceTable +' (' +  @ReportOwnerRawFileFields + @SysFields + SUBSTRING(@SQLAllFieldList,1,LEN(@SQLAllFieldList)-1) + ')' +
+	select @SQLCmd='insert into ' + @oSourceTable +' (' +  @ReportOwnerRawFileFields + @SysFields + SUBSTRING(@SQLAllFieldList,1,LEN(@SQLAllFieldList)-1) + ', SourceRowNumber)' +
 				 ' select '''+ rtrim(@ProcessingDate) + ''',''' + rtrim(@oReportOwner) + ''','''+ rtrim(@oReportType) + ''',''' +  rtrim(@oReportScope) + ''',''' +  rtrim(@oSourceFileName) +''',''' + rtrim(convert(varchar(19),@oSourcePeriodStart,109)) + ''',''' +  rtrim(convert(varchar(19),@oSourcePeriodEnd,109)) + ''',' +
 							+ @DataPoint1String + @DataPoint2String + @SysValues +
-							SUBSTRING(@SQLAllFieldList,1,LEN(@SQLAllFieldList)-1) +'  from CFG.DHS_AData_Raw_DataTemp_DataLines'
+							SUBSTRING(@SQLAllFieldList,1,LEN(@SQLAllFieldList)-1) +', SourceRowNumber  from CFG.DHS_AData_Raw_DataTemp_DataLines'
 	--- write the info to the log
 	select @MsgText=@MsgPrefix + '--- Copy records from Import Raw to RepType RAW : ' + @SQLCmd
 	exec CFG.DHS_LogEvent	@MsgSource=@ModuleName, 	@MsgLevel=4, @MsgText=@MsgText

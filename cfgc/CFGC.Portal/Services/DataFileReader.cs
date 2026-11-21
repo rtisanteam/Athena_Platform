@@ -19,7 +19,9 @@ public static partial class DataFileReader
 
     public sealed record FileColumn(int Position, string Header, string Key, int MaxLength, string[] Samples);
 
-    public sealed record ParsedFile(string Format, string? Separator, IReadOnlyList<FileColumn> Columns, List<string[]> Rows);
+    /// <summary>The file as read. <see cref="RowNumbers"/>[i] is the row <see cref="Rows"/>[i] was on in the file, numbered as Excel numbers
+    /// rows (the first record of the file is row 1, so the header is usually row 1); blank rows are left out.</summary>
+    public sealed record ParsedFile(string Format, string? Separator, IReadOnlyList<FileColumn> Columns, List<string[]> Rows, List<int> RowNumbers);
 
     public static ParsedFile Read(string path, int headerLine = 1, int fallbackCodePage = 1252)
     {
@@ -42,7 +44,10 @@ public static partial class DataFileReader
         var h = Math.Max(1, headerLine) - 1;
         if (records.Count <= h) throw new AceUserException("The file is empty: no header row was found.");
         var header = records[h];
-        var rows = records.Skip(h + 1).Where(r => r.Any(v => !string.IsNullOrWhiteSpace(v))).ToList();   // blank lines are left out
+        // blank rows are left out; each row keeps its number in the file (record index + 1, as Excel numbers rows)
+        var kept = Enumerable.Range(h + 1, records.Count - h - 1).Where(i => records[i].Any(v => !string.IsNullOrWhiteSpace(v))).ToList();
+        var rows = kept.Select(i => records[i]).ToList();
+        var rowNumbers = kept.Select(i => i + 1).ToList();
         var width = Math.Max(header.Length, rows.Count == 0 ? 0 : rows.Max(r => r.Length));
         // drop trailing columns that have neither a header nor any value (Excel's empty right-hand columns)
         while (width > 0 && string.IsNullOrWhiteSpace(At(header, width - 1)) && rows.All(r => string.IsNullOrWhiteSpace(At(r, width - 1)))) width--;
@@ -64,7 +69,7 @@ public static partial class DataFileReader
         // every row as wide as the header, so a value is always found by position
         for (var r = 0; r < rows.Count; r++)
             if (rows[r].Length != width) { var a = new string[width]; for (var i = 0; i < width; i++) a[i] = At(rows[r], i); rows[r] = a; }
-        return new ParsedFile(format, sep, columns, rows);
+        return new ParsedFile(format, sep, columns, rows, rowNumbers);
     }
 
     private static string At(string[] row, int i) => i < row.Length ? row[i] ?? "" : "";
