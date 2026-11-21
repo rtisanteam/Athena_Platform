@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.11.13.003 (21 November 2026)
+
+**Sub-headings say what each part shows, as in CFGC 6.11.13.023.** Each one is a bold title over a grey line, with a short line under it.
+
+- A question's **Answers**, **Evidence** and **Notes**: in the playbook outline, the question browser and the question editor (which also points to the bin on the left). Also the **Notes** on a workbook question, and the notes **History**.
+- **The user page:** the Sign-in card's buttons sit under **Actions** (reset the password, unlock, two-factor every time). The Groups card's add row sits under **Add to a group** (choose the group and the RACI role).
+- `SubHeader` takes a caption.
+
 ## 6.11.13.002 (21 November 2026)
 
 **The layout standard CFGC adopted (21 Nov), now in Athena-CE too: in every list the status comes first, then what to do, then what the row is; and pages are split into chapter-style sections.**
