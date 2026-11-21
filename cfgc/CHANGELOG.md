@@ -1,5 +1,9 @@
 # CFGC changelog
 
+## 6.11.13.022 (21 November 2026)
+
+- **More garbled characters fixed in the playbook outline:** the middle dot showed as `Â·`, and ≤ / ≥ as `â‰¤` / `â‰¥`.
+
 ## 6.11.13.021 (21 November 2026)
 
 - **Sections on the Data tab stand out like chapter headings.** **1. Files**, **Data set now**, **2. Column map** and **3. Checks and rows** each get a larger bold title in the brand colour, with a rule across the page. Each section's explanation sits under its title, and its switches sit on the right of it. The parts inside a section, such as a file's **History**, get a smaller bold sub-heading with a light rule. These are the reusable `SectionHeader` and `SubHeader` components, for the other tabs and pages to follow.

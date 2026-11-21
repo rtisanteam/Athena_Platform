@@ -4,7 +4,7 @@
 @inherits AcePage
 @inject LayoutState LayoutState
 
-<PageTitle>@(org?.Organisation ?? "Organisation") Â· Athena-CE</PageTitle>
+<PageTitle>@(org?.Organisation ?? "Organisation") · Athena-CE</PageTitle>
 
 @if (org is null)
 {
@@ -13,7 +13,7 @@
 else
 {
     <PageHeading Title="@org.Organisation" Crumbs="crumbs"
-                 Subtitle="@($"{org.OrgType}{(tree?.ReportsInto is { } up ? $" Â· reports into {up}" : "")}{(tree?.Account is { } acc && acc != org.Organisation ? $" Â· account {acc}" : "")} Â· company code {org.LoginCode}")" />
+                 Subtitle="@($"{org.OrgType}{(tree?.ReportsInto is { } up ? $" · reports into {up}" : "")}{(tree?.Account is { } acc && acc != org.Organisation ? $" · account {acc}" : "")} · company code {org.LoginCode}")" />
     @if (tree?.Path is { } path && tree.Level > 0)
     {
         <div class="ace-path mb-3"><MudIcon Icon="@Icons.Material.Outlined.AccountTree" Size="Size.Small" /> @path</div>
@@ -35,13 +35,13 @@ else
             <MudDataGrid T="UserRow" Items="users" Dense="true" Hover="true" Loading="tabLoading" RowClass="ace-row-link"
                          RowClick="@(e => Nav.NavigateTo($"/org/{org.LoginCode}/users/{e.Item.UsersID}"))">
                 <Columns>
+                    <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.Status" /></CellTemplate></TemplateColumn>
                     <PropertyColumn Property="x => x.FullName" Title="Name" />
                     <PropertyColumn Property="x => x.UserID" Title="User ID" />
                     <PropertyColumn Property="x => x.JobTitle" Title="Job title" />
                     <PropertyColumn Property="x => x.Email" Title="Email" />
                     <PropertyColumn Property="x => x.Role" Title="Role" />
                     <PropertyColumn Property="x => x.Groups" Title="Groups" />
-                    <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.Status" /></CellTemplate></TemplateColumn>
                 </Columns>
             </MudDataGrid>
         </MudTabPanel>
@@ -50,10 +50,6 @@ else
             <MudDataGrid T="LoginRow" Items="logins" Dense="true" Hover="true" Loading="tabLoading" RowClass="ace-row-link"
                          RowClick="@(e => Nav.NavigateTo($"/org/{org.LoginCode}/users/{e.Item.UsersID}"))">
                 <Columns>
-                    <PropertyColumn Property="x => x.LoginAccount" Title="User ID" />
-                    <PropertyColumn Property="x => x.UserName" Title="Name" />
-                    <PropertyColumn Property="x => x.Role" Title="Role" />
-                    <PropertyColumn Property="x => x.LastLogin" Title="Last sign-in" Format="d MMM yyyy HH:mm" />
                     <TemplateColumn Title="Password">
                         <CellTemplate>
                             @if (context.Item.HasPassword != true) { <MudChip T="string" Size="Size.Small">Invited</MudChip> }
@@ -62,6 +58,10 @@ else
                         </CellTemplate>
                     </TemplateColumn>
                     <TemplateColumn Title="Locked"><CellTemplate>@(context.Item.IsLocked == true ? "Yes" : "")</CellTemplate></TemplateColumn>
+                    <PropertyColumn Property="x => x.LoginAccount" Title="User ID" />
+                    <PropertyColumn Property="x => x.UserName" Title="Name" />
+                    <PropertyColumn Property="x => x.Role" Title="Role" />
+                    <PropertyColumn Property="x => x.LastLogin" Title="Last sign-in" Format="d MMM yyyy HH:mm" />
                 </Columns>
             </MudDataGrid>
         </MudTabPanel>
@@ -90,12 +90,12 @@ else
         <MudTabPanel Text="Evidence" BadgeData="@counts.Evidence" Icon="@Icons.Material.Outlined.UploadFile">
             <MudDataGrid T="EvidenceUploadRow" Items="evidence" Dense="true" Hover="true" Loading="tabLoading">
                 <Columns>
+                    <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.Status" /></CellTemplate></TemplateColumn>
                     <PropertyColumn Property="x => x.Submitted" Title="Submitted" Format="d MMM yyyy" />
                     <PropertyColumn Property="x => x.WorkBookName" Title="Workbook" />
                     <PropertyColumn Property="x => x.QuestionRef" Title="Ref" />
                     <PropertyColumn Property="x => x.EvidenceName" Title="Evidence" />
                     <PropertyColumn Property="x => x.FileName" Title="File" />
-                    <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.Status" /></CellTemplate></TemplateColumn>
                     <PropertyColumn Property="x => x.OverallRisk" Title="Risk /10" />
                     <PropertyColumn Property="x => x.Summary" Title="Summary" />
                 </Columns>
@@ -105,12 +105,12 @@ else
         <MudTabPanel Text="Partner access" BadgeData="@counts.Partners" Icon="@Icons.Material.Outlined.Handshake">
             <MudDataGrid T="PartnerAccessRow" Items="partners" Dense="true" Hover="true" Loading="tabLoading">
                 <Columns>
+                    <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.GrantStatus" /></CellTemplate></TemplateColumn>
                     <PropertyColumn Property="x => x.Partner" Title="Partner" />
                     <PropertyColumn Property="x => x.Client" Title="Client" />
                     <PropertyColumn Property="x => x.PersonName" Title="Person" />
                     <PropertyColumn Property="x => x.AccessLevel" Title="Access" />
                     <PropertyColumn Property="x => x.Expires" Title="Expires" Format="d MMM yyyy" />
-                    <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.GrantStatus" /></CellTemplate></TemplateColumn>
                     <PropertyColumn Property="x => x.GrantedBy" Title="Granted by" />
                 </Columns>
                 <NoRecordsContent>No partner access has been granted.</NoRecordsContent>
@@ -128,7 +128,7 @@ else
             }
             else
             {
-                <MudText Typo="Typo.subtitle2" Class="mb-1">Organisations that report into @org.Organisation</MudText>
+                <SectionHeader Title="@($"Organisations that report into {org.Organisation}")" Class="cfg-first" />
                 <MudPaper Outlined="true" Class="mb-4">
                     <MudSimpleTable Hover="true" Dense="true" Class="ace-report-table">
                         <thead><tr><th>Organisation</th><th>Type</th><th>Code</th><th class="num">Users</th><th class="num">Below it</th><th>Your access</th></tr></thead>
@@ -137,7 +137,7 @@ else
                             {
                                 <tr class="ace-row-link" @onclick="@(() => Nav.NavigateTo($"/org/{o.LoginCode}"))">
                                     <td><span class="ace-tree" style="@($"padding-left:{(o.Level - tree!.Level - 1) * 22}px")">
-                                        @if (o.Level > tree.Level + 1) { <span class="ace-tree-branch">â””</span> } <strong>@o.Organisation</strong></span></td>
+                                        @if (o.Level > tree.Level + 1) { <span class="ace-tree-branch">└</span> } <strong>@o.Organisation</strong></span></td>
                                     <td>@o.OrgType</td>
                                     <td>@o.LoginCode</td>
                                     <td class="num">@o.Users</td>
@@ -149,7 +149,7 @@ else
                     </MudSimpleTable>
                 </MudPaper>
 
-                <MudText Typo="Typo.subtitle2" Class="mb-1">Roll-up: every workbook in @org.Organisation and below</MudText>
+                <SectionHeader Title="@($"Roll-up: every workbook in {org.Organisation} and below")" />
                 <MudPaper Outlined="true">
                     <MudSimpleTable Hover="true" Dense="true" Class="ace-report-table">
                         <thead><tr><th>Organisation</th><th>Workbook</th><th>Standard</th><th style="min-width:150px">Answered</th><th class="num">Achieved</th><th class="num">High risks</th></tr></thead>

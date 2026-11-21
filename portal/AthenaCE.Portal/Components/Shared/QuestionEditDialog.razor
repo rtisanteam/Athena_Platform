@@ -57,17 +57,18 @@
 
         @if (f.AnswerType is not ("Text" or "Date" or "Number" or "Risk"))
         {
-            <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Answers</MudText>
+            <SubHeader Title="Answers" />
             <MudSimpleTable Dense="true" Bordered="true">
-                <thead><tr><th>Answer</th><th style="width:90px">Score</th><th style="width:120px">Needs a comment</th><th style="width:48px"></th></tr></thead>
+                @* the standard: what to do first, then what the row is *@
+                <thead><tr><th style="width:48px"></th><th>Answer</th><th style="width:90px">Score</th><th style="width:120px">Needs a comment</th></tr></thead>
                 <tbody>
                     @foreach (var o in answers.Where(a => !a.Deleted))
                     {
                         <tr>
+                            <td><MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="@(() => o.Deleted = true)" title="Remove this answer" /></td>
                             <td><MudTextField @bind-Value="o.Text" Variant="Variant.Text" Margin="Margin.Dense" /></td>
                             <td><MudNumericField @bind-Value="o.Score" Variant="Variant.Text" Margin="Margin.Dense" Min="0m" Max="100m" /></td>
                             <td><MudCheckBox T="bool" @bind-Value="o.Comment" Dense="true" /></td>
-                            <td><MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="@(() => o.Deleted = true)" /></td>
                         </tr>
                     }
                 </tbody>

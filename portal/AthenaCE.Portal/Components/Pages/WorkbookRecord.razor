@@ -76,12 +76,12 @@ else
                         <PropertyColumn Property="x => x.SectionLabel" Title="Section" Grouping="true" GroupBy="@(x => x.SectionLabel)">
                             <GroupTemplate><strong>@context.Grouping.Key</strong> <span class="ace-muted">(@context.Grouping.Count())</span></GroupTemplate>
                         </PropertyColumn>
+                        <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.ResponseStatus" /></CellTemplate></TemplateColumn>
                         <PropertyColumn Property="x => x.Reference" Title="Ref" />
                         <PropertyColumn Property="x => x.Heading" Title="Question" CellClass="ace-wrap" />
                         <PropertyColumn Property="x => x.AnswerType" Title="Type" />
                         <PropertyColumn Property="x => x.AnswerText" Title="Answer" />
                         <PropertyColumn Property="x => x.Score" Title="Score" Format="0" />
-                        <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.ResponseStatus" /></CellTemplate></TemplateColumn>
                         <PropertyColumn Property="x => x.Responsible" Title="Responsible" />
                         <PropertyColumn Property="x => x.AnsweredBy" Title="By" />
                         <PropertyColumn Property="x => x.AnsweredDate" Title="When" Format="d MMM yyyy" />
@@ -142,12 +142,6 @@ else
         <MudTabPanel Text="Evidence" BadgeData="@evidence.Count" Icon="@Icons.Material.Outlined.Description">
             <MudDataGrid T="WEvidenceRow" Items="evidence" Dense="true" Hover="true" Bordered="true" Class="ace-sheet">
                 <Columns>
-                    <PropertyColumn Property="x => x.Reference" Title="Ref" />
-                    <PropertyColumn Property="x => x.FileName" Title="File" />
-                    <PropertyColumn Property="x => x.Report" Title="Meets" />
-                    <PropertyColumn Property="x => x.UploadedBy" Title="By" />
-                    <PropertyColumn Property="x => x.UploadedDate" Title="When" Format="d MMM yyyy" />
-                    <TemplateColumn Title="Age"><CellTemplate>@(context.Item.IsWithinAgeLimit switch { true => "In date", false => "Too old", _ => "" })</CellTemplate></TemplateColumn>
                     <TemplateColumn Title="Checked"><CellTemplate><StateChip State="@context.Item.ValidationStatus" /></CellTemplate></TemplateColumn>
                     <TemplateColumn Title="" Sortable="false">
                         <CellTemplate>
@@ -158,6 +152,12 @@ else
                             }
                         </CellTemplate>
                     </TemplateColumn>
+                    <PropertyColumn Property="x => x.Reference" Title="Ref" />
+                    <PropertyColumn Property="x => x.FileName" Title="File" />
+                    <PropertyColumn Property="x => x.Report" Title="Meets" />
+                    <PropertyColumn Property="x => x.UploadedBy" Title="By" />
+                    <PropertyColumn Property="x => x.UploadedDate" Title="When" Format="d MMM yyyy HH:mm" />
+                    <TemplateColumn Title="Age"><CellTemplate>@(context.Item.IsWithinAgeLimit switch { true => "In date", false => "Too old", _ => "" })</CellTemplate></TemplateColumn>
                 </Columns>
                 <NoRecordsContent>No evidence yet.</NoRecordsContent>
             </MudDataGrid>

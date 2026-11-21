@@ -103,7 +103,7 @@
                 @* ---- sign-in ---- *@
                 <MudItem xs="12" md="6">
                     <MudPaper Outlined="true" Class="pa-5 ace-panel">
-                        <MudText Typo="Typo.subtitle1" Class="mb-3"><strong>Sign-in</strong></MudText>
+                        <SectionHeader Title="Sign-in" Class="cfg-first" />
                         @if (signIn is null)
                         {
                             <MudText Class="ace-muted mb-3">@user!.FullName cannot sign in yet.</MudText>
@@ -144,7 +144,7 @@
                 @* ---- groups ---- *@
                 <MudItem xs="12" md="6">
                     <MudPaper Outlined="true" Class="pa-5 ace-panel">
-                        <MudText Typo="Typo.subtitle1" Class="mb-3"><strong>Groups and RACI roles</strong></MudText>
+                        <SectionHeader Title="Groups and RACI roles" Class="cfg-first" />
                         @if (memberships.Count == 0)
                         {
                             <MudText Class="ace-muted mb-2">Not in any group yet.</MudText>

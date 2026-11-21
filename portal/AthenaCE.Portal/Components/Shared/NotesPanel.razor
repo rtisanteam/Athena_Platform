@@ -12,7 +12,7 @@
 else
 {
     <MudPaper Outlined="true" Class="pa-5">
-        <MudText Typo="Typo.subtitle1" Class="mb-3"><strong>Notes</strong></MudText>
+        <SectionHeader Title="Notes" Class="cfg-first" />
         <MudTextField T="string" Value="notes" ValueChanged="NotesChangedAsync" Label="Notes" Variant="Variant.Outlined" Lines="3" Sizing="InputSizing.Auto" MaxLines="10"
                       MaxLength="2000" Immediate="true" ReadOnly="!Editable"
                       HelperText="@(Editable ? "When saved, a new or changed note is added to the top of the history below." : null)" />
@@ -23,7 +23,7 @@ else
                            OnClick="SaveClickedAsync" Disabled="@(saving || !Dirty)">@(saving ? "Saving…" : "Save note")</MudButton>
             </div>
         }
-        <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">History</MudText>
+        <SubHeader Title="History" />
         @if (string.IsNullOrWhiteSpace(row.Notes_History))
         {
             <MudText Typo="Typo.body2" Class="ace-muted">No notes have been added yet.</MudText>

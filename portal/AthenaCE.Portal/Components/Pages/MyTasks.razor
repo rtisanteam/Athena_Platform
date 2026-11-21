@@ -17,15 +17,15 @@
             <MudTextField @bind-Value="search" Placeholder="Search" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Clearable="true" Class="ace-search" />
         </ToolBarContent>
         <Columns>
+            <TemplateColumn Title="Answer">
+                <CellTemplate>@(context.Item.IsAnswered == true ? context.Item.Answer : "—")</CellTemplate>
+            </TemplateColumn>
             <PropertyColumn Property="x => x.WorkBookName" Title="Workbook" />
             <PropertyColumn Property="x => x.Reference" Title="Ref" />
             <PropertyColumn Property="x => x.Title" Title="Control" />
             <PropertyColumn Property="x => x.RACIRole" Title="Your role" />
             <PropertyColumn Property="x => x.GroupName" Title="Group" />
             <PropertyColumn Property="x => x.DueDate" Title="Due" Format="d MMM yyyy" />
-            <TemplateColumn Title="Answer">
-                <CellTemplate>@(context.Item.IsAnswered == true ? context.Item.Answer : "—")</CellTemplate>
-            </TemplateColumn>
         </Columns>
         <NoRecordsContent>Nothing to do.</NoRecordsContent>
         <PagerContent><MudDataGridPager T="TaskRow" PageSizeOptions="[25, 50, 100]" /></PagerContent>

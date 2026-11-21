@@ -108,7 +108,7 @@ else
     </MudPaper>
 }
 
-<MudText Typo="Typo.subtitle2" Class="mb-1">Notes</MudText>
+<SubHeader Title="Notes" />
 <RowNotes Table="Workbooks_Questions" RecordId="@Q.Workbooks_QuestionsID" Notes="@Q.Notes" History="@Q.Notes_History" Editable="CanEdit" Saved="() => Saved.InvokeAsync()" />
 
 @code {

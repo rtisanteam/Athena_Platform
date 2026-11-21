@@ -62,7 +62,7 @@
                     <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Edit" OnClick="@(() => EditQuestion.InvokeAsync(q))">Edit</MudButton>
                 }
             </div>
-            <h2 class="ace-qheading">@q.Reference Â· @(q.Title ?? "Question")</h2>
+            <h2 class="ace-qheading">@q.Reference · @(q.Title ?? "Question")</h2>
             @if (!q.IsIncludedNow)
             {
                 <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
@@ -78,15 +78,15 @@
 
             <MudSimpleTable Dense="true" Bordered="true" Class="mt-3">
                 <tbody>
-                    <tr><th style="width:170px">Answered as</th><td>@q.AnswerType@(q.AnswerType == "Number" && q.PassValue is not null ? $" Â· target {(q.Direction == "Lower" ? "â‰¤" : "â‰¥")} {q.PassValue:0.##} {q.Unit}" : "")</td></tr>
+                    <tr><th style="width:170px">Answered as</th><td>@q.AnswerType@(q.AnswerType == "Number" && q.PassValue is not null ? $" · target {(q.Direction == "Lower" ? "≤" : "≥")} {q.PassValue:0.##} {q.Unit}" : "")</td></tr>
                     <tr><th>Group</th><td>@(q.DefaultGroupName ?? "—")</td></tr>
                     <tr><th>Category</th><td>@(q.Categories ?? "—")</td></tr>
                     <tr><th>Responsible / Accountable</th><td>@(q.Responsible ?? "—") / @(q.Accountable ?? "—")</td></tr>
                     <tr><th>Consulted / Informed</th><td>@(q.Consulted ?? "—") / @(q.Informed ?? "—")</td></tr>
-                    <tr><th>Impact if not met</th><td>@q.Impact @(q.RiskStatement is null ? "" : $"Â· {q.RiskStatement}")</td></tr>
+                    <tr><th>Impact if not met</th><td>@q.Impact @(q.RiskStatement is null ? "" : $"· {q.RiskStatement}")</td></tr>
                     @if (q.InclusionBasis is not null)
                     {
-                        <tr><th>Why it applies (SoA)</th><td>@q.InclusionBasis Â· @q.InclusionJustification</td></tr>
+                        <tr><th>Why it applies (SoA)</th><td>@q.InclusionBasis · @q.InclusionJustification</td></tr>
                     }
                 </tbody>
             </MudSimpleTable>
@@ -94,7 +94,7 @@
             var opts = Options.Where(o => o.Playbooks_QuestionsID == q.Playbooks_QuestionsID).ToList();
             @if (opts.Count > 0)
             {
-                <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Answers</MudText>
+                <SubHeader Title="Answers" />
                 <MudSimpleTable Dense="true" Bordered="true">
                     <thead><tr><th>Answer</th><th>Score</th><th>Risk level</th><th>Needs a comment</th></tr></thead>
                     <tbody>
@@ -114,7 +114,7 @@
             var reps = Reports.Where(r => r.Playbooks_QuestionsID == q.Playbooks_QuestionsID).ToList();
             @if (reps.Count > 0)
             {
-                <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Evidence</MudText>
+                <SubHeader Title="Evidence" />
                 @foreach (var r in reps)
                 {
                     <div class="mb-1"><MudIcon Icon="@Icons.Material.Outlined.Description" Size="Size.Small" /> <strong>@r.Name</strong> @(r.IsRequired ? "(required)" : "(optional)")
@@ -123,7 +123,7 @@
             }
             @if (ShowNotes)
             {
-                <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Notes</MudText>
+                <SubHeader Title="Notes" />
                 <RowNotes Table="Playbooks_Questions" RecordId="@q.Playbooks_QuestionsID" Notes="@q.Notes" History="@q.Notes_History" Editable="NotesEditable" Saved="NotesSaved" />
             }
         }
