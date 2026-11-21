@@ -8,8 +8,8 @@
     <UserSecretsId>cfgc-portal-4e7a</UserSecretsId>
 
     <!-- release numbering: year.month.day.release-of-the-day (2026-11-09, release 001) -->
-    <Version>6.11.13.18</Version>
-    <InformationalVersion>6.11.13.018</InformationalVersion>
+    <Version>6.11.13.19</Version>
+    <InformationalVersion>6.11.13.019</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>CFGC Portal</Product>
     <Company>Rtisan Ltd</Company>

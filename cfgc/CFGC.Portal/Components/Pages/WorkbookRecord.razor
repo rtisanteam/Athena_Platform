@@ -162,12 +162,7 @@ else
         <MudTabPanel Text="Evidence" BadgeData="@evidence.Count" Icon="@Icons.Material.Outlined.Description">
             <MudDataGrid T="WEvidenceRow" Items="evidence" Dense="true" Hover="true" Bordered="true" Class="ace-sheet">
                 <Columns>
-                    <PropertyColumn Property="x => x.Reference" Title="Ref" />
-                    <PropertyColumn Property="x => x.FileName" Title="File" />
-                    <PropertyColumn Property="x => x.Report" Title="Meets" />
-                    <PropertyColumn Property="x => x.UploadedBy" Title="By" />
-                    <PropertyColumn Property="x => x.UploadedDate" Title="When" Format="d MMM yyyy HH:mm" />
-                    <TemplateColumn Title="Age"><CellTemplate>@(context.Item.IsWithinAgeLimit switch { true => "In date", false => "Too old", _ => "" })</CellTemplate></TemplateColumn>
+                    @* the standard: the status, then what to do, then what the row is *@
                     <TemplateColumn Title="Checked"><CellTemplate><StateChip State="@context.Item.ValidationStatus" /></CellTemplate></TemplateColumn>
                     <TemplateColumn Title="" Sortable="false">
                         <CellTemplate>
@@ -178,6 +173,12 @@ else
                             }
                         </CellTemplate>
                     </TemplateColumn>
+                    <PropertyColumn Property="x => x.Reference" Title="Ref" />
+                    <PropertyColumn Property="x => x.FileName" Title="File" />
+                    <PropertyColumn Property="x => x.Report" Title="Meets" />
+                    <PropertyColumn Property="x => x.UploadedBy" Title="By" />
+                    <PropertyColumn Property="x => x.UploadedDate" Title="When" Format="d MMM yyyy HH:mm" />
+                    <TemplateColumn Title="Age"><CellTemplate>@(context.Item.IsWithinAgeLimit switch { true => "In date", false => "Too old", _ => "" })</CellTemplate></TemplateColumn>
                 </Columns>
                 <NoRecordsContent>No evidence yet.</NoRecordsContent>
             </MudDataGrid>

@@ -62,16 +62,14 @@ else
     </MudText>
 
     <div class="cfg-scroll-x mb-3"><MudSimpleTable Dense="true" Bordered="true" Hover="true">
-        <thead><tr><th style="width:70px">Rule</th><th>Check</th><th style="width:110px">On finding</th><th style="width:90px" class="text-right">Rows</th><th>Detail</th>@if (CanOverride) { <th style="width:190px" title="A decision on a whole rule covers every file in the data set">All files</th> }</tr></thead>
+        @* the standard: the status (what the check does, how many rows), then what to do, then what the row is *@
+        <thead><tr><th style="width:110px">On finding</th><th style="width:90px" class="text-right">Rows</th>@if (CanOverride) { <th style="width:190px" title="A decision on a whole rule covers every file in the data set">All files</th> }<th style="width:70px">Rule</th><th>Check</th><th>Detail</th></tr></thead>
         <tbody>
             @foreach (var r in rules)
             {
                 <tr class="@(ShowRows && RuleRows(r) > 0 ? "ace-row-link" : "")" @onclick="@(() => FilterRule(r))">
-                    <td><strong>@r.RuleCode</strong></td>
-                    <td>@r.RuleName</td>
                     <td><MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@(r.OnDetection == "Reject" ? Color.Error : Color.Warning)">@r.OnDetection</MudChip></td>
                     <td class="text-right">@(RuleRows(r) == 0 ? "—" : RuleRows(r).ToString("N0"))</td>
-                    <td class="ace-muted">@r.Comments</td>
                     @if (CanOverride)
                     {
                         <td @onclick:stopPropagation="true">
@@ -85,6 +83,9 @@ else
                             }
                         </td>
                     }
+                    <td><strong>@r.RuleCode</strong></td>
+                    <td>@r.RuleName</td>
+                    <td class="ace-muted">@r.Comments</td>
                 </tr>
             }
         </tbody>
@@ -133,11 +134,16 @@ else
         <MudDataGrid T="DataRowRow" Items="rows" Dense="true" Hover="true" Loading="rowsLoading" FixedHeader="true" Height="520px" Class="cfg-rows"
                      Virtualize="true" RowClassFunc="@((r, _) => r.SourceFileName == file && r.SourceRowNumber == highlight ? "cfg-changed" : "")">
             <Columns>
-                @if (file is null)
-                {
-                    <PropertyColumn Property="x => x.SourceFileName" Title="File" Sortable="false" />
-                }
-                <PropertyColumn Property="x => x.SourceRowNumber" Title="Row" Sortable="false" CellClass="text-right" />
+                @* the standard: the status (Result), then what to do (Decision), then what the row is *@
+                <TemplateColumn Title="Result" Sortable="false">
+                    <CellTemplate>
+                        @if (context.Item.DataValidationStatus is { Length: > 0 } st)
+                        {
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@(st is "Rejected" or "Excluded" ? Color.Error : st == "Included" ? Color.Success : Color.Warning)">@st</MudChip>
+                        }
+                        else { <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Success">Passed</MudChip> }
+                    </CellTemplate>
+                </TemplateColumn>
                 @if (CanOverride)
                 {
                     <TemplateColumn Title="Decision" Sortable="false">
@@ -162,15 +168,11 @@ else
                         </CellTemplate>
                     </TemplateColumn>
                 }
-                <TemplateColumn Title="Result" Sortable="false">
-                    <CellTemplate>
-                        @if (context.Item.DataValidationStatus is { Length: > 0 } st)
-                        {
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@(st is "Rejected" or "Excluded" ? Color.Error : st == "Included" ? Color.Success : Color.Warning)">@st</MudChip>
-                        }
-                        else { <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Success">Passed</MudChip> }
-                    </CellTemplate>
-                </TemplateColumn>
+                @if (file is null)
+                {
+                    <PropertyColumn Property="x => x.SourceFileName" Title="File" Sortable="false" />
+                }
+                <PropertyColumn Property="x => x.SourceRowNumber" Title="Row" Sortable="false" CellClass="text-right" />
                 <PropertyColumn Property="x => x.DataValidation" Title="Why" CellClass="cfg-why" Sortable="false" />
                 <PropertyColumn Property="x => x.Invoice_Number" Title="Invoice" Sortable="false" />
                 <PropertyColumn Property="x => x.Customer_Name" Title="Customer" Sortable="false" />
