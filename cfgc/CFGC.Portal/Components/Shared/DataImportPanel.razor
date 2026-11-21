@@ -235,7 +235,7 @@ else if (set is not null)
     private async Task ReadAsync()
     {
         set = await Uploader.DataSetAsync();
-        files = await Db.QueryAsync<DataUploadRow>("select * from {S}.Portal_Data_Uploads order by UploadedDate");
+        files = await Db.QueryAsync<DataUploadRow>("select * from {S}.Portal_Data_Uploads order by UploadedDate desc");
         if (selected is not null)
         {
             selected = files.FirstOrDefault(f => f.Data_UploadsID == selected.Data_UploadsID);
