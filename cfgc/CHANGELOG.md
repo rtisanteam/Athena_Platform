@@ -1,5 +1,23 @@
 # CFGC changelog
 
+## 6.11.13.016 (21 November 2026)
+
+**A file with the same name or data date as an earlier one replaces it, at load; each file has its own view and history.**
+
+- **Replacing.** When you upload a data file, the portal asks whether to replace any earlier file with the same file name **or** the same data date, and lists them. **Replace** carries on with the import as usual:
+  - The earlier file's rows are set aside while you check the new file, so the checks (duplicates, averages) only see the new rows. Those rows stay in the loaded data until then.
+  - When you **load** the new file, one step removes the earlier file's rows, loads the new rows and marks the earlier file **Superseded**. If anything fails, nothing changes.
+  - If you **reject** the new file before loading it, the earlier file is put back as it was, row decisions included.
+- **Choose a file to see only that file.** Click a file in **1. Files**, or pick it in the File box above the rows. The counts, each check's row count and the rows then cover that file only; click it again, or **Show all files**, to go back. The checks themselves still run across every file in the data set. The File box lists only files whose rows are in the data.
+- **The chosen file's details:** a sentence on where it stands, what it replaces or is being replaced by, and its **history**. Every step is recorded with when, who and the counts: uploaded, columns mapped, imported, set aside, checked (rejected, warned and passed), row and rule decisions, rejected, put back, loaded (rows loaded and left out), reloaded and superseded. Files uploaded before this version have no history.
+- **A loaded file is read-only.** Its rows show a lock instead of Include and Exclude, and it can't be rejected. To change its data, upload a replacement. Decisions on a whole check still cover every file.
+- **Load needs the checks run first** when a file has been imported since the last check, so unchecked rows can't be loaded as if they had passed.
+- **The files list** gains **Rows loaded** and a **Being replaced** marker. Replaced and rejected files are hidden behind a switch.
+- Database: `Data_Uploads` gains SupersededByID, SupersededDate, RowsHeld, RowsLoaded and LoadedDate. Also new:
+  - the `Data_Upload_Events` table and its `Portal_Data_Upload_Events` view;
+  - `Data_Upload_Hold`, which keeps set-aside rows in `<raw table>_Replaced` with their row IDs;
+  - `Data_Upload` v2.1 and `Portal_Data_Uploads` v1.3.
+
 ## 6.11.13.015 (21 November 2026)
 
 - **After an import the earlier check results are not shown.** Until the checks run again, the checks and rows area says that a file has been imported since the last check, and points to 3. Run the checks. The counts, duplicates and averages cover every file, so the old results no longer apply. They are hidden, not deleted, and the next check replaces them.

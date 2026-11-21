@@ -322,6 +322,8 @@ html, body {
 .cfg-map td { vertical-align: middle; padding-top: 0 !important; padding-bottom: 0 !important; }
 .cfg-map .mud-input-control { margin-top: 0; }
 tr.cfg-changed td { background: var(--mud-palette-warning-hover, #fff8e1); }
+tr.cfg-selected td { background: var(--mud-palette-primary-hover, #e3f2fd); }
+tr.cfg-selected td:first-child { box-shadow: inset 3px 0 0 var(--mud-palette-primary); }
 
 
 

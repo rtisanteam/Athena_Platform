@@ -13,12 +13,19 @@ else if (summary.Count == 0)
 {
     <MudAlert Severity="Severity.Info" Dense="true">No data has been imported and checked for @Session.Current?.Organisation yet.</MudAlert>
 }
-else if (notChecked > 0)
+else if (chosen is { IsLive: false })
+{
+    <MudAlert Severity="Severity.Info" Dense="true">
+        <strong>@chosen.SourceFileName</strong> is @(chosen.UploadStatus?.ToLowerInvariant()), so none of its rows are in the data and there are no checks or rows to show for it. Its history is above.
+        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => FileChanged(null))">Show all files</MudButton>
+    </MudAlert>
+}
+else if (chosen is null ? notChecked > 0 : chosen.UploadStatus == "Imported")
 {
     @* the last results are for the data as it was before this import (counts, duplicates and averages cover every file),
        so they are not shown until the checks run again *@
     <MudAlert Severity="Severity.Info" Dense="true">
-        @(notChecked == 1 ? "A file has" : $"{notChecked} files have") been imported since the checks last ran, so the earlier results no longer apply.
+        @(chosen is not null ? $"{chosen.SourceFileName} has not been checked yet." : notChecked == 1 ? "A file has been imported since the checks last ran, so the earlier results no longer apply." : $"{notChecked} files have been imported since the checks last ran, so the earlier results no longer apply.")
         Run the checks (<strong>3. Run the checks</strong>) to see the results and the rows.
     </MudAlert>
 }
@@ -29,25 +36,41 @@ else
         <div class="cfg-stat cfg-stat-bad"><div class="cfg-stat-value">@Count("Rejected")</div><div class="cfg-stat-label">rejected</div></div>
         <div class="cfg-stat cfg-stat-warn"><div class="cfg-stat-value">@Count("Warned")</div><div class="cfg-stat-label">warned</div></div>
         <div class="cfg-stat cfg-stat-good"><div class="cfg-stat-value">@Count("Passed")</div><div class="cfg-stat-label">passed</div></div>
-        @if (summary[0].RowsLoaded is { } loaded)
+        @if (fileCounts is not null && fileCounts.Included + fileCounts.Excluded > 0)
+        {
+            <div class="cfg-stat"><div class="cfg-stat-value">@fileCounts.Included.ToString("N0") / @fileCounts.Excluded.ToString("N0")</div><div class="cfg-stat-label">included / excluded by a user</div></div>
+        }
+        @if (chosen is not null)
+        {
+            @if (chosen.UploadStatus == "Loaded")
+            {
+                <div class="cfg-stat"><div class="cfg-stat-value">@chosen.RowsLoaded?.ToString("N0")</div><div class="cfg-stat-label">loaded @chosen.LoadedDate?.ToString("d MMM")</div></div>
+            }
+        }
+        else if (summary[0].RowsLoaded is { } loaded)
         {
             <div class="cfg-stat"><div class="cfg-stat-value">@loaded.ToString("N0")</div><div class="cfg-stat-label">loaded @summary[0].LoadedDate?.ToString("d MMM")</div></div>
         }
     </div>
     <MudText Typo="Typo.caption" Class="ace-muted d-block mb-2">
         Checked @summary[0].ProcessDate?.ToString("d MMM yyyy HH:mm") · data set @summary[0].ReportType
+        @if (chosen is not null)
+        {
+            <span> · showing <strong>@chosen.SourceFileName</strong> only (the checks run across every file in the data set, e.g. for duplicates)@(chosen.UploadStatus == "Loaded" ? "; loaded, so read-only" : "")</span>
+            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => FileChanged(null))">Show all files</MudButton>
+        }
     </MudText>
 
     <div class="cfg-scroll-x mb-3"><MudSimpleTable Dense="true" Bordered="true" Hover="true">
-        <thead><tr><th style="width:70px">Rule</th><th>Check</th><th style="width:110px">On finding</th><th style="width:90px" class="text-right">Rows</th><th>Detail</th>@if (CanOverride) { <th style="width:190px"></th> }</tr></thead>
+        <thead><tr><th style="width:70px">Rule</th><th>Check</th><th style="width:110px">On finding</th><th style="width:90px" class="text-right">Rows</th><th>Detail</th>@if (CanOverride) { <th style="width:190px" title="A decision on a whole rule covers every file in the data set">All files</th> }</tr></thead>
         <tbody>
             @foreach (var r in rules)
             {
-                <tr class="@(ShowRows && r.RowsCounted > 0 ? "ace-row-link" : "")" @onclick="@(() => FilterRule(r))">
+                <tr class="@(ShowRows && RuleRows(r) > 0 ? "ace-row-link" : "")" @onclick="@(() => FilterRule(r))">
                     <td><strong>@r.RuleCode</strong></td>
                     <td>@r.RuleName</td>
                     <td><MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@(r.OnDetection == "Reject" ? Color.Error : Color.Warning)">@r.OnDetection</MudChip></td>
-                    <td class="text-right">@(r.RowsCounted == 0 ? "—" : r.RowsCounted?.ToString("N0"))</td>
+                    <td class="text-right">@(RuleRows(r) == 0 ? "—" : RuleRows(r).ToString("N0"))</td>
                     <td class="ace-muted">@r.Comments</td>
                     @if (CanOverride)
                     {
@@ -80,15 +103,16 @@ else
                 <MudSelectItem T="string" Value="@("Passed")">Passed</MudSelectItem>
             </MudSelect>
             <MudSelect T="string" Value="rule" ValueChanged="RuleChanged" Label="Rule" Dense="true" Variant="Variant.Outlined" Clearable="true" Style="max-width:300px">
-                @foreach (var r in rules.Where(r => r.RowsCounted > 0))
+                @foreach (var r in rules.Where(r => RuleRows(r) > 0))
                 {
                     <MudSelectItem T="string" Value="@r.RuleCode">@r.RuleCode @r.RuleName</MudSelectItem>
                 }
             </MudSelect>
-            <MudSelect T="string" Value="file" ValueChanged="FileChanged" Label="File" Dense="true" Variant="Variant.Outlined" Clearable="true" Style="max-width:320px">
-                @foreach (var f in files)
+            <MudSelect T="string" Value="chosen?.Data_UploadsID" ValueChanged="FileChanged" Label="File" Dense="true" Variant="Variant.Outlined" Clearable="true" Style="max-width:320px"
+                       Placeholder="All files" ToStringFunc="@(id => live.FirstOrDefault(f => f.Data_UploadsID == id)?.SourceFileName ?? id ?? "")">
+                @foreach (var f in live)
                 {
-                    <MudSelectItem T="string" Value="@f">@f</MudSelectItem>
+                    <MudSelectItem T="string" Value="@f.Data_UploadsID">@f.SourceFileName (@f.UploadStatus)</MudSelectItem>
                 }
             </MudSelect>
             <MudTextField T="string" Value="search" ValueChanged="SearchChanged" Placeholder="Invoice or customer" Margin="Margin.Dense" Clearable="true"
@@ -119,6 +143,10 @@ else
                     <TemplateColumn Title="Decision" Sortable="false">
                         <CellTemplate>
                             @if (context.Item.RawRowID is null) { }
+                            else if (IsLoaded(context.Item.SourceFileName))
+                            {
+                                <MudIcon Icon="@Icons.Material.Outlined.Lock" Size="Size.Small" Class="ace-muted" title="Its file is loaded: read-only" />
+                            }
                             else if (context.Item.DataValidationStatus is "Included" or "Excluded")
                             {
                                 <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="busy" OnClick="@(() => OverrideAsync(context.Item, "Clear"))">Undo</MudButton>
@@ -166,7 +194,7 @@ else
         </div>
         <MudText Typo="Typo.caption" Class="ace-muted">
             500 rows at a time; only the page you are on is sent to your browser. Row = the row in the file (as Excel numbers rows: the header is row 1).
-            @(CanOverride ? "Include loads a rejected row anyway; Exclude keeps a row out (e.g. a warning you do not want loaded). Each needs a reason, is kept when the checks run again, and is cleared when the file is uploaded again." : "")
+            @(CanOverride ? "Include loads a rejected row anyway; Exclude keeps a row out (e.g. a warning you do not want loaded). Each needs a reason and is kept when the checks run again. Rows of a loaded file are read-only (the lock): upload a replacement to change them." : "")
         </MudText>
     }
 }
@@ -187,25 +215,80 @@ else
     private int notChecked;             // files imported since the last check (Data_Upload BUILD turns Imported into Checked)
     private bool CanOverride => AllowAccept && WorkbookId is not null && Session.CanEdit;
 
+    /// <summary>One file only (its checks and rows), or null for every file in the data set.</summary>
+    [Parameter] public DataUploadRow? Upload { get; set; }
+    [Parameter] public EventCallback<DataUploadRow?> UploadChanged { get; set; }
+
+    private DataUploadRow? chosen;      // the file shown (null = all)
+    private List<DataUploadRow> live = [];      // the files whose rows are in the data
+    private FileCount? fileCounts;      // the chosen file's rows by result
+    private Dictionary<string, int> fileRules = [];     // the chosen file's rows per rule
+
+    public sealed class FileCount { public int Checked { get; set; } public int Rejected { get; set; } public int Warned { get; set; } public int Included { get; set; } public int Excluded { get; set; } public int Passed { get; set; } }
+    public sealed class RuleCount { public string RuleCode { get; set; } = ""; public int Rows { get; set; } }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var other = Upload?.Data_UploadsID != chosen?.Data_UploadsID;
+        chosen = Upload;
+        if (other && summary is not null) { skip = 0; highlight = null; gotoRow = null; rule = null; await RefreshAsync(); }
+    }
+
     protected override async Task OnInitializedAsync()
     {
+        chosen ??= Upload;
+        fileCounts = null; fileRules = [];
         await TryAsync(async () =>
         {
             var all = await Db.QueryAsync<DataValidationRow>("select * from {S}.Portal_Data_Validation order by SortOrder, RuleCode");
             summary = all.Where(r => r.Step == "Summary").ToList();
             rules = all.Where(r => r.Step == "Rule").ToList();
             notChecked = (await Db.QueryAsync<int>("select count(*) from {S}.Portal_Data_Uploads where UploadStatus = 'Imported'")).FirstOrDefault();
+            live = await Db.QueryAsync<DataUploadRow>("select * from {S}.Portal_Data_Uploads where IsLive = 1 order by SourceFileName");
+            // the chosen file as it is now (rejected or replaced since: its rows are gone)
+            if (chosen is not null)
+                chosen = live.FirstOrDefault(f => f.Data_UploadsID == chosen.Data_UploadsID)
+                         ?? await Db.FirstAsync<DataUploadRow>("select * from {S}.Portal_Data_Uploads where Data_UploadsID = @id", new { id = chosen.Data_UploadsID });
+            file = chosen is { IsLive: true } ? chosen.SourceFileName : null;
+            if (file is not null && chosen!.UploadStatus != "Imported")
+            {
+                fileCounts = await Db.FirstAsync<FileCount>("""
+                    select Checked  = count(*),
+                           Rejected = isnull(sum(iif(DataValidationStatus = 'Rejected', 1, 0)), 0),
+                           Warned   = isnull(sum(iif(DataValidationStatus = 'Warned', 1, 0)), 0),
+                           Included = isnull(sum(iif(DataValidationStatus = 'Included', 1, 0)), 0),
+                           Excluded = isnull(sum(iif(DataValidationStatus = 'Excluded', 1, 0)), 0),
+                           Passed   = isnull(sum(iif(isnull(DataValidationStatus, '') = '', 1, 0)), 0)
+                    from   {S}.Portal_Data_Rows where SourceFileName = @f
+                    """, new { f = file });
+                fileRules = (await Db.QueryAsync<RuleCount>("""
+                    select RuleCode = r.value, Rows = count(*)
+                    from   {S}.Portal_Data_Rows d cross apply string_split(@codes, ',') r
+                    where  d.SourceFileName = @f and charindex(concat('[', r.value, ']'), d.DataValidation) > 0
+                    group  by r.value
+                    """, new { f = file, codes = string.Join(",", rules.Select(r => r.RuleCode)) })).ToDictionary(x => x.RuleCode, x => x.Rows);
+            }
         });
         summary ??= [];
-        if (ShowRows && summary.Count > 0 && notChecked == 0) await LoadRowsAsync();
+        if (ShowRows && summary.Count > 0 && (chosen is null ? notChecked == 0 : chosen is { IsLive: true } && chosen.UploadStatus != "Imported")) await LoadRowsAsync();
     }
 
-    private string Count(string what) => summary?.FirstOrDefault(s => s.RuleCode == what)?.RowsCounted?.ToString("N0") ?? "0";
+    /// <summary>A count for the whole data set (the last check), or for the chosen file.</summary>
+    private string Count(string what)
+    {
+        if (fileCounts is null) return summary?.FirstOrDefault(x => x.RuleCode == what)?.RowsCounted?.ToString("N0") ?? "0";
+        var n = what == "Checked" ? fileCounts.Checked : what == "Rejected" ? fileCounts.Rejected : what == "Warned" ? fileCounts.Warned : fileCounts.Passed;
+        return n.ToString("N0");
+    }
+
+    /// <summary>The rows a rule flagged: in the whole data set, or in the chosen file.</summary>
+    private int RuleRows(DataValidationRow r) => fileCounts is null ? r.RowsCounted ?? 0 : fileRules.GetValueOrDefault(r.RuleCode ?? "");
+
+    private bool IsLoaded(string? fileName) => live.Any(f => f.SourceFileName == fileName && f.UploadStatus == "Loaded");
 
     private const int PageSize = 500;
     private int skip, total;
     private string? file;               // one file's rows (needed for Go to row)
-    private List<string> files = [];
     private int? gotoRow, highlight;
 
     private const string RowFilter = """
@@ -230,7 +313,6 @@ else
         rowsLoading = true;
         await TryAsync(async () =>
         {
-            files = await Db.QueryAsync<string>("select SourceFileName from {S}.Portal_Data_Uploads where RowsImported > 0 order by SourceFileName");
             total = (await Db.QueryAsync<int>("select count(*) from {S}.Portal_Data_Rows " + RowFilter, RowArgs())).FirstOrDefault();
             if (skip >= total) skip = Math.Max(0, (total - 1) / PageSize * PageSize);
             rows = await Db.QueryAsync<DataRowRow>("""
@@ -267,11 +349,18 @@ else
     private async Task StatusChanged(string v) { status = v; skip = 0; highlight = null; await LoadRowsAsync(); }
     private async Task RuleChanged(string? v) { rule = v; skip = 0; highlight = null; await LoadRowsAsync(); }
     private async Task SearchChanged(string? v) { search = v; skip = 0; highlight = null; await LoadRowsAsync(); }
-    private async Task FileChanged(string? v) { file = v; skip = 0; highlight = null; await LoadRowsAsync(); }
+    /// <summary>A file chosen in the File box (by upload), or null for all files: the checks and rows follow it.</summary>
+    private async Task FileChanged(string? uploadId)
+    {
+        chosen = uploadId is null ? null : live.FirstOrDefault(f => f.Data_UploadsID == uploadId);
+        skip = 0; highlight = null; gotoRow = null; rule = null;
+        await UploadChanged.InvokeAsync(chosen);
+        await RefreshAsync();
+    }
 
     private async Task FilterRule(DataValidationRow r)
     {
-        if (!ShowRows || r.RowsCounted is null or 0) return;
+        if (!ShowRows || RuleRows(r) == 0) return;
         rule = r.RuleCode; skip = 0; highlight = null;
         status = r.OnDetection == "Reject" ? "Rejected" : "Warned";
         await LoadRowsAsync();

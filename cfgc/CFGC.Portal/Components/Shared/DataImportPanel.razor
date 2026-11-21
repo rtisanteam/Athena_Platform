@@ -5,6 +5,7 @@
      4. the load: the store is refilled from every file imported, so this file is merged with the others *@
 @inherits AcePage
 @inject CFGC.Portal.Services.DataUploader Uploader
+@inject IDialogService DialogService
 
 @if (set is null && !Loading)
 {
@@ -16,20 +17,35 @@ else if (set is not null)
 {
     <MudText Typo="Typo.caption" Class="ace-muted d-block mb-2">Data set <strong>@set.ReportType</strong> · Excel or CSV (any separator); a text file that is not UTF-8 is read as code page @set.CodePage</MudText>
 
-    <MudText Typo="Typo.subtitle2" Class="mb-1">1. Files</MudText>
-    <div class="cfg-scroll-x mb-4"><MudSimpleTable Dense="true" Bordered="true" Hover="true">
-        <thead><tr><th>File</th><th>Data date</th><th>File date</th><th class="text-right">Rows in file</th><th class="text-right">Rows imported</th><th>Status</th><th>Uploaded</th><th class="text-right">Decisions</th></tr></thead>
+    <div class="d-flex align-center mb-1">
+        <MudText Typo="Typo.subtitle2">1. Files</MudText>
+        <MudSpacer />
+        @if (files.Any(f => f.UploadStatus is "Superseded" or "Rejected"))
+        {
+            <MudSwitch T="bool" @bind-Value="showOld" Color="Color.Primary" Label="@($"Show replaced and rejected files ({files.Count(f => f.UploadStatus is "Superseded" or "Rejected")})")" Size="Size.Small" />
+        }
+    </div>
+    <MudText Typo="Typo.caption" Class="ace-muted d-block mb-1">Click a file to see its history and to show only its checks and rows below; click it again for all files.</MudText>
+    <div class="cfg-scroll-x mb-2"><MudSimpleTable Dense="true" Bordered="true" Hover="true">
+        <thead><tr><th>File</th><th>Data date</th><th>File date</th><th class="text-right">Rows in file</th><th class="text-right">Rows imported</th><th class="text-right">Rows loaded</th><th>Status</th><th>Uploaded</th><th class="text-right">Decisions</th></tr></thead>
         <tbody>
-            @foreach (var f in files)
+            @foreach (var f in files.Where(f => showOld || f.UploadStatus is not ("Superseded" or "Rejected") || f.Data_UploadsID == selected?.Data_UploadsID))
             {
-                <tr>
+                <tr class="ace-row-link @(f.Data_UploadsID == selected?.Data_UploadsID ? "cfg-selected" : "") @(f.UploadStatus is "Superseded" or "Rejected" ? "ace-muted" : "")"
+                    @onclick="@(() => SelectAsync(f))">
                     <td><strong>@f.SourceFileName</strong>@if (f.StorageURI?.StartsWith("sharepoint") == true) { <MudIcon Icon="@Icons.Material.Outlined.Cloud" Size="Size.Small" Class="ml-1" title="Kept in SharePoint" /> }</td>
                     <td>@f.DataDate?.ToString("dd/MM/yyyy")</td>
                     <td class="ace-muted">@f.FileDate?.ToString("dd/MM/yyyy HH:mm")</td>
                     <td class="text-right">@f.LinesStaged?.ToString("N0")</td>
                     <td class="text-right">@f.RowsImported?.ToString("N0")</td>
-                    <td>
-                        <StateChip State="@f.UploadStatus" />@if (f.Message is not null) { <span class="ace-muted ml-1">@f.Message</span> }
+                    <td class="text-right">@f.RowsLoaded?.ToString("N0")</td>
+                    <td @onclick:stopPropagation="true">
+                        <StateChip State="@f.UploadStatus" />
+                        @if (f.SupersededByID is not null && f.UploadStatus != "Superseded")
+                        {
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Warning" Icon="@Icons.Material.Filled.SwapHoriz">Being replaced</MudChip>
+                        }
+                        @if (f.Message is not null) { <span class="ace-muted ml-1">@f.Message</span> }
                         @if (Session.CanEdit && f.UploadStatus is "Needs mapping" or "Profiled" or "Mapped" or "Failed")
                         {
                             <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Disabled="busy" OnClick="@(() => mapping = f.Data_UploadsID)">@(f.UploadStatus is "Mapped" or "Failed" ? "Import" : "Map the columns")</MudButton>
@@ -43,12 +59,39 @@ else if (set is not null)
                     <td class="text-right">@(f.Overrides == 0 ? "—" : f.Overrides.ToString())</td>
                 </tr>
             }
-            @if (files.Count == 0) { <tr><td colspan="8" class="ace-muted">No files uploaded through the portal yet.</td></tr> }
+            @if (files.Count == 0) { <tr><td colspan="9" class="ace-muted">No files uploaded through the portal yet.</td></tr> }
         </tbody>
     </MudSimpleTable></div>
     @if (mapping is not null)
     {
         <DataColumnMapping UploadId="@mapping" Done="MappedAsync" />
+    }
+    @if (selected is { } s)
+    {
+        <MudPaper Outlined="true" Class="pa-3 mb-4">
+            <div class="d-flex align-center gap-2 flex-wrap mb-2">
+                <MudText Typo="Typo.subtitle2">@s.SourceFileName</MudText>
+                <StateChip State="@s.UploadStatus" />
+                <MudSpacer />
+                @if (Session.CanEdit && s.UploadStatus is "Imported" or "Checked")
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Block" Disabled="busy" OnClick="@(() => RejectAsync(s))">Reject this file</MudButton>
+                }
+                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="@(() => SelectAsync(s))" title="Show all files" />
+            </div>
+            <MudText Typo="Typo.body2" Class="mb-2">@Explain(s)</MudText>
+            <MudText Typo="Typo.caption" Class="ace-muted d-block mb-1">History</MudText>
+            <div class="cfg-scroll-x"><MudSimpleTable Dense="true" Bordered="true">
+                <thead><tr><th style="width:130px">When</th><th style="width:110px">Who</th><th style="width:130px">What</th><th>Detail</th></tr></thead>
+                <tbody>
+                    @foreach (var e in events)
+                    {
+                        <tr><td>@e.EventDate.ToString("d MMM yyyy HH:mm")</td><td>@e.EventBy</td><td><strong>@e.EventType</strong></td><td>@e.Detail</td></tr>
+                    }
+                    @if (events.Count == 0) { <tr><td colspan="4" class="ace-muted">No history recorded (uploaded before 6.11.13.016).</td></tr> }
+                </tbody>
+            </MudSimpleTable></div>
+        </MudPaper>
     }
 
     <div class="d-flex align-center mb-1">
@@ -123,6 +166,59 @@ else if (set is not null)
     [Parameter, EditorRequired] public string WorkbookId { get; set; } = "";
     /// <summary>Called after a check or load, so the page can refresh the results below.</summary>
     [Parameter] public EventCallback Changed_ { get; set; }
+    /// <summary>The file chosen (the checks and rows below show only it), or null for all files.</summary>
+    [Parameter] public DataUploadRow? Selected { get; set; }
+    [Parameter] public EventCallback<DataUploadRow?> SelectedChanged { get; set; }
+
+    private DataUploadRow? selected;
+    private List<UploadEventRow> events = [];
+    private bool showOld;
+
+    /// <summary>Chosen in the rows' File box below.</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Selected?.Data_UploadsID == selected?.Data_UploadsID) return;
+        selected = Selected is null ? null : files.FirstOrDefault(f => f.Data_UploadsID == Selected.Data_UploadsID) ?? Selected;
+        events = selected is null ? [] : await Uploader.EventsAsync(selected.Data_UploadsID!);
+    }
+
+    private async Task SelectAsync(DataUploadRow f)
+    {
+        selected = f.Data_UploadsID == selected?.Data_UploadsID ? null : f;
+        events = selected is null ? [] : await Uploader.EventsAsync(selected.Data_UploadsID!);
+        await SelectedChanged.InvokeAsync(selected);
+    }
+
+    /// <summary>Where the file is in its life, in a sentence.</summary>
+    private static string Explain(DataUploadRow f)
+    {
+        var replaces = f.Replaces is null ? "" : $" When it is loaded it replaces {f.Replaces} (same file name or data date), whose rows are set aside, out of the checks, until then.";
+        var replacedBy = f.SupersededByID is null ? "" : $" Being replaced by {f.SupersededByFile} (uploaded {f.SupersededByDate:d MMM HH:mm}).";
+        return f.UploadStatus switch
+        {
+            "Loaded" => $"Loaded {f.LoadedDate:d MMM yyyy HH:mm}: {f.RowsLoaded:N0} of its {f.RowsImported:N0} rows are in the data. It is read-only now: to change its data, upload a replacement (same file name or data date)."
+                        + (f.SupersededByID is not null ? $" {f.SupersededByFile} (uploaded {f.SupersededByDate:d MMM HH:mm}) will replace it when that file is loaded; until then its rows stay in the data but are left out of the checks." : "")
+                        + (f.Replaces is null ? "" : $" It replaced {f.Replaces}."),
+            "Superseded" => $"Replaced by {f.SupersededByFile ?? "a later file"}{(f.SupersededDate is { } d ? $" on {d:d MMM yyyy HH:mm}" : "")}."
+                            + (f.RowsImported > 0 ? " Its rows were taken out of the data when that file was loaded." : " It had no rows imported."),
+            "Rejected" => f.Message ?? "Rejected.",
+            "Checked" => $"Checked, not loaded yet: decide on any flagged rows below, then load.{replaces}{replacedBy}",
+            "Imported" => $"Imported, not checked yet: run the checks.{replaces}{replacedBy}",
+            _ => (f.Message ?? $"{f.UploadStatus}.") + (f.Replaces is null ? "" : $" When imported and loaded, it replaces {f.Replaces}.")
+        };
+    }
+
+    private async Task RejectAsync(DataUploadRow f)
+    {
+        var reason = await ReasonDialog.AskAsync(DialogService, $"Reject {f.SourceFileName}", "Reason",
+            "Its rows are taken out of the checks. A file it was replacing is put back as it was.", "Reject the file");
+        if (string.IsNullOrWhiteSpace(reason)) return;
+        await RunAsync("Rejecting the file…", async () =>
+        {
+            await Uploader.RejectAsync(f.Data_UploadsID!, reason);
+            return $"{f.SourceFileName} rejected.";
+        });
+    }
 
     private List<ChoiceKeyword> choices = [];
     private IEnumerable<string> Choice(string category) => choices.Where(c => c.Category == category).OrderBy(c => c.SortOrder).Select(c => c.Value!);
@@ -140,6 +236,11 @@ else if (set is not null)
     {
         set = await Uploader.DataSetAsync();
         files = await Db.QueryAsync<DataUploadRow>("select * from {S}.Portal_Data_Uploads order by UploadedDate");
+        if (selected is not null)
+        {
+            selected = files.FirstOrDefault(f => f.Data_UploadsID == selected.Data_UploadsID);
+            events = selected is null ? [] : await Uploader.EventsAsync(selected.Data_UploadsID!);
+        }
         choices = await Uploader.ChoicesAsync();
         original = await Db.QueryAsync<ColumnMapRow>("select * from {S}.Portal_Data_ColumnMap order by SourceColumnNumber");
         map = original.Select(m => m.Copy()).ToList();
@@ -158,6 +259,7 @@ else if (set is not null)
     {
         if (r?.UploadStatus is "Imported" or "Rejected") mapping = null;
         await TryAsync(ReadAsync);
+        if (selected is not null) await SelectedChanged.InvokeAsync(selected);
         await Changed_.InvokeAsync();
     }
 
@@ -170,6 +272,8 @@ else if (set is not null)
         if (await TryAsync(async () => done = await work())) Snackbar.Add(done!, Severity.Success);
         await TryAsync(ReadAsync);
         busy = false; busyText = null;
+        // the chosen file as it is now (its status may have changed), then the results below
+        if (selected is not null) await SelectedChanged.InvokeAsync(selected);
         await Changed_.InvokeAsync();
     }
 
