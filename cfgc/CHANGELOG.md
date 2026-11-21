@@ -1,5 +1,15 @@
 # CFGC changelog
 
+## 6.11.13.020 (21 November 2026)
+
+- **The Data tab opens on the file being processed.** That is the latest upload, not replaced or rejected, and it is picked out in the files list. **Checks and rows** then show that file's own counts, rows per check and rows, so its 63,387 rows are no longer mixed with the whole data set's 124,530. Click the file again, or **Show all files**, for the whole data set.
+- **New "Data set now" panel** under the files list, above the column map, shows the database as it stands:
+  - the files in the data and their rows imported;
+  - rejected, warned and passed at the last check;
+  - rows loaded and when, and when the checks last ran.
+  
+  It notes when a file has been imported since the last check.
+
 ## 6.11.13.019 (21 November 2026)
 
 **A layout standard for lists: the status first, then what to do, then what the row is**, so the eye finds what needs doing in the same place on every screen.
