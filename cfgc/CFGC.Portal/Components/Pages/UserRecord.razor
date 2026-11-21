@@ -103,7 +103,7 @@
                 @* ---- sign-in ---- *@
                 <MudItem xs="12" md="6">
                     <MudPaper Outlined="true" Class="pa-5 ace-panel">
-                        <MudText Typo="Typo.subtitle1" Class="mb-3"><strong>Sign-in</strong></MudText>
+                        <SectionHeader Title="Sign-in" Class="cfg-first" />
                         @if (signIn is null)
                         {
                             <MudText Class="ace-muted mb-3">@user!.FullName cannot sign in yet.</MudText>
@@ -128,7 +128,8 @@
                             </MudSimpleTable>
                             @if (canEdit)
                             {
-                                <div class="d-flex gap-2 flex-wrap mt-3">
+                                <SubHeader Title="Actions" Caption="Reset the password, unlock the sign-in, or ask for the two-factor check every time." />
+                                <div class="d-flex gap-2 flex-wrap">
                                     <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Password" OnClick="ResetPasswordAsync" Disabled="saving">Reset password</MudButton>
                                     @if (signIn.IsLocked == true)
                                     {
@@ -144,7 +145,7 @@
                 @* ---- groups ---- *@
                 <MudItem xs="12" md="6">
                     <MudPaper Outlined="true" Class="pa-5 ace-panel">
-                        <MudText Typo="Typo.subtitle1" Class="mb-3"><strong>Groups and RACI roles</strong></MudText>
+                        <SectionHeader Title="Groups and RACI roles" Class="cfg-first" />
                         @if (memberships.Count == 0)
                         {
                             <MudText Class="ace-muted mb-2">Not in any group yet.</MudText>
@@ -162,7 +163,8 @@
                         }
                         @if (canEdit && user!.Status == "Active")
                         {
-                            <div class="d-flex gap-2 align-center flex-wrap mt-3">
+                            <SubHeader Title="Add to a group" Caption="Choose the group and the role they play in it (RACI)." />
+                            <div class="d-flex gap-2 align-center flex-wrap">
                                 <MudSelect T="string" @bind-Value="addGroup" Label="Group" Dense="true" Variant="Variant.Outlined" Class="ace-select-sm">
                                     @foreach (var g in groups.Where(g => !memberships.Any(m => m.GroupsID == g.GroupsID)))
                                     {

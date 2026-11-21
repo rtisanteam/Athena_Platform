@@ -1,5 +1,41 @@
 # CFGC changelog
 
+## 6.11.13.024 (21 November 2026)
+
+**The layout standard now covers every CFGC page,** as in Athena-CE 6.11.13.002-003. In every list the status comes first, then what to do, then what the row is. Each page section has a chapter-style heading, and each part inside a section has a sub-heading that says what it shows.
+
+- **Status first:**
+
+  | List | New first columns |
+  |---|---|
+  | Workbooks | Status |
+  | Collections | State |
+  | A collection's workbooks | Status |
+  | Task queue | Status |
+  | People | Status |
+  | Sign-ins | Password and Locked |
+  | Partner access | Status |
+  | Workbook questions | Status, after the section grouping |
+  | Risks | Now, Next review, the own / not scored markers |
+  | Risk reviews | Rating |
+  | Playbook grids | Included |
+  | Answers in the question editor | Remove |
+
+  The organisation tree table keeps the organisation first.
+- **Section headings:**
+  - Clients on the home page;
+  - the clients (or organisations) below an organisation, and the roll-up;
+  - Details, Sign-in policy and Logo in the organisation settings;
+  - Sign-in and Groups on a person;
+  - each area of App settings, with its Save changes on the right;
+  - Notes.
+- **Sub-headings with a line saying what is shown:**
+  - on a question: the columns found in the file, Result, The validation result, Your review, Notes;
+  - in the playbook outline: Answers, Evidence and Notes, and the Answers in the question editor;
+  - on a person: Actions and Add to a group;
+  - the notes History;
+  - on the mapping screen: the status and file name over a grey line.
+
 ## 6.11.13.023 (21 November 2026)
 
 **The parts inside each Data tab section have their own sub-heading.** Each is a bold title over a grey line, with a short line saying what is shown.

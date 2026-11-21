@@ -38,13 +38,13 @@ else
             <MudDataGrid T="UserRow" Items="users" Dense="true" Hover="true" Loading="tabLoading" RowClass="ace-row-link"
                          RowClick="@(e => Nav.NavigateTo($"/org/{org.LoginCode}/users/{e.Item.UsersID}"))">
                 <Columns>
+                    <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.Status" /></CellTemplate></TemplateColumn>
                     <PropertyColumn Property="x => x.FullName" Title="Name" />
                     <PropertyColumn Property="x => x.UserID" Title="User ID" />
                     <PropertyColumn Property="x => x.JobTitle" Title="Job title" />
                     <PropertyColumn Property="x => x.Email" Title="Email" />
                     <PropertyColumn Property="x => x.Role" Title="Role" />
                     <PropertyColumn Property="x => x.Groups" Title="Groups" />
-                    <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.Status" /></CellTemplate></TemplateColumn>
                 </Columns>
                 <NoRecordsContent>No people yet.</NoRecordsContent>
             </MudDataGrid>
@@ -54,10 +54,6 @@ else
             <MudDataGrid T="LoginRow" Items="logins" Dense="true" Hover="true" Loading="tabLoading" RowClass="ace-row-link"
                          RowClick="@(e => Nav.NavigateTo($"/org/{org.LoginCode}/users/{e.Item.UsersID}"))">
                 <Columns>
-                    <PropertyColumn Property="x => x.LoginAccount" Title="User ID" />
-                    <PropertyColumn Property="x => x.UserName" Title="Name" />
-                    <PropertyColumn Property="x => x.Role" Title="Role" />
-                    <PropertyColumn Property="x => x.LastLogin" Title="Last sign-in" Format="d MMM yyyy HH:mm" />
                     <TemplateColumn Title="Password">
                         <CellTemplate>
                             @if (context.Item.HasPassword != true) { <MudChip T="string" Size="Size.Small">Invited</MudChip> }
@@ -66,6 +62,10 @@ else
                         </CellTemplate>
                     </TemplateColumn>
                     <TemplateColumn Title="Locked"><CellTemplate>@(context.Item.IsLocked == true ? "Yes" : "")</CellTemplate></TemplateColumn>
+                    <PropertyColumn Property="x => x.LoginAccount" Title="User ID" />
+                    <PropertyColumn Property="x => x.UserName" Title="Name" />
+                    <PropertyColumn Property="x => x.Role" Title="Role" />
+                    <PropertyColumn Property="x => x.LastLogin" Title="Last sign-in" Format="d MMM yyyy HH:mm" />
                 </Columns>
                 <NoRecordsContent>Nobody here has a sign-in yet. Open a person to give them one.</NoRecordsContent>
             </MudDataGrid>
@@ -94,7 +94,7 @@ else
             }
             else
             {
-                <MudText Typo="Typo.subtitle2" Class="mb-1">@(Operator ? $"The clients of {org.Organisation}, with their subsidiaries" : $"Organisations that report into {org.Organisation}")</MudText>
+                <SectionHeader Title="@(Operator ? $"The clients of {org.Organisation}, with their subsidiaries" : $"Organisations that report into {org.Organisation}")" Class="cfg-first" />
                 <MudPaper Outlined="true">
                     <MudSimpleTable Hover="true" Dense="true" Class="ace-report-table">
                         <thead><tr><th>Organisation</th><th>Type</th><th>Code</th><th class="num">People</th><th class="num">Below it</th><th>Your access</th></tr></thead>

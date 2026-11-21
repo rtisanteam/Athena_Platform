@@ -92,9 +92,9 @@ else
         <MudTabPanel Text="Workbooks" BadgeData="@workbooks.Count" Icon="@Icons.Material.Outlined.FactCheck">
             <MudDataGrid T="WorkbookV2Row" Items="workbooks" Dense="true" Hover="true" RowClass="ace-row-link" RowClick="@(e => Nav.NavigateTo($"/workbook/{e.Item.WorkbooksID}"))">
                 <Columns>
+                    <PropertyColumn Property="x => x.Status" Title="Status" />
                     <PropertyColumn Property="x => x.WorkBookName" Title="Workbook" />
                     <PropertyColumn Property="x => x.PlaybookVersion" Title="On version" />
-                    <PropertyColumn Property="x => x.Status" Title="Status" />
                     <TemplateColumn Title="Progress"><CellTemplate>@context.Item.CompletedQuestions / @context.Item.TotalQuestions</CellTemplate></TemplateColumn>
                     <PropertyColumn Property="x => x.DueDate" Title="Due" Format="d MMM yyyy" />
                 </Columns>

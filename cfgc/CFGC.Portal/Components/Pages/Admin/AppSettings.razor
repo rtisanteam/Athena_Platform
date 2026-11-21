@@ -21,12 +21,12 @@ else
     @foreach (var area in settings.GroupBy(s => s.Area))
     {
         <MudPaper Outlined="true" Class="pa-5 mb-4">
-            <div class="d-flex align-center mb-3">
-                <MudText Typo="Typo.h6">@area.Key</MudText>
-                <MudSpacer />
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Save"
-                           Disabled="@(busy || !area.Any(s => Changed(s)))" OnClick="@(() => SaveAreaAsync(area.Key))">Save changes</MudButton>
-            </div>
+            <SectionHeader Title="@area.Key" Class="cfg-first">
+                <Actions>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Save"
+                               Disabled="@(busy || !area.Any(s => Changed(s)))" OnClick="@(() => SaveAreaAsync(area.Key))">Save changes</MudButton>
+                </Actions>
+            </SectionHeader>
             <MudGrid Spacing="3">
                 @foreach (var s in area.OrderBy(s => s.SortOrder))
                 {

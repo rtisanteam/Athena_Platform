@@ -21,8 +21,6 @@ else
     <MudPaper Outlined="true">
         <MudDataGrid T="PlaybookRow" Items="Visible" Dense="true" Hover="true" RowClass="ace-row-link" RowClick="@(e => Nav.NavigateTo($"/collection/{e.Item.PlaybooksID}"))">
             <Columns>
-                <PropertyColumn Property="x => x.DisplayName" Title="Playbook" />
-                <PropertyColumn Property="x => x.Version" Title="Version" />
                 <TemplateColumn Title="State">
                     <CellTemplate>
                         <StateChip State="@context.Item.State" />
@@ -30,6 +28,8 @@ else
                         @if (context.Item.CanUpgrade) { <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Text">newer version available</MudChip> }
                     </CellTemplate>
                 </TemplateColumn>
+                <PropertyColumn Property="x => x.DisplayName" Title="Playbook" />
+                <PropertyColumn Property="x => x.Version" Title="Version" />
                 <TemplateColumn Title="From">
                     <CellTemplate>@(context.Item.OriginPlaybooksID is null ? "Your own" : $"{context.Item.SourceName} · {context.Item.Publisher}")</CellTemplate>
                 </TemplateColumn>

@@ -89,12 +89,12 @@ else
                         <PropertyColumn Property="x => x.SectionLabel" Title="Section" Grouping="true" GroupBy="@(x => x.SectionLabel)">
                             <GroupTemplate><strong>@context.Grouping.Key</strong> <span class="ace-muted">(@context.Grouping.Count())</span></GroupTemplate>
                         </PropertyColumn>
+                        <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.ResponseStatus" /></CellTemplate></TemplateColumn>
                         <PropertyColumn Property="x => x.Reference" Title="Ref" />
                         <PropertyColumn Property="x => x.Heading" Title="Question" CellClass="ace-wrap" />
                         <PropertyColumn Property="x => x.AnswerType" Title="Type" />
                         <PropertyColumn Property="x => x.AnswerText" Title="Answer" />
                         <PropertyColumn Property="x => x.Score" Title="Score" Format="0" />
-                        <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.ResponseStatus" /></CellTemplate></TemplateColumn>
                         <PropertyColumn Property="x => x.Responsible" Title="Responsible" />
                         <PropertyColumn Property="x => x.AnsweredBy" Title="By" />
                         <PropertyColumn Property="x => x.AnsweredDate" Title="When" Format="d MMM yyyy" />

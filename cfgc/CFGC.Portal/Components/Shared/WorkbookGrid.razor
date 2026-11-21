@@ -1,6 +1,7 @@
 <MudDataGrid T="WorkbookV2Row" Items="Items" Dense="true" Hover="true" Loading="Loading" RowClass="ace-row-link"
              RowClick="@(e => Nav.NavigateTo($"/workbook/{e.Item.WorkbooksID}"))">
     <Columns>
+        <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.Status" /></CellTemplate></TemplateColumn>
         <PropertyColumn Property="x => x.WorkBookName" Title="Workbook" />
         <PropertyColumn Property="x => x.PlaybookName" Title="Playbook" />
         <TemplateColumn Title="Version">
@@ -20,7 +21,6 @@
             </CellTemplate>
         </TemplateColumn>
         <TemplateColumn Title="Score"><CellTemplate>@(context.Item.ScorePct is { } s ? $"{s:0}%" : "—")</CellTemplate></TemplateColumn>
-        <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.Status" /></CellTemplate></TemplateColumn>
     </Columns>
     <NoRecordsContent>No workbooks yet. Open a playbook in your collection and choose Create workbook.</NoRecordsContent>
 </MudDataGrid>
