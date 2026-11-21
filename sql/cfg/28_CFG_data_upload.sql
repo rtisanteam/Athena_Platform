@@ -17,6 +17,7 @@
                                 without one gets <name>_AR on its first upload
         CFG.Data_Uploads        every file uploaded: workbook, data set, file, period, lines, rows imported, status
         CFG.Data_Row_Overrides  rows a user accepted or excluded, with the reason and the original validation result
+        CFG.Data_Upload_Events  each file's history: uploaded, mapped, imported, checked, decisions, loaded, replaced (6.11.13.016)
     Also: CFG.DHS_CFGC_Process_ImportDataFiles (the scripted import) now passes @inCommand = 'BULKIMPORT' and drops the
     raw and store tables by their current names. Safe to run again.
 */
@@ -53,11 +54,16 @@ INSERT @T VALUES
     [LinesStaged] int NULL,
     [FileFormat] varchar(100) NULL,                     -- how the portal read it, e.g. Excel (.xlsx) or Text (UTF-8, separated by ~)
     [RowsImported] int NULL,
-    [UploadStatus] varchar(20) NOT NULL DEFAULT (`Staged`),   -- Staged | Imported | Checked | Loaded | Failed
+    [UploadStatus] varchar(20) NOT NULL DEFAULT (`Staged`),   -- Needs mapping | Mapped | Imported | Checked | Loaded | Failed | Rejected | Superseded
     [Message] nvarchar(2000) NULL,
     [ColumnIssues] nvarchar(max) NULL,                  -- what the column check found: each mismatch or missing column, one per line
     [UploadedBy] varchar(60) NULL,
     [UploadedDate] datetime NULL,
+    [SupersededByID] nvarchar(20) NULL,                 -- the later upload (same file name or data date) that replaces this one when it is loaded
+    [SupersededDate] datetime NULL,                     -- when that load happened (the status is then Superseded)
+    [RowsHeld] int NULL,                                -- rows set aside (out of the checks) while the replacement is checked; put back if it is rejected
+    [RowsLoaded] int NULL,                              -- rows of this file in the data store after the last load
+    [LoadedDate] datetime NULL,
 {@AuditColumns}
 );'),
 ('Data_Row_Overrides', 'Rows a user accepted or excluded after validation', N'CREATE TABLE {[SchemaName]}.{@TableName} (
@@ -83,6 +89,17 @@ INSERT @T VALUES
     [Reason] nvarchar(500) NULL,
     [OverriddenBy] varchar(60) NULL,
     [OverriddenDate] datetime NULL,
+{@AuditColumns}
+);'),
+('Data_Upload_Events', 'What was done to an uploaded file, and by whom', N'CREATE TABLE {[SchemaName]}.{@TableName} (
+{@KeyColumns}
+    [Data_UploadsID] nvarchar(20) NOT NULL,
+    [EventDate] datetime NOT NULL,
+    [EventBy] varchar(60) NULL,
+    [EventType] varchar(30) NOT NULL,                   -- Uploaded | Replacing | Being replaced | Columns mapped | Imported | Set aside | Checked
+                                                        -- | Row decision | Rule decision | Rejected | Restored | Loaded | Reloaded | Superseded
+    [Detail] nvarchar(2000) NULL,
+    [RowCount] int NULL,
 {@AuditColumns}
 );'),
 ('Data_Upload_Columns','The columns of an uploaded file and the data set field each one feeds', N'CREATE TABLE {[SchemaName]}.{@TableName} (
@@ -113,6 +130,7 @@ END
 CLOSE t; DEALLOCATE t;
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Data_Sets_Org') CREATE UNIQUE INDEX UX_Data_Sets_Org ON CFG.Data_Sets (OrganisationsID);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Data_Uploads_Set') CREATE INDEX IX_Data_Uploads_Set ON CFG.Data_Uploads (ReportOwner, ReportType, SourceFileName);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Data_Upload_Events_Upload') CREATE INDEX IX_Data_Upload_Events_Upload ON CFG.Data_Upload_Events (Data_UploadsID, EventDate);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Data_Row_Overrides_Set') CREATE INDEX IX_Data_Row_Overrides_Set ON CFG.Data_Row_Overrides (ReportOwner, ReportType, SourceFileName);
 
 -- the three data sets there are today

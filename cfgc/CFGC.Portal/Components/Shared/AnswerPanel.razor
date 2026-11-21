@@ -270,20 +270,25 @@ else
     {
         if (file is null) return;
         if (Files.Validate(file.Name, file.Size) is { } problem) { Snackbar.Add(problem, Severity.Warning); return; }
-        // a data file with the name of one already uploaded replaces it: ask first (rename the file to keep both)
-        if (IsDataFile)
+        // a data file with the name or the data date of one already uploaded replaces it when it is loaded: ask first
+        if (IsDataFile && dataDate is not null)
         {
-            DataUploadRow? earlier = null;
-            try { earlier = await Db.FirstAsync<DataUploadRow>("select top 1 * from {S}.Portal_Data_Uploads where SourceFileName = @f", new { f = file.Name }); }
+            List<DataUploadRow> earlier = [];
+            try { earlier = await Uploader.WouldReplaceAsync(file.Name, dataDate.Value); }
             catch (Exception) { /* no list to check against: the upload goes ahead as before */ }
-            if (earlier is not null)
+            if (earlier.Count > 0)
             {
-                var replace = await DialogService.ShowMessageBoxAsync($"Replace {file.Name}?",
-                    $"A file with this name was uploaded on {earlier.UploadedDate:d MMM yyyy HH:mm} by {earlier.UploadedBy} " +
-                    $"({earlier.RowsImported?.ToString("N0") ?? "no"} rows, {earlier.UploadStatus}). Uploading it again replaces its rows in the data, " +
-                    "and any Include / Exclude decisions made on single rows of it (decisions on whole checks are kept). The earlier copy stays in the upload folder. " +
-                    "To keep both, cancel, rename the file and upload it again.",
-                    yesText: "Replace it", cancelText: "Cancel");
+                var list = string.Join("", earlier.Select(e =>
+                    $"<li><strong>{System.Net.WebUtility.HtmlEncode(e.SourceFileName)}</strong>: data date {e.DataDate:dd/MM/yyyy}, uploaded {e.UploadedDate:d MMM yyyy HH:mm} by " +
+                    $"{System.Net.WebUtility.HtmlEncode(e.UploadedBy)}, {e.RowsImported?.ToString("N0") ?? "no"} rows, {e.UploadStatus}" +
+                    $"{(e.SourceFileName == file.Name ? " (same file name)" : "")}{(e.DataDate == dataDate.Value.Date ? " (same data date)" : "")}</li>"));
+                var replace = await DialogService.ShowMessageBoxAsync(
+                    earlier.Count == 1 ? "Replace an earlier file?" : $"Replace {earlier.Count} earlier files?",
+                    (MarkupString)($"<p>This file has the same name or data date as:</p><ul>{list}</ul>" +
+                    "<p>Replace takes you on to import and check this file as usual. The earlier file's rows are set aside while you check it, " +
+                    "and stay in the loaded data until you <strong>load</strong> this file; then they are removed and the earlier file is marked " +
+                    "<strong>Superseded</strong>. If you reject this file before loading it, the earlier file is put back as it was.</p>"),
+                    yesText: "Replace", cancelText: "Cancel");
                 if (replace != true) return;
             }
         }

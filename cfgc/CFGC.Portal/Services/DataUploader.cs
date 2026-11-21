@@ -47,6 +47,19 @@ public sealed class DataUploader(AceDb db, FileStorage files)
     public Task<DataUploadRow?> UploadAsync(string uploadId) =>
         db.FirstAsync<DataUploadRow>("select * from {S}.Portal_Data_Uploads where Data_UploadsID = @id", new { id = uploadId });
 
+    /// <summary>What was done to the upload, oldest first.</summary>
+    public Task<List<UploadEventRow>> EventsAsync(string uploadId) =>
+        db.QueryAsync<UploadEventRow>("select * from {S}.Portal_Data_Upload_Events where Data_UploadsID = @id order by EventDate, ID", new { id = uploadId });
+
+    /// <summary>The uploads a new file would replace when it is loaded: the same file name or the same data date (not those
+    /// rejected, replaced already, or already being replaced by another upload).</summary>
+    public Task<List<DataUploadRow>> WouldReplaceAsync(string fileName, DateTime dataDate) =>
+        db.QueryAsync<DataUploadRow>("""
+            select * from {S}.Portal_Data_Uploads
+            where  (SourceFileName = @f or DataDate = @d) and UploadStatus not in ('Rejected', 'Superseded') and SupersededByID is null
+            order  by UploadedDate
+            """, new { f = fileName, d = dataDate.Date });
+
     public Task<List<UploadColumnRow>> UploadColumnsAsync(string uploadId) =>
         db.QueryAsync<UploadColumnRow>("select * from {S}.Portal_Data_Upload_Columns where Data_UploadsID = @id order by FilePosition", new { id = uploadId });
 

@@ -1,6 +1,6 @@
 # Data import v2: columns matched by name, templates, file-by-file mapping
 
-Status (20 Nov 2026): **steps 1-3 built in CFGC 6.11.13.011** (reading CSV and Excel, matching by name, the mapping screen), with the column map defaults Rab set on 20 Nov and the options as keywords (DHS_Map_*). Row decisions are Include / Exclude. Templates (step 4) and the task queue (step 5) are still to do.
+Status (20 Nov 2026): **steps 1-3 built in CFGC 6.11.13.011** (reading CSV and Excel, matching by name, the mapping screen), with the column map defaults Rab set on 20 Nov and the options as keywords (DHS_Map_*). Row decisions are Include / Exclude. Replacing by file name or data date at load, per-file view and history: 6.11.13.016. Templates (step 4) and the task queue (step 5) are still to do.
 
 ## Why
 
@@ -92,6 +92,26 @@ saved as an alias, so it is only done once per header.
      (line, ordinal, value). This removes the `~`-in-a-value problem and makes reading an `.xlsx` the same code path.
 
 The validation rules, overrides, BUILD and LOAD are untouched: they work on field names, which do not change.
+
+## Replacing a file, and each file's history (6.11.13.016)
+
+Agreed with Rab on 21 Nov: a file with the same file name **or** the same data date as an earlier one replaces it. The
+swap happens when the new file is **loaded**, not when it is uploaded, so nothing is lost if the new file is abandoned.
+
+| Step | What happens to the earlier file |
+|---|---|
+| Upload (PROFILE) | The portal lists the matches and asks Replace or Cancel. The earlier file gets `SupersededByID` and shows **Being replaced**. One that never imported any rows is Superseded at once. |
+| Import | Its raw rows are moved to `<raw table>_Replaced` (`Data_Upload_Hold` HOLD), keeping their RawRowID, so they are out of the checks and the rows view. The data store still holds them. |
+| Reject the new file | Its rows are moved back (RESTORE, with the same RawRowIDs, so row decisions still match) and it is no longer being replaced. |
+| Load (one transaction) | The set-aside rows and their row decisions are deleted (DROP), the file is **Superseded**, and the store is refilled. Each file then records the rows it has loaded (`RowsLoaded`). A chain (A replaced by B, B by C) is followed. |
+
+- **A loaded file is read-only.** It takes no row decisions and can't be rejected. It is still checked with the others,
+  because the checks span the data set. A decision on a whole rule covers every file. If its rows loaded change at a later
+  load, a **Reloaded** event records the new count.
+- **History** (`Data_Upload_Events`, one row per step, with when, who, what, detail and a count) is written by
+  `Data_Upload` at the end of each command.
+- **Per-file view.** The portal counts the chosen file's rows by result and by rule from `Portal_Data_Rows`. The data set
+  summary is still the last check's log.
 
 ## Templates
 

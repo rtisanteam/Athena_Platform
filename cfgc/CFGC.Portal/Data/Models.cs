@@ -423,6 +423,32 @@ public sealed class DataUploadRow
     public string? UploadedBy { get; set; }
     public DateTime? UploadedDate { get; set; }
     public int Overrides { get; set; }
+    /// <summary>The later upload (same file name or data date) that replaces this one when it is loaded.</summary>
+    public string? SupersededByID { get; set; }
+    public string? SupersededByFile { get; set; }
+    public DateTime? SupersededByDate { get; set; }
+    /// <summary>When the replacement was loaded (the status is then Superseded).</summary>
+    public DateTime? SupersededDate { get; set; }
+    /// <summary>Rows set aside (out of the checks) while the replacement is checked.</summary>
+    public int? RowsHeld { get; set; }
+    public int? RowsLoaded { get; set; }
+    public DateTime? LoadedDate { get; set; }
+    /// <summary>The earlier uploads this one replaces (or replaced).</summary>
+    public string? Replaces { get; set; }
+    /// <summary>Its rows are in the data being checked (imported, not set aside, rejected or superseded).</summary>
+    public bool IsLive { get; set; }
+    public bool IsReadOnly => UploadStatus is "Loaded" or "Superseded" or "Rejected";
+}
+
+/// <summary>One step in an uploaded file's history (Portal_Data_Upload_Events).</summary>
+public sealed class UploadEventRow
+{
+    public string? Data_UploadsID { get; set; }
+    public DateTime EventDate { get; set; }
+    public string? EventBy { get; set; }
+    public string? EventType { get; set; }
+    public string? Detail { get; set; }
+    public int? RowCount { get; set; }
 }
 
 public sealed class ColumnMapRow
