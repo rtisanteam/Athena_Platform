@@ -1,0 +1,23 @@
+@* A section of a page, like a chapter heading: a larger bold title with a rule across the page, anything on its right
+   (switches, buttons) and an optional line of explanation under it. Inside a section use SubHeader for its parts.
+   e.g. <SectionHeader Title="1. Files" Caption="Click a file ..."><Actions>...</Actions></SectionHeader> *@
+<div class="cfg-section @Class">
+    <div class="cfg-section-head">
+        <span class="cfg-section-title">@Title</span>
+        @if (Actions is not null) { <div class="cfg-section-actions">@Actions</div> }
+    </div>
+    @if (Caption is not null || ChildContent is not null)
+    {
+        <div class="cfg-section-caption">@Caption@ChildContent</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Caption { get; set; }
+    /// <summary>More explanation, with markup (shown after Caption).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Shown on the right of the title (switches, buttons).</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

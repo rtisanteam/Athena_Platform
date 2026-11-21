@@ -27,14 +27,6 @@
                      Filterable="true" FilterMode="DataGridFilterMode.ColumnFilterMenu" SortMode="SortMode.Multiple" ColumnResizeMode="ResizeMode.Column"
                      HorizontalScrollbar="true" Class="ace-sheet" RowClass="ace-row-link" RowClick="@(e => Open.InvokeAsync(e.Item.Workbooks_QuestionsID))">
             <Columns>
-                <PropertyColumn Property="x => x.Reference" Title="Ref" />
-                <PropertyColumn Property="x => x.Name" Title="Risk" CellClass="ace-wrap" />
-                <PropertyColumn Property="x => x.SectionName" Title="Area" />
-                <PropertyColumn Property="x => x.Owner" Title="Owner" />
-                <TemplateColumn Title="Before controls" SortBy="@(x => x.InherentScore ?? 0)">
-                    <CellTemplate><RiskRating Rating="@context.Item.InherentRating" Score="@context.Item.InherentScore" /></CellTemplate>
-                </TemplateColumn>
-                <PropertyColumn Property="x => x.Treatment" Title="Treatment" />
                 <TemplateColumn Title="Now" SortBy="@(x => x.ResidualScore ?? 0)">
                     <CellTemplate><RiskRating Rating="@context.Item.ResidualRating" Score="@context.Item.ResidualScore" /></CellTemplate>
                 </TemplateColumn>
@@ -44,13 +36,21 @@
                         else { <span>@context.Item.NextReview?.ToString("d MMM yyyy")</span> }
                     </CellTemplate>
                 </TemplateColumn>
-                <PropertyColumn Property="x => x.Reviews" Title="Reviews" />
                 <TemplateColumn Title="" Sortable="false" Filterable="false">
                     <CellTemplate>
                         @if (context.Item.IsLocal) { <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Info">own</MudChip> }
                         @if (!context.Item.IsAnswered) { <MudChip T="string" Size="Size.Small" Variant="Variant.Text">not scored</MudChip> }
                     </CellTemplate>
                 </TemplateColumn>
+                <PropertyColumn Property="x => x.Reference" Title="Ref" />
+                <PropertyColumn Property="x => x.Name" Title="Risk" CellClass="ace-wrap" />
+                <PropertyColumn Property="x => x.SectionName" Title="Area" />
+                <PropertyColumn Property="x => x.Owner" Title="Owner" />
+                <TemplateColumn Title="Before controls" SortBy="@(x => x.InherentScore ?? 0)">
+                    <CellTemplate><RiskRating Rating="@context.Item.InherentRating" Score="@context.Item.InherentScore" /></CellTemplate>
+                </TemplateColumn>
+                <PropertyColumn Property="x => x.Treatment" Title="Treatment" />
+                <PropertyColumn Property="x => x.Reviews" Title="Reviews" />
             </Columns>
             <NoRecordsContent>No risks match.</NoRecordsContent>
         </MudDataGrid>
@@ -93,13 +93,13 @@
                      Filterable="true" FilterMode="DataGridFilterMode.ColumnFilterMenu" SortMode="SortMode.Multiple" ColumnResizeMode="ResizeMode.Column"
                      HorizontalScrollbar="true" Class="ace-sheet" RowClass="ace-row-link" RowClick="@(e => Open.InvokeAsync(e.Item.Workbooks_QuestionsID))">
             <Columns>
+                <TemplateColumn Title="Rating" SortBy="@(x => x.Score ?? 0)">
+                    <CellTemplate><RiskRating Rating="@context.Item.Rating" Score="@((int?)context.Item.Score)" /></CellTemplate>
+                </TemplateColumn>
                 <PropertyColumn Property="x => x.ReviewDate" Title="Reviewed" Format="d MMM yyyy" />
                 <PropertyColumn Property="x => x.Reference" Title="Ref" />
                 <PropertyColumn Property="x => x.Title" Title="Risk" CellClass="ace-wrap" />
                 <PropertyColumn Property="x => x.ReviewedBy" Title="By" />
-                <TemplateColumn Title="Rating" SortBy="@(x => x.Score ?? 0)">
-                    <CellTemplate><RiskRating Rating="@context.Item.Rating" Score="@((int?)context.Item.Score)" /></CellTemplate>
-                </TemplateColumn>
                 <PropertyColumn Property="x => x.ReviewNote" Title="Note" CellClass="ace-wrap" />
                 <PropertyColumn Property="x => x.NextReview" Title="Next review" Format="d MMM yyyy" />
             </Columns>

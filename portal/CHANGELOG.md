@@ -1,5 +1,45 @@
 # Changelog
 
+## 6.11.13.002 (21 November 2026)
+
+**The layout standard CFGC adopted (21 Nov), now in Athena-CE too: in every list the status comes first, then what to do, then what the row is; and pages are split into chapter-style sections.**
+
+- **Status and actions first:**
+
+  | List | New first columns |
+  |---|---|
+  | Workbooks | Status |
+  | Collection | Status: retired / new version |
+  | Collections | State |
+  | A collection's workbooks | Status |
+  | My tasks | Answer |
+  | Task queue | Status |
+  | Users | Status |
+  | Sign-ins | Password and Locked |
+  | Evidence uploads | Status |
+  | Partner access | Status |
+  | Workbook questions | Status, after the section grouping |
+  | Workbook evidence | Checked, Accept / Reject |
+  | Risks | Now, Next review, the own / not scored markers |
+  | Risk reviews | Rating |
+  | Playbook grids | Included |
+  | Answers in the question editor | Remove |
+
+  The organisation tree tables keep the organisation first, because the indented tree has to lead.
+- **Section headings** (`SectionHeader`, as in CFGC) are a larger bold title in the brand colour with a rule across the page. They are used for:
+  - Workbooks on the home page;
+  - the organisation's sub-organisations and roll-up;
+  - Details, Sign-in policy and Logo in the organisation settings;
+  - the executive report's cards;
+  - Sign-in and Groups on a user;
+  - Notes.
+  
+  The parts inside a section (Answers, Evidence, Notes, History) use the smaller `SubHeader`.
+- **The evidence date shows the time** (21 Nov 2026 18:37).
+- **Garbled characters fixed:**
+  - `Â·` instead of ·, and `â‰¤` / `â‰¥` instead of ≤ / ≥, in the playbook outline;
+  - `â””` instead of the └ tree line on the organisation page.
+
 ## 6.11.13.001 (13 November 2026)
 
 **Playbook engine v2: the switch-over.** One playbook structure for checklists (ISO 27001, Cyber Essentials), the risk register and CFGC's data collection, shared by Athena-CE and CFGC. The design and decisions are in `docs/playbook-engine-v2.md`.

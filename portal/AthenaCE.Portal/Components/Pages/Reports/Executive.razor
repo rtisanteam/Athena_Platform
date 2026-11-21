@@ -43,7 +43,7 @@ else
             @* spider chart *@
             <MudItem xs="12" lg="6">
                 <MudPaper Outlined="true" Class="pa-4 ace-exec-card">
-                    <MudText Typo="Typo.h6" Class="mb-1">Achieved by area</MudText>
+                    <SectionHeader Title="Achieved by area" Class="cfg-first" />
                     <MudText Typo="Typo.body2" Class="ace-muted mb-2">How much of each area is in place so far (100% = everything met).</MudText>
                     <RadarChart Axes="@categories.Select(c => (c.Category ?? "", (double)c.AchievedPct)).ToList()" />
                 </MudPaper>
@@ -52,7 +52,7 @@ else
             @* risks in plain words *@
             <MudItem xs="12" lg="6">
                 <MudPaper Outlined="true" Class="pa-4 ace-exec-card">
-                    <MudText Typo="Typo.h6" Class="mb-2">Risks that need attention</MudText>
+                    <SectionHeader Title="Risks that need attention" Class="cfg-first" />
                     @if (!risks.Any())
                     {
                         <MudAlert Severity="Severity.Success">No gaps found in the answers so far.</MudAlert>
@@ -80,7 +80,7 @@ else
             @* strengths and areas *@
             <MudItem xs="12">
                 <MudPaper Outlined="true" Class="pa-4">
-                    <MudText Typo="Typo.h6" Class="mb-2">By area</MudText>
+                    <SectionHeader Title="By area" Class="cfg-first" />
                     <MudSimpleTable Dense="true" Class="ace-report-table">
                         <thead><tr><th>Area</th><th class="num">Questions</th><th class="num">Answered</th><th class="num">Met</th><th class="num">Not met</th><th style="min-width:180px">Achieved</th><th>In a sentence</th></tr></thead>
                         <tbody>

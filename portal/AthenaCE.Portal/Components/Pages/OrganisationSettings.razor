@@ -42,7 +42,7 @@
         <MudGrid Spacing="4">
             <MudItem xs="12" md="8">
                 <MudPaper Outlined="true" Class="pa-6">
-                    <MudText Typo="Typo.subtitle1" Class="mb-3"><strong>Details</strong></MudText>
+                    <SectionHeader Title="Details" Class="cfg-first" />
                     <MudForm @ref="formRef">
                         <MudGrid Spacing="3">
                             <MudItem xs="12"><MudTextField @bind-Value="form.Name" Immediate="true" Label="Organisation name" ReadOnly="!editing" Variant="Variant.Outlined" Required="true" RequiredError="Give the organisation a name." MaxLength="80" /></MudItem>
@@ -56,8 +56,7 @@
                             <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.Website" Immediate="true" Label="Website" ReadOnly="!editing" Variant="Variant.Outlined" MaxLength="100" /></MudItem>
                         </MudGrid>
 
-                        <MudDivider Class="my-5" />
-                        <MudText Typo="Typo.subtitle1" Class="mb-1"><strong>Sign-in policy</strong></MudText>
+                        <SectionHeader Title="Sign-in policy" />
                         <MudText Typo="Typo.body2" Class="ace-muted mb-3">Applies to everyone who signs in to @settings.Organisation. Organisations below it keep their own policy.</MudText>
                         <MudGrid Spacing="3">
                             <MudItem xs="12" sm="6">
@@ -78,7 +77,7 @@
 
             <MudItem xs="12" md="4">
                 <MudPaper Outlined="true" Class="pa-6">
-                    <MudText Typo="Typo.subtitle1" Class="mb-3"><strong>Logo</strong></MudText>
+                    <SectionHeader Title="Logo" Class="cfg-first" />
                     <div class="ace-logo-preview mb-3">
                         @if (settings.LogoPath is { } logo)
                         {
