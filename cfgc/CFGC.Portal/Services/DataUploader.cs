@@ -141,7 +141,7 @@ public sealed class DataUploader(AceDb db, FileStorage files)
             var table = new DataTable();
             table.Columns.Add("LineNumber", typeof(int));
             table.Columns.Add("LineText", typeof(string));
-            for (var i = start; i < Math.Min(count, start + BatchLines); i++) table.Rows.Add(i + 1, Line(i));
+            for (var i = start; i < Math.Min(count, start + BatchLines); i++) { var (number, text) = Line(i); table.Rows.Add(number, text); }
             await db.ProcAsync<object>("Data_Upload", new
             {
                 inCmd = "STAGE", inUploadID = uploadId, inAppend = start > 0,
@@ -156,14 +156,15 @@ public sealed class DataUploader(AceDb db, FileStorage files)
         return result.FirstOrDefault();
     }
 
-    /// <summary>Line i of what is staged: 0 = the field keys, then each row of the file, its values in the column map's order
-    /// (taken from whichever file column feeds each field; empty where the file has none), separated by the unit separator.</summary>
-    public static Func<int, string> StagedLine(DataFileReader.ParsedFile parsed, List<UploadColumnRow> columns, List<ColumnMapRow> fields)
+    /// <summary>Line i of what is staged: 0 = the field keys (line number 1), then each row of the file under its row number
+    /// in the file (which DHS_ImportFile keeps as SourceRowNumber), its values in the column map's order (taken from whichever
+    /// file column feeds each field; empty where the file has none), separated by the unit separator.</summary>
+    public static Func<int, (int Number, string Text)> StagedLine(DataFileReader.ParsedFile parsed, List<UploadColumnRow> columns, List<ColumnMapRow> fields)
     {
         var at = fields.Select(f => columns.FirstOrDefault(c => c.DataKey == f.DataKey)?.FilePosition - 1 ?? -1).ToArray();
         return i => i == 0
-            ? string.Join(StageSeparator, fields.Select(f => f.SourceColumnName))
-            : string.Join(StageSeparator, at.Select(p => p < 0 ? "" : parsed.Rows[i - 1][p].Replace(StageSeparator, ' ')));
+            ? (1, string.Join(StageSeparator, fields.Select(f => f.SourceColumnName)))
+            : (parsed.RowNumbers[i - 1], string.Join(StageSeparator, at.Select(p => p < 0 ? "" : parsed.Rows[i - 1][p].Replace(StageSeparator, ' '))));
     }
 
     // ------------------------------------------------------------------ checks, map changes, load, row decisions

@@ -68,6 +68,7 @@ else
     {
         <div class="d-flex gap-3 align-center flex-wrap mb-2">
             <MudSelect T="string" Value="status" ValueChanged="StatusChanged" Label="Rows" Dense="true" Variant="Variant.Outlined" Style="max-width:200px">
+                <MudSelectItem T="string" Value="@("All")">All rows</MudSelectItem>
                 <MudSelectItem T="string" Value="@("Flagged")">Rejected and warned</MudSelectItem>
                 <MudSelectItem T="string" Value="@("Rejected")">Rejected</MudSelectItem>
                 <MudSelectItem T="string" Value="@("Warned")">Warned</MudSelectItem>
@@ -75,14 +76,25 @@ else
                 <MudSelectItem T="string" Value="@("Excluded")">Excluded by a user</MudSelectItem>
                 <MudSelectItem T="string" Value="@("Passed")">Passed</MudSelectItem>
             </MudSelect>
-            <MudSelect T="string" Value="rule" ValueChanged="RuleChanged" Label="Rule" Dense="true" Variant="Variant.Outlined" Clearable="true" Style="max-width:320px">
+            <MudSelect T="string" Value="rule" ValueChanged="RuleChanged" Label="Rule" Dense="true" Variant="Variant.Outlined" Clearable="true" Style="max-width:300px">
                 @foreach (var r in rules.Where(r => r.RowsCounted > 0))
                 {
                     <MudSelectItem T="string" Value="@r.RuleCode">@r.RuleCode @r.RuleName</MudSelectItem>
                 }
             </MudSelect>
+            <MudSelect T="string" Value="file" ValueChanged="FileChanged" Label="File" Dense="true" Variant="Variant.Outlined" Clearable="true" Style="max-width:320px">
+                @foreach (var f in files)
+                {
+                    <MudSelectItem T="string" Value="@f">@f</MudSelectItem>
+                }
+            </MudSelect>
             <MudTextField T="string" Value="search" ValueChanged="SearchChanged" Placeholder="Invoice or customer" Margin="Margin.Dense" Clearable="true"
-                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="400" Style="max-width:260px" />
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" DebounceInterval="400" Style="max-width:220px" />
+            <div class="d-flex align-center gap-1">
+                <MudNumericField T="int?" @bind-Value="gotoRow" Placeholder="Row" Margin="Margin.Dense" Variant="Variant.Outlined" HideSpinButtons="true" Min="1" Style="width:110px"
+                                 Disabled="@(file is null)" title="@(file is null ? "Choose a file first" : "The row as in the file (as Excel numbers rows: the header is row 1)")" />
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="@(file is null || gotoRow is null || rowsLoading)" OnClick="GoToRowAsync">Go to row</MudButton>
+            </div>
             <MudSpacer />
             @if (changedSinceCheck > 0)
             {
@@ -91,8 +103,14 @@ else
                 </MudChip>
             }
         </div>
-        <MudDataGrid T="DataRowRow" Items="rows" Dense="true" Hover="true" Loading="rowsLoading" FixedHeader="true" Height="440px" Class="cfg-rows">
+        <MudDataGrid T="DataRowRow" Items="rows" Dense="true" Hover="true" Loading="rowsLoading" FixedHeader="true" Height="520px" Class="cfg-rows"
+                     Virtualize="true" RowClassFunc="@((r, _) => r.SourceFileName == file && r.SourceRowNumber == highlight ? "cfg-changed" : "")">
             <Columns>
+                @if (file is null)
+                {
+                    <PropertyColumn Property="x => x.SourceFileName" Title="File" Sortable="false" />
+                }
+                <PropertyColumn Property="x => x.SourceRowNumber" Title="Row" Sortable="false" CellClass="text-right" />
                 @if (CanOverride)
                 {
                     <TemplateColumn Title="Decision" Sortable="false">
@@ -113,7 +131,7 @@ else
                         </CellTemplate>
                     </TemplateColumn>
                 }
-                <TemplateColumn Title="Result">
+                <TemplateColumn Title="Result" Sortable="false">
                     <CellTemplate>
                         @if (context.Item.DataValidationStatus is { Length: > 0 } st)
                         {
@@ -122,22 +140,30 @@ else
                         else { <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Success">Passed</MudChip> }
                     </CellTemplate>
                 </TemplateColumn>
-                <PropertyColumn Property="x => x.DataValidation" Title="Why" CellClass="cfg-why" />
-                <PropertyColumn Property="x => x.Invoice_Number" Title="Invoice" />
-                <PropertyColumn Property="x => x.Customer_Name" Title="Customer" />
-                <PropertyColumn Property="x => x.CustomerID" Title="Customer ID" />
-                <PropertyColumn Property="x => x.Invoice_Currency" Title="Cur." />
-                <PropertyColumn Property="x => x.Invoice_Value" Title="Value" CellClass="text-right" />
-                <PropertyColumn Property="x => x.Invoice_Date" Title="Invoiced" />
-                <PropertyColumn Property="x => x.Due_Date" Title="Due" />
-                <PropertyColumn Property="x => x.Payment_Date" Title="Paid" />
-                <PropertyColumn Property="x => x.Country" Title="Country" />
+                <PropertyColumn Property="x => x.DataValidation" Title="Why" CellClass="cfg-why" Sortable="false" />
+                <PropertyColumn Property="x => x.Invoice_Number" Title="Invoice" Sortable="false" />
+                <PropertyColumn Property="x => x.Customer_Name" Title="Customer" Sortable="false" />
+                <PropertyColumn Property="x => x.CustomerID" Title="Customer ID" Sortable="false" />
+                <PropertyColumn Property="x => x.Invoice_Currency" Title="Cur." Sortable="false" />
+                <PropertyColumn Property="x => x.Invoice_Value" Title="Value" CellClass="text-right" Sortable="false" />
+                <PropertyColumn Property="x => x.Invoice_Date" Title="Invoiced" Sortable="false" />
+                <PropertyColumn Property="x => x.Due_Date" Title="Due" Sortable="false" />
+                <PropertyColumn Property="x => x.Payment_Date" Title="Paid" Sortable="false" />
+                <PropertyColumn Property="x => x.Country" Title="Country" Sortable="false" />
             </Columns>
             <NoRecordsContent>No rows match.</NoRecordsContent>
-            <PagerContent><MudDataGridPager T="DataRowRow" PageSizeOptions="[25, 50, 100]" /></PagerContent>
         </MudDataGrid>
+        <div class="d-flex align-center gap-1 flex-wrap mt-1">
+            <span class="ace-muted">@(total == 0 ? "No rows" : $"Rows {skip + 1:N0}–{skip + rows.Count:N0} of {total:N0}") · in file order</span>
+            <MudSpacer />
+            <MudIconButton Icon="@Icons.Material.Filled.FirstPage" Size="Size.Small" Disabled="@(skip == 0 || rowsLoading)" OnClick="@(() => PageAsync(0))" title="First" />
+            <MudIconButton Icon="@Icons.Material.Filled.NavigateBefore" Size="Size.Small" Disabled="@(skip == 0 || rowsLoading)" OnClick="@(() => PageAsync(skip - PageSize))" title="Previous 500" />
+            <MudIconButton Icon="@Icons.Material.Filled.NavigateNext" Size="Size.Small" Disabled="@(skip + PageSize >= total || rowsLoading)" OnClick="@(() => PageAsync(skip + PageSize))" title="Next 500" />
+            <MudIconButton Icon="@Icons.Material.Filled.LastPage" Size="Size.Small" Disabled="@(skip + PageSize >= total || rowsLoading)" OnClick="@(() => PageAsync((total - 1) / PageSize * PageSize))" title="Last" />
+        </div>
         <MudText Typo="Typo.caption" Class="ace-muted">
-            Showing up to 500 rows. @(CanOverride ? "Include loads a rejected row anyway; Exclude keeps a row out (e.g. a warning you do not want loaded). Each needs a reason, is kept when the checks run again, and is cleared when the file is uploaded again." : "")
+            500 rows at a time; only the page you are on is sent to your browser. Row = the row in the file (as Excel numbers rows: the header is row 1).
+            @(CanOverride ? "Include loads a rejected row anyway; Exclude keeps a row out (e.g. a warning you do not want loaded). Each needs a reason, is kept when the checks run again, and is cleared when the file is uploaded again." : "")
         </MudText>
     }
 }
@@ -173,31 +199,77 @@ else
 
     private string Count(string what) => summary?.FirstOrDefault(s => s.RuleCode == what)?.RowsCounted?.ToString("N0") ?? "0";
 
+    private const int PageSize = 500;
+    private int skip, total;
+    private string? file;               // one file's rows (needed for Go to row)
+    private List<string> files = [];
+    private int? gotoRow, highlight;
+
+    private const string RowFilter = """
+        where  (   @Status = 'All'
+                or (@Status = 'Flagged' and DataValidationStatus in ('Rejected', 'Warned', 'Included', 'Excluded'))
+                or (@Status = 'Passed'  and isnull(DataValidationStatus, '') = '')
+                or  DataValidationStatus = @Status)
+          and  (@Rule is null or charindex(concat('[', @Rule, ']'), DataValidation) > 0)
+          and  (@Search is null or Invoice_Number like concat('%', @Search, '%') or Customer_Name like concat('%', @Search, '%') or CustomerID = @Search)
+          and  (@File is null or SourceFileName = @File)
+        """;
+
+    private object RowArgs(object? extra = null) => new
+    {
+        Status = status, Rule = rule, Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(), File = file, Skip = skip,
+        Row = gotoRow
+    };
+
+    /// <summary>One page (500 rows) in file order: the file, then its row number.</summary>
     private async Task LoadRowsAsync()
     {
         rowsLoading = true;
-        await TryAsync(async () => rows = await Db.QueryAsync<DataRowRow>("""
-            select top (500) RawRowID, SourceFileName, DataValidationStatus, DataValidation, Invoice_Number, CustomerID, Customer_Name, Country, Region,
-                   Invoice_Currency, Invoice_Value, Invoice_Date, Due_Date, Payment_Date, Terms_of_Payment, Payment_Method
-            from   {S}.Portal_Data_Rows
-            where  (   (@Status = 'Flagged' and DataValidationStatus in ('Rejected', 'Warned', 'Included', 'Excluded'))
-                    or (@Status = 'Passed'  and isnull(DataValidationStatus, '') = '')
-                    or  DataValidationStatus = @Status)
-              and  (@Rule is null or charindex(concat('[', @Rule, ']'), DataValidation) > 0)
-              and  (@Search is null or Invoice_Number like concat('%', @Search, '%') or Customer_Name like concat('%', @Search, '%') or CustomerID = @Search)
-            order by case DataValidationStatus when 'Rejected' then 0 when 'Excluded' then 1 when 'Included' then 2 when 'Warned' then 3 else 4 end, RawRowID
-            """, new { Status = status, Rule = rule, Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim() }));
+        await TryAsync(async () =>
+        {
+            files = await Db.QueryAsync<string>("select SourceFileName from {S}.Portal_Data_Uploads where RowsImported > 0 order by SourceFileName");
+            total = (await Db.QueryAsync<int>("select count(*) from {S}.Portal_Data_Rows " + RowFilter, RowArgs())).FirstOrDefault();
+            if (skip >= total) skip = Math.Max(0, (total - 1) / PageSize * PageSize);
+            rows = await Db.QueryAsync<DataRowRow>("""
+                select RawRowID, SourceFileName, SourceRowNumber, DataValidationStatus, DataValidation, Invoice_Number, CustomerID, Customer_Name, Country, Region,
+                       Invoice_Currency, Invoice_Value, Invoice_Date, Due_Date, Payment_Date, Terms_of_Payment, Payment_Method
+                from   {S}.Portal_Data_Rows
+                """ + RowFilter + """
+                order by SourceFileName, SourceRowNumber, RawRowID
+                offset @Skip rows fetch next 500 rows only
+                """, RowArgs());
+        });
         rowsLoading = false;
     }
 
-    private async Task StatusChanged(string v) { status = v; await LoadRowsAsync(); }
-    private async Task RuleChanged(string? v) { rule = v; await LoadRowsAsync(); }
-    private async Task SearchChanged(string? v) { search = v; await LoadRowsAsync(); }
+    private async Task PageAsync(int to) { skip = Math.Max(0, to); highlight = null; await LoadRowsAsync(); }
+
+    /// <summary>The page holding that row of the chosen file, with the row picked out. Shows all rows (any result), so the
+    /// row is seen among its neighbours as in the file.</summary>
+    private async Task GoToRowAsync()
+    {
+        if (file is null || gotoRow is null) return;
+        status = "All"; rule = null; search = null;
+        rowsLoading = true;
+        var before = 0;
+        await TryAsync(async () => before = (await Db.QueryAsync<int>(
+            "select count(*) from {S}.Portal_Data_Rows " + RowFilter + " and SourceRowNumber < @Row", RowArgs())).FirstOrDefault());
+        skip = before / PageSize * PageSize;
+        highlight = gotoRow;
+        await LoadRowsAsync();
+        if (!rows.Any(r => r.SourceRowNumber == gotoRow))
+            Snackbar.Add($"Row {gotoRow:N0} is not in {file} (the header and blank rows are not imported). The nearest rows are shown.", Severity.Info);
+    }
+
+    private async Task StatusChanged(string v) { status = v; skip = 0; highlight = null; await LoadRowsAsync(); }
+    private async Task RuleChanged(string? v) { rule = v; skip = 0; highlight = null; await LoadRowsAsync(); }
+    private async Task SearchChanged(string? v) { search = v; skip = 0; highlight = null; await LoadRowsAsync(); }
+    private async Task FileChanged(string? v) { file = v; skip = 0; highlight = null; await LoadRowsAsync(); }
 
     private async Task FilterRule(DataValidationRow r)
     {
         if (!ShowRows || r.RowsCounted is null or 0) return;
-        rule = r.RuleCode;
+        rule = r.RuleCode; skip = 0; highlight = null;
         status = r.OnDetection == "Reject" ? "Rejected" : "Warned";
         await LoadRowsAsync();
     }

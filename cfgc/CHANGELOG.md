@@ -1,5 +1,11 @@
 # CFGC changelog
 
+## 6.11.13.013 (21 November 2026)
+
+- **Every imported row keeps its row number in the file** (`SourceRowNumber`, numbered as Excel numbers rows: the header is row 1). A blank row is skipped but keeps the numbering, and a value typed over two lines in one cell is still one row. It is in the raw table, the store and the row list. Files imported before this have no row number until they are uploaded again (the scripted BULKIMPORT route leaves it empty).
+- **Browse every row, 500 at a time.** The Rows list on the Data tab gains **All rows** and a **File** filter. Rows are shown in file order (file, then row) with first / previous / next / last page and "Rows 1–500 of 63,387". Only the page on screen is sent to the browser, so a large file costs the browser no more than one page.
+- **Go to row**: choose a file, type a row number, and the page holding that row opens (all results, so it is seen among its neighbours as in the file) with the row picked out.
+
 ## 6.11.13.012 (21 November 2026)
 
 - **Duplicate key: every row whose key appears more than once is warned** (group by the YES fields, count > 1), not every copy but the newest. No field set to YES = no duplicate check (as before).

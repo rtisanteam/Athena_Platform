@@ -472,6 +472,7 @@ public sealed class DataRowRow
 {
     public int? RawRowID { get; set; }
     public string? SourceFileName { get; set; }
+    public int? SourceRowNumber { get; set; }
     public string? DataValidationStatus { get; set; }
     public string? DataValidation { get; set; }
     public string? Invoice_Number { get; set; }
