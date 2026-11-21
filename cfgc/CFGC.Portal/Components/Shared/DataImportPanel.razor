@@ -69,18 +69,18 @@ else if (set is not null)
     @if (selected is { } s)
     {
         <MudPaper Outlined="true" Class="pa-3 mb-4">
-            <div class="d-flex align-center gap-2 flex-wrap mb-2">
+            <div class="cfg-subhead cfg-first flex-wrap">
                 <StateChip State="@s.UploadStatus" />
                 @if (Session.CanEdit && s.UploadStatus is "Imported" or "Checked")
                 {
                     <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Block" Disabled="busy" OnClick="@(() => RejectAsync(s))">Reject this file</MudButton>
                 }
-                <MudText Typo="Typo.subtitle2">@s.SourceFileName</MudText>
+                <span>@s.SourceFileName</span>
                 <MudSpacer />
                 <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="@(() => SelectAsync(s))" title="Show all files" />
             </div>
             <MudText Typo="Typo.body2" Class="mb-2">@Explain(s)</MudText>
-            <SubHeader Title="History" />
+            <SubHeader Title="History" Caption="What was done to this file, when and by whom, oldest first." />
             <div class="cfg-scroll-x"><MudSimpleTable Dense="true" Bordered="true">
                 <thead><tr><th style="width:130px">When</th><th style="width:110px">Who</th><th style="width:130px">What</th><th>Detail</th></tr></thead>
                 <tbody>
@@ -157,6 +157,7 @@ else if (set is not null)
         </MudSimpleTable>
     </div>
 
+    <SubHeader Title="Next steps" Caption="Save any changes to the column map (that runs the checks again), or run the checks; then load the checked data into the store." />
     <div class="d-flex gap-2 align-center flex-wrap mb-4">
         @if (Session.CanEdit)
         {
