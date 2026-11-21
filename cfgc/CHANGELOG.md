@@ -1,5 +1,15 @@
 # CFGC changelog
 
+## 6.11.13.019 (21 November 2026)
+
+**A layout standard for lists: the status first, then what to do, then what the row is**, so the eye finds what needs doing in the same place on every screen.
+
+- **Files** (Data tab): Status, with Map the columns / Import, comes first, then the file and its details. In the chosen file's panel, the status and Reject this file come before the file name.
+- **Checks:** On finding, then the rows, then Exclude all / Undo, then the rule, the check and the detail.
+- **Rows:** Result, then Decision (Include / Exclude / Undo, or the lock), then File, Row and the data.
+- **Mapping screen:** Match, then Goes to, then the column number, its header and its first values, then the new field's settings.
+- **Evidence tab:** Checked, then Accept / Reject, then the reference, file and details.
+
 ## 6.11.13.018 (21 November 2026)
 
 - **The files list on the Data tab shows the latest upload first.**

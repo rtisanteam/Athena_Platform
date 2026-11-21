@@ -36,8 +36,8 @@
                 <MudSimpleTable Dense="true" Bordered="true" Hover="true" Class="cfg-map">
                     <thead>
                         <tr>
-                            <th style="width:36px">#</th><th style="min-width:180px">In the file</th><th style="min-width:120px">First values</th><th>Match</th>
-                            <th style="min-width:210px">Goes to</th><th style="width:80px">Load</th><th style="min-width:170px">Stored as</th><th style="width:130px">Type</th>
+                            <th>Match</th><th style="min-width:210px">Goes to</th><th style="width:36px">#</th><th style="min-width:180px">In the file</th><th style="min-width:120px">First values</th>
+                            <th style="width:80px">Load</th><th style="min-width:170px">Stored as</th><th style="width:130px">Type</th>
                             <th style="width:80px">Length</th><th style="width:100px">Duplicate key</th><th style="width:100px">Load if empty</th><th style="width:100px">Auto-detect</th>
                         </tr>
                     </thead>
@@ -46,9 +46,7 @@
                         {
                             var add = r.D.Action == "Add";
                             <tr class="@(r.Col.MatchType is "New" or "Suggested" ? "cfg-changed" : "")">
-                                <td class="ace-muted">@r.Col.FilePosition</td>
-                                <td><div style="white-space:pre-line">@r.Col.HeaderText</div><div class="ace-muted" style="font-size:11px">@r.Col.ColumnKey</div></td>
-                                <td class="ace-muted" style="white-space:pre-line;font-size:12px">@r.Col.Samples</td>
+                                @* the standard: the status, then what to do, then what the row is *@
                                 <td><MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@MatchColor(r.Col.MatchType)" title="@Label("DHS_Map_MatchType", r.Col.MatchType)">@r.Col.MatchType</MudChip></td>
                                 <td>
                                     <MudSelect T="string" Value="@(add ? AddValue : r.D.DataKey)" ValueChanged="@(v => SetTarget(r, v))" Dense="true" Margin="Margin.Dense" Disabled="busy">
@@ -59,6 +57,9 @@
                                         }
                                     </MudSelect>
                                 </td>
+                                <td class="ace-muted">@r.Col.FilePosition</td>
+                                <td><div style="white-space:pre-line">@r.Col.HeaderText</div><div class="ace-muted" style="font-size:11px">@r.Col.ColumnKey</div></td>
+                                <td class="ace-muted" style="white-space:pre-line;font-size:12px">@r.Col.Samples</td>
                                 @if (add)
                                 {
                                     <td>@Options("DHS_Map_ForDataHub", r.D.ForDataHub ? "Yes" : "No", v => r.D.ForDataHub = v == "Yes")</td>

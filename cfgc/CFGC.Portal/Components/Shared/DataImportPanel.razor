@@ -27,18 +27,13 @@ else if (set is not null)
     </div>
     <MudText Typo="Typo.caption" Class="ace-muted d-block mb-1">Click a file to see its history and to show only its checks and rows below; click it again for all files.</MudText>
     <div class="cfg-scroll-x mb-2"><MudSimpleTable Dense="true" Bordered="true" Hover="true">
-        <thead><tr><th>File</th><th>Data date</th><th>File date</th><th class="text-right">Rows in file</th><th class="text-right">Rows imported</th><th class="text-right">Rows loaded</th><th>Status</th><th>Uploaded</th><th class="text-right">Decisions</th></tr></thead>
+        <thead><tr><th style="min-width:220px">Status</th><th>File</th><th>Data date</th><th>File date</th><th class="text-right">Rows in file</th><th class="text-right">Rows imported</th><th class="text-right">Rows loaded</th><th>Uploaded</th><th class="text-right">Decisions</th></tr></thead>
         <tbody>
             @foreach (var f in files.Where(f => showOld || f.UploadStatus is not ("Superseded" or "Rejected") || f.Data_UploadsID == selected?.Data_UploadsID))
             {
                 <tr class="ace-row-link @(f.Data_UploadsID == selected?.Data_UploadsID ? "cfg-selected" : "") @(f.UploadStatus is "Superseded" or "Rejected" ? "ace-muted" : "")"
                     @onclick="@(() => SelectAsync(f))">
-                    <td><strong>@f.SourceFileName</strong>@if (f.StorageURI?.StartsWith("sharepoint") == true) { <MudIcon Icon="@Icons.Material.Outlined.Cloud" Size="Size.Small" Class="ml-1" title="Kept in SharePoint" /> }</td>
-                    <td>@f.DataDate?.ToString("dd/MM/yyyy")</td>
-                    <td class="ace-muted">@f.FileDate?.ToString("dd/MM/yyyy HH:mm")</td>
-                    <td class="text-right">@f.LinesStaged?.ToString("N0")</td>
-                    <td class="text-right">@f.RowsImported?.ToString("N0")</td>
-                    <td class="text-right">@f.RowsLoaded?.ToString("N0")</td>
+                    @* the standard: the status and what to do first, then what the row is *@
                     <td @onclick:stopPropagation="true">
                         <StateChip State="@f.UploadStatus" />
                         @if (f.SupersededByID is not null && f.UploadStatus != "Superseded")
@@ -55,6 +50,12 @@ else if (set is not null)
                             <ul class="cfg-issues">@foreach (var line in f.ColumnIssues.Split('\n', StringSplitOptions.RemoveEmptyEntries)) { <li>@line</li> }</ul>
                         }
                     </td>
+                    <td><strong>@f.SourceFileName</strong>@if (f.StorageURI?.StartsWith("sharepoint") == true) { <MudIcon Icon="@Icons.Material.Outlined.Cloud" Size="Size.Small" Class="ml-1" title="Kept in SharePoint" /> }</td>
+                    <td>@f.DataDate?.ToString("dd/MM/yyyy")</td>
+                    <td class="ace-muted">@f.FileDate?.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td class="text-right">@f.LinesStaged?.ToString("N0")</td>
+                    <td class="text-right">@f.RowsImported?.ToString("N0")</td>
+                    <td class="text-right">@f.RowsLoaded?.ToString("N0")</td>
                     <td>@f.UploadedDate?.ToString("d MMM HH:mm") · @f.UploadedBy</td>
                     <td class="text-right">@(f.Overrides == 0 ? "—" : f.Overrides.ToString())</td>
                 </tr>
@@ -70,13 +71,13 @@ else if (set is not null)
     {
         <MudPaper Outlined="true" Class="pa-3 mb-4">
             <div class="d-flex align-center gap-2 flex-wrap mb-2">
-                <MudText Typo="Typo.subtitle2">@s.SourceFileName</MudText>
                 <StateChip State="@s.UploadStatus" />
-                <MudSpacer />
                 @if (Session.CanEdit && s.UploadStatus is "Imported" or "Checked")
                 {
                     <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Block" Disabled="busy" OnClick="@(() => RejectAsync(s))">Reject this file</MudButton>
                 }
+                <MudText Typo="Typo.subtitle2">@s.SourceFileName</MudText>
+                <MudSpacer />
                 <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="@(() => SelectAsync(s))" title="Show all files" />
             </div>
             <MudText Typo="Typo.body2" Class="mb-2">@Explain(s)</MudText>
