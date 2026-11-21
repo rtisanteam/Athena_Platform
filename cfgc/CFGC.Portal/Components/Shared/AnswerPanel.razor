@@ -79,8 +79,16 @@ else
                    Data Harvester does not read it yet. "Use the demo file" records the file already imported, without saving one *@
                 @if (uploading)
                 {
-                    <div class="d-flex align-center gap-2 mb-1"><MudIcon Icon="@Icons.Material.Filled.CloudUpload" Color="Color.Secondary" /> @(uploadStep ?? "Uploading") <strong>@uploadName</strong></div>
-                    <MudProgressLinear Value="@progress" Color="Color.Secondary" Rounded="true" Size="Size.Medium" />
+                    <div class="d-flex align-center gap-2 mb-1 flex-wrap">
+                        <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Secondary" />
+                        <strong>Processing</strong> · @(uploadStep ?? "Uploading") <strong>@uploadName</strong>
+                        <MudSpacer />
+                        @if (clock is not null) { <span class="ace-muted" title="Time since the upload started">@Elapsed</span> }
+                    </div>
+                    @* a long step on the server (reading, importing) has no progress to report: the bar moves to show it is still working *@
+                    <MudProgressLinear Value="@progress" Indeterminate="@(uploadStep is "Importing into the Data Harvester" or "Reading the file and matching its columns")"
+                                       Color="Color.Secondary" Rounded="true" Size="Size.Medium" />
+                    <MudText Typo="Typo.caption" Class="ace-muted d-block mt-1">Still working: keep this page open. A file of about 60,000 rows takes a minute or two.</MudText>
                 }
                 else if (Q.IsAnswered)
                 {
@@ -292,7 +300,7 @@ else
                 if (replace != true) return;
             }
         }
-        uploading = true; uploadName = file.Name; progress = 0; busy = true; StateHasChanged();
+        uploading = true; uploadName = file.Name; progress = 0; busy = true; StartClock(); StateHasChanged();
         try
         {
             var size = Math.Max(1, file.Size);
@@ -357,8 +365,29 @@ else
         catch (IOException e) { Snackbar.Add($"The file could not be saved: {e.Message}", Severity.Error); }
         catch (Microsoft.Data.SqlClient.SqlException e) { Snackbar.Add($"The import stopped: {e.Message}", Severity.Error); }
         catch (Exception e) { Snackbar.Add($"The upload stopped: {e.Message}", Severity.Error); }
-        finally { uploading = false; busy = false; uploadStep = null; StateHasChanged(); }
+        finally { StopClock(); uploading = false; busy = false; uploadStep = null; StateHasChanged(); }
     }
+
+    // the time since the upload started, shown while it is processing (the page is redrawn every second)
+    private DateTime clockStarted;
+    private CancellationTokenSource? clock;
+    private string Elapsed => (DateTime.Now - clockStarted).ToString(@"m\:ss");
+
+    private void StartClock()
+    {
+        StopClock();
+        clockStarted = DateTime.Now;
+        clock = new CancellationTokenSource();
+        var token = clock.Token;
+        _ = Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+            try { while (await timer.WaitForNextTickAsync(token)) await InvokeAsync(StateHasChanged); }
+            catch (Exception) { /* stopped, or the page was closed */ }
+        });
+    }
+
+    private void StopClock() { clock?.Cancel(); clock?.Dispose(); clock = null; }
 
     private bool IsDataFile => Q.AnswerType == "Document" && Q.SectionName?.Contains("data", StringComparison.OrdinalIgnoreCase) == true;
     private string? uploadStep;

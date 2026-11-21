@@ -1,5 +1,15 @@
 # CFGC changelog
 
+## 6.11.13.017 (21 November 2026)
+
+- **Uploading a data file shows that it is still working.** The upload shows **Processing** with a spinner, the step it is on and the time since it started (m:ss, updated every second). During the long steps on the server (reading the file, importing), the bar keeps moving instead of stopping at 70%. A line asks you to keep the page open.
+- **The Evidence tab shows the time as well as the date** (e.g. 21 Nov 2026 18:37), so copies of the same file uploaded on the same day can be told apart.
+- **Garbled characters fixed:**
+  - the workbook's subtitle and the browser tab title showed `Ã‚Â·` instead of `·`;
+  - the playbook outline showed `â€”`, `â€“` and `Ã—` instead of `—`, `–` and `×` (also fixed in the Athena-CE copy).
+  
+  These pages were copied over from Athena-CE with the wrong text encoding.
+
 ## 6.11.13.016 (21 November 2026)
 
 **A file with the same name or data date as an earlier one replaces it, at load; each file has its own view and history.**

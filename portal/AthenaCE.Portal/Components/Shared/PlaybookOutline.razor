@@ -79,10 +79,10 @@
             <MudSimpleTable Dense="true" Bordered="true" Class="mt-3">
                 <tbody>
                     <tr><th style="width:170px">Answered as</th><td>@q.AnswerType@(q.AnswerType == "Number" && q.PassValue is not null ? $" Â· target {(q.Direction == "Lower" ? "â‰¤" : "â‰¥")} {q.PassValue:0.##} {q.Unit}" : "")</td></tr>
-                    <tr><th>Group</th><td>@(q.DefaultGroupName ?? "â€”")</td></tr>
-                    <tr><th>Category</th><td>@(q.Categories ?? "â€”")</td></tr>
-                    <tr><th>Responsible / Accountable</th><td>@(q.Responsible ?? "â€”") / @(q.Accountable ?? "â€”")</td></tr>
-                    <tr><th>Consulted / Informed</th><td>@(q.Consulted ?? "â€”") / @(q.Informed ?? "â€”")</td></tr>
+                    <tr><th>Group</th><td>@(q.DefaultGroupName ?? "—")</td></tr>
+                    <tr><th>Category</th><td>@(q.Categories ?? "—")</td></tr>
+                    <tr><th>Responsible / Accountable</th><td>@(q.Responsible ?? "—") / @(q.Accountable ?? "—")</td></tr>
+                    <tr><th>Consulted / Informed</th><td>@(q.Consulted ?? "—") / @(q.Informed ?? "—")</td></tr>
                     <tr><th>Impact if not met</th><td>@q.Impact @(q.RiskStatement is null ? "" : $"Â· {q.RiskStatement}")</td></tr>
                     @if (q.InclusionBasis is not null)
                     {
@@ -100,14 +100,14 @@
                     <tbody>
                         @foreach (var o in opts.Where(o => o.Dimension is null).OrderBy(o => o.SortOrder))
                         {
-                            <tr class="@(o.IsIncluded ? "" : "ace-muted")"><td>@o.AnswerText</td><td>@(o.Score?.ToString("0") ?? "â€”")</td><td>@o.RiskLevel</td><td>@(o.RequiresComment ? "Yes" : "")</td></tr>
+                            <tr class="@(o.IsIncluded ? "" : "ace-muted")"><td>@o.AnswerText</td><td>@(o.Score?.ToString("0") ?? "—")</td><td>@o.RiskLevel</td><td>@(o.RequiresComment ? "Yes" : "")</td></tr>
                         }
                     </tbody>
                 </MudSimpleTable>
                 @if (opts.Any(o => o.Dimension is not null))
                 {
                     <MudText Typo="Typo.caption" Class="ace-muted d-block mt-1">
-                        Scored likelihood Ã— impact, 1 â€“ 5 each, before and after controls: 1â€“4 Low, 5â€“9 Medium, 10â€“16 High, 20â€“25 Critical.
+                        Scored likelihood × impact, 1 – 5 each, before and after controls: 1–4 Low, 5–9 Medium, 10–16 High, 20–25 Critical.
                     </MudText>
                 }
             }

@@ -3,7 +3,7 @@
 @inherits AcePage
 @inject IDialogService DialogService
 
-<PageTitle>@(wb?.WorkBookName ?? "Workbook") Ã‚Â· CFGC</PageTitle>
+<PageTitle>@(wb?.WorkBookName ?? "Workbook") · CFGC</PageTitle>
 
 @if (wb is null)
 {
@@ -12,7 +12,7 @@
 else
 {
     <PageHeading Title="@wb.WorkBookName" Crumbs="crumbs"
-                 Subtitle="@($"{wb.PlaybookName} Ã‚Â· version {wb.PlaybookVersion} Ã‚Â· {wb.CompletedQuestions} of {wb.TotalQuestions} answered{(wb.ScorePct is { } s ? $" Ã‚Â· score {s:0}%" : "")} Ã‚Â· {(wb.IsLive ? "next review" : "due")} {wb.DueDate?.ToString("d MMM yyyy") ?? "not set"}")">
+                 Subtitle="@($"{wb.PlaybookName} · version {wb.PlaybookVersion} · {wb.CompletedQuestions} of {wb.TotalQuestions} answered{(wb.ScorePct is { } s ? $" · score {s:0}%" : "")} · {(wb.IsLive ? "next review" : "due")} {wb.DueDate?.ToString("d MMM yyyy") ?? "not set"}")">
         <Actions>
             @if (Session.CanEdit)
             {
@@ -166,7 +166,7 @@ else
                     <PropertyColumn Property="x => x.FileName" Title="File" />
                     <PropertyColumn Property="x => x.Report" Title="Meets" />
                     <PropertyColumn Property="x => x.UploadedBy" Title="By" />
-                    <PropertyColumn Property="x => x.UploadedDate" Title="When" Format="d MMM yyyy" />
+                    <PropertyColumn Property="x => x.UploadedDate" Title="When" Format="d MMM yyyy HH:mm" />
                     <TemplateColumn Title="Age"><CellTemplate>@(context.Item.IsWithinAgeLimit switch { true => "In date", false => "Too old", _ => "" })</CellTemplate></TemplateColumn>
                     <TemplateColumn Title="Checked"><CellTemplate><StateChip State="@context.Item.ValidationStatus" /></CellTemplate></TemplateColumn>
                     <TemplateColumn Title="" Sortable="false">
