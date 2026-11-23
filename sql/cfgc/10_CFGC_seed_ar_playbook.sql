@@ -62,24 +62,24 @@ DECLARE @R TABLE (K varchar(40), Ord int, Kind varchar(20), Name nvarchar(100), 
                   RType varchar(20), MaxLen int, Mode varchar(20), Expr nvarchar(max), Act varchar(20), Score decimal(8,2), Risk varchar(20), Msg nvarchar(500));
 INSERT @R (K, Ord, Kind, Name, Descr, Ref, AllowEmpty, Aliases, RType, MaxLen) VALUES
     -- DATA COLLECTION: the fields (every one Must have; Allow empty where a client may have no value)
-    ('INVNO',      110, 'Field', 'Invoice number',  'Invoice number / unique identifier', 'DC1', 0, 'invoicenumber|invoiceno|invoicenum|invoiceid|documentnumber|invoice', 'Text', 100),
-    ('CUSTNAME',   120, 'Field', 'Customer name',   'Customer name', 'DC2', 0, 'customername|customer|name|accountname', 'Text', 200),
-    ('CUSTID',     130, 'Field', 'Customer ID',     'Customer ID number / unique identifier', 'DC3', 0, 'customerid|customerno|customernumber|customercode|accountnumber', 'Text', 100),
-    ('INVVAL',     140, 'Field', 'Invoice value',   'Invoice value when raised', 'DC4', 0, 'invoicevalue|invoiceamount|amount|value', 'Number', NULL),
-    ('INVDATE',    150, 'Field', 'Invoice date',    'Invoice date (when created)', 'DC5', 0, 'invoicedate|documentdate|docdate', 'Date', NULL),
-    ('DUEDATE',    160, 'Field', 'Due date',        'System generated due date, based on the payment term', 'DC6', 0, 'duedate|paymentduedate', 'Date', NULL),
-    ('PAYDATE',    170, 'Field', 'Payment date',    'Invoice payment date (blank if not paid)', 'DC7', 1, 'paymentdate|paiddate|datepaid|clearingdate', 'Date', NULL),
-    ('PAIDVAL',    180, 'Field', 'Paid value',      'Invoice paid value', 'DC8', 1, 'paidvalue|invoicepaidvalue|amountpaid|paidamount', 'Number', NULL),
-    ('REGION',     190, 'Field', 'Region',          'Region (region, business unit and / or account manager)', 'DC9', 1, 'region|area', 'Text', 100),
-    ('BUSUNIT',    200, 'Field', 'Business unit',   'Business unit (region, business unit and / or account manager)', 'DC10', 1, 'businessunit|businesstype|division', 'Text', 100),
-    ('ACCMGR',     210, 'Field', 'Account manager', 'Account manager (region, business unit and / or account manager)', 'DC11', 1, 'accountmanager|accountowner|salesperson|salesrep', 'Text', 100),
-    ('DOCTYPE',    220, 'Field', 'Document type',   'Credit notes: whether the row is an invoice or a credit note', 'DC12', 1, 'documenttype|doctype|invoiceorcredit|transactiontype', 'Text', 50),
-    ('FACTORED',   230, 'Field', 'Factored',        'Is the invoice factored?', 'DC13', 1, 'factored|isfactored', 'YesNo', NULL),
-    ('EPD',        240, 'Field', 'Early payment discount', 'Was an early payment discount taken?', 'DC14', 1, 'earlypaymentdiscount|discounttaken|epd', 'YesNo', NULL),
-    ('TERMS',      250, 'Field', 'Payment terms',   'Payment term description and / or code', 'DC15', 1, 'paymentterms|paymentterm|termsofpayment|resellertermsofpayment|terms', 'Text', 100),
-    ('PRODUCT',    260, 'Field', 'Product or service', 'Product or service description / unique identifier', 'DC16', 1, 'productorservice|product|productdescription|description|descriptionengagement', 'Text', 200),
-    ('SUPPLYDATE', 270, 'Field', 'Supply date',     'When the product or service was provided (e.g. despatched before the invoice date, or a service charged in arrears)', 'DC17', 1, 'supplydate|dispatchdate|despatchdate|deliverydate|servicedate', 'Date', NULL),
-    ('PAYMETHOD',  280, 'Field', 'Payment method',  'Bank transfer, Cheque, Bill of exchange, Cash, Credit note, Direct debit or Credit card', 'DC18', 1, 'paymentmethod|methodofpayment', 'Text', 50);
+    ('INVNO',      110, 'Field', 'Invoice number',  'Invoice number / unique identifier', 'DC1', 0, NULL, 'Text', 100),
+    ('CUSTNAME',   120, 'Field', 'Customer name',   'Customer name', 'DC2', 0, NULL, 'Text', 200),
+    ('CUSTID',     130, 'Field', 'Customer ID',     'Customer ID number / unique identifier', 'DC3', 0, NULL, 'Text', 100),
+    ('INVVAL',     140, 'Field', 'Invoice value',   'Invoice value when raised', 'DC4', 0, NULL, 'Number', NULL),
+    ('INVDATE',    150, 'Field', 'Invoice date',    'Invoice date (when created)', 'DC5', 0, NULL, 'Date', NULL),
+    ('DUEDATE',    160, 'Field', 'Due date',        'System generated due date, based on the payment term', 'DC6', 0, NULL, 'Date', NULL),
+    ('PAYDATE',    170, 'Field', 'Payment date',    'Invoice payment date (blank if not paid)', 'DC7', 1, NULL, 'Date', NULL),
+    ('PAIDVAL',    180, 'Field', 'Paid value',      'Invoice paid value', 'DC8', 1, NULL, 'Number', NULL),
+    ('REGION',     190, 'Field', 'Region',          'Region (region, business unit and / or account manager)', 'DC9', 1, NULL, 'Text', 100),
+    ('BUSUNIT',    200, 'Field', 'Business unit',   'Business unit (region, business unit and / or account manager)', 'DC10', 1, NULL, 'Text', 100),
+    ('ACCMGR',     210, 'Field', 'Account manager', 'Account manager (region, business unit and / or account manager)', 'DC11', 1, NULL, 'Text', 100),
+    ('DOCTYPE',    220, 'Field', 'Document type',   'Credit notes: whether the row is an invoice or a credit note', 'DC12', 1, NULL, 'Text', 50),
+    ('FACTORED',   230, 'Field', 'Factored',        'Is the invoice factored?', 'DC13', 1, NULL, 'YesNo', NULL),
+    ('EPD',        240, 'Field', 'Early payment discount', 'Was an early payment discount taken?', 'DC14', 1, NULL, 'YesNo', NULL),
+    ('TERMS',      250, 'Field', 'Payment terms',   'Payment term description and / or code', 'DC15', 1, NULL, 'Text', 100),
+    ('PRODUCT',    260, 'Field', 'Product or service', 'Product or service description / unique identifier', 'DC16', 1, NULL, 'Text', 200),
+    ('SUPPLYDATE', 270, 'Field', 'Supply date',     'When the product or service was provided (e.g. despatched before the invoice date, or a service charged in arrears)', 'DC17', 1, NULL, 'Date', NULL),
+    ('PAYMETHOD',  280, 'Field', 'Payment method',  'Bank transfer, Cheque, Bill of exchange, Cash, Credit note, Direct debit or Credit card', 'DC18', 1, NULL, 'Text', 50);
 
 INSERT @R (K, Ord, Kind, Name, Descr, Ref, Mode, Act, Score, Risk, Msg) VALUES
     -- DATA CLEANSE: rows removed for investigation (Reject)

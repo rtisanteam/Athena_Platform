@@ -110,7 +110,7 @@ public sealed class PbRule
     public string? SourceRef { get; set; }
     public string? Requirement { get; set; }
     public bool AllowEmpty { get; set; }
-    public string? Aliases { get; set; }
+
     public string? ResultType { get; set; }
     public int? MaxLength { get; set; }
     public string? Mode { get; set; }
@@ -122,6 +122,7 @@ public sealed class PbRule
     public string? RiskLevel { get; set; }
     public string? Message { get; set; }
     public bool IsIncluded { get; set; }
+    public string? ExclusionReason { get; set; }
     public string? ChangedInVersion { get; set; }
 }
 
@@ -157,4 +158,14 @@ public sealed class PbSubmission
     public string? ReviewedBy { get; set; }
     public string? ReviewReason { get; set; }
     public long SubmissionNo { get; set; }
+}
+
+/// <summary>A rule another rule uses, or that uses it (Playbook_Edit RULEDEPENDANTS): Direction UsedBy | Uses.</summary>
+public sealed class PbRuleLink
+{
+    public string? Direction { get; set; }
+    public string? RuleKey { get; set; }
+    public string? Name { get; set; }
+    public string? Kind { get; set; }
+    public bool IsIncluded { get; set; }
 }

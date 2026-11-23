@@ -3,6 +3,7 @@
    and what each answer asks for, the rules of its uploads (as people read them: field names, not keys), and for a Store
    entry its submissions and who uses it. Read-only for now: editing comes with the rule editor. *@
 @inherits AcePage
+@inject IDialogService DialogService
 
 <PageTitle>@(p?.DisplayName ?? "Playbook") · CFGC</PageTitle>
 
@@ -100,14 +101,16 @@ else
                 @foreach (var kind in KindOrder.Where(k => upload.Any(r => r.Kind == k)))
                 {
                     var items = upload.Where(r => r.Kind == kind).OrderBy(r => r.RuleOrder).ToList();
-                    <SubHeader Title="@($"{KindTitle(kind)} ({items.Count})")" Caption="@KindCaption(kind)" />
+                    var excluded = items.Count(r => !r.IsIncluded);
+                    <SubHeader Title="@($"{KindTitle(kind)} ({items.Count - excluded}{(excluded > 0 ? $" included, {excluded} excluded" : "")})")" Caption="@KindCaption(kind)" />
                     <div class="cfg-scroll-x mb-2"><MudSimpleTable Dense="true" Bordered="true">
                         <thead>
                             <tr>
+                                @* the standard: the status (included or excluded) and what to do, then what the rule is *@
+                                <th style="width:150px">Included</th>
                                 <th style="width:110px">@(kind is "Check" or "Duplicate" ? "On finding" : kind == "Field" ? "Requirement" : "Result")</th>
                                 <th style="width:200px">Name</th>
                                 <th>@(kind == "Field" ? "Description" : "How")</th>
-                                @if (kind == "Field") { <th style="width:220px">Also matches headers</th> }
                                 <th style="width:70px">Ref</th>
                                 <th style="width:80px">Changed in</th>
                             </tr>
@@ -116,6 +119,15 @@ else
                             @foreach (var r in items)
                             {
                                 <tr class="@(r.IsIncluded ? "" : "ace-muted")">
+                                    <td>
+                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@(r.IsIncluded ? Color.Success : Color.Default)">@(r.IsIncluded ? "Included" : "Excluded")</MudChip>
+                                        @if (CanChangeRules)
+                                        {
+                                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="@(r.IsIncluded ? Color.Error : Color.Primary)" Disabled="busy"
+                                                       OnClick="@(() => r.IsIncluded ? ExcludeRuleAsync(r) : IncludeRuleAsync(r))">@(r.IsIncluded ? "Exclude" : "Include")</MudButton>
+                                        }
+                                        @if (!r.IsIncluded && !string.IsNullOrEmpty(r.ExclusionReason)) { <div class="ace-muted" style="font-size:11px">@r.ExclusionReason</div> }
+                                    </td>
                                     <td>
                                         @if (kind is "Check" or "Duplicate")
                                         {
@@ -140,7 +152,6 @@ else
                                             <div class="ace-muted" style="font-size:12px">@r.Description</div>
                                         }
                                     </td>
-                                    @if (kind == "Field") { <td class="ace-muted" style="font-size:12px">@r.Aliases?.Replace("|", ", ")</td> }
                                     <td class="ace-muted">@r.SourceRef</td>
                                     <td class="ace-muted">@r.ChangedInVersion</td>
                                 </tr>
@@ -216,7 +227,7 @@ else
     };
     private static string KindCaption(string k) => k switch
     {
-        "Field" => "Each column the file needs, matched by its name or one of the other headers listed. Must have: the column must be there; may be empty: a blank value is allowed.",
+        "Field" => "Each column the file needs. Must have: the column must be there; may be empty: a blank value is allowed. A client's own column names are linked to these fields in its column map, the first time its file is mapped.",
         "Check" => "A row failing a check is rejected (kept out) or warned (kept and flagged), and carries the check's score and risk.",
         "Duplicate" => "Rows sharing the key fields are flagged.",
         "Calculation" => "Worked out for every row, in this order (a calculation may use those above it).",
@@ -249,5 +260,50 @@ else
     {
         if (newId is not null && newId != Id) { Nav.NavigateTo($"/playbook/{newId}"); return; }
         await TryAsync(ReadAsync);
+    }
+
+    // ---------------------------------------------------------------- include / exclude rules
+    private bool busy;
+    /// <summary>Rules can be included or excluded in your own Library playbook while it can still be changed, or in a
+    /// workbook nobody has started (results already worked out never change underneath anyone).</summary>
+    private bool CanChangeRules => CanEdit && p is { IsMine: true } &&
+        (p.Level == "Library" && !p.IsReadOnly || p.Level == "Workbook" && p.StartedDate is null);
+
+    private Task<List<PbRuleLink>> LinksAsync(PbRule r) =>
+        Db.ProcAsync<PbRuleLink>("Playbook_Edit", new { inCmd = "RULEDEPENDANTS", inPlaybookID = Id, inRuleKey = r.RuleKey });
+
+    private async Task ExcludeRuleAsync(PbRule r)
+    {
+        List<PbRuleLink> links = [];
+        if (!await TryAsync(async () => links = await LinksAsync(r))) return;
+        var also = links.Where(l => l.Direction == "UsedBy" && l.IsIncluded).Select(l => l.Name).ToList();
+        var reason = await ReasonDialog.AskAsync(DialogService, $"Exclude {r.Name}", "Reason",
+            also.Count == 0 ? "It is left out when this playbook is used. You can include it again."
+                            : $"These {also.Count} rule(s) use it, so they are excluded too: {string.Join(", ", also)}.",
+            also.Count == 0 ? "Exclude" : $"Exclude {also.Count + 1} rules", lines: 2);
+        if (string.IsNullOrWhiteSpace(reason)) return;
+        busy = true;
+        if (await TryAsync(() => Db.ProcAsync("Playbook_Edit", new { inCmd = "RULEEXCLUDE", inPlaybookID = Id, inRuleKey = r.RuleKey, inReason = reason, inWithDependants = also.Count > 0 }),
+                           also.Count == 0 ? $"{r.Name} excluded." : $"{r.Name} and {also.Count} rule(s) that use it excluded."))
+            await TryAsync(ReadAsync);
+        busy = false;
+    }
+
+    private async Task IncludeRuleAsync(PbRule r)
+    {
+        List<PbRuleLink> links = [];
+        if (!await TryAsync(async () => links = await LinksAsync(r))) return;
+        var needs = links.Where(l => l.Direction == "Uses" && !l.IsIncluded).Select(l => l.Name).ToList();
+        if (needs.Count > 0)
+        {
+            var ok = await DialogService.ShowMessageBoxAsync($"Include {r.Name}?",
+                $"It uses {needs.Count} excluded rule(s), which are included too: {string.Join(", ", needs)}.", yesText: $"Include {needs.Count + 1} rules", cancelText: "Cancel");
+            if (ok != true) return;
+        }
+        busy = true;
+        if (await TryAsync(() => Db.ProcAsync("Playbook_Edit", new { inCmd = "RULEINCLUDE", inPlaybookID = Id, inRuleKey = r.RuleKey, inWithDependants = needs.Count > 0 }),
+                           needs.Count == 0 ? $"{r.Name} included." : $"{r.Name} and {needs.Count} rule(s) it uses included."))
+            await TryAsync(ReadAsync);
+        busy = false;
     }
 }

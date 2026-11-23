@@ -2,7 +2,7 @@
 CREATE OR ALTER VIEW {[SchemaName]}.Playbooks_Rules_View AS
 SELECT r.Playbooks_RulesID, r.PlaybooksID, Upload = d.Prompt, r.RuleOrder, r.RuleKey,
        Kind = {[SchemaName]}.KWName(r.RuleKindID), r.Name, r.Description, r.SourceRef,
-       Requirement = {[SchemaName]}.KWName(r.RequirementID), r.AllowEmpty, r.Aliases,
+       Requirement = {[SchemaName]}.KWName(r.RequirementID), r.AllowEmpty,
        ResultType = {[SchemaName]}.KWName(r.ResultTypeID), r.MaxLength, Mode = {[SchemaName]}.KWName(r.ModeID),
        Formula = {[SchemaName]}.Playbook_RuleText(r.PlaybooksID, r.Expression),
        KeyFields = {[SchemaName]}.Playbook_RuleText(r.PlaybooksID, r.KeyFields),
@@ -20,6 +20,6 @@ SELECT r.Playbooks_RulesID, r.PlaybooksID, Upload = d.Prompt, r.RuleOrder, r.Rul
                 LEFT JOIN {[SchemaName]}.Keywords kd ON kd.KeywordsID = l.OperatorID
                 WHERE l.Playbooks_RulesID = r.Playbooks_RulesID),
        Action = {[SchemaName]}.KWName(r.ActionID), r.Score, RiskLevel = {[SchemaName]}.KWName(r.RiskLevelID), r.Message,
-       r.IsIncluded, r.ChangedInVersion
+       r.IsIncluded, r.ExclusionReason, r.ChangedInVersion
 FROM   {[SchemaName]}.Playbooks_Rules r
 JOIN   {[SchemaName]}.Playbooks_AnswerData d ON d.Playbooks_AnswerDataID = r.Playbooks_AnswerDataID;

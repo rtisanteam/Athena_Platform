@@ -11,7 +11,7 @@ CREATE TABLE {[SchemaName]}.{@TableName} (
     [SourceRef] varchar(20) NULL,                       -- where it comes from, e.g. the scope requirement's item
     [RequirementID] nvarchar(20) NULL,                  -- Field: FieldRequirement Must | Nice
     [AllowEmpty] bit NOT NULL DEFAULT (0),              -- Field: the column must be there, a value may be blank (e.g. payment date)
-    [Aliases] nvarchar(1000) NULL,                      -- Field: other header names that mean it (| separated), for matching a file
+    [Aliases] nvarchar(1000) NULL,                      -- not used (24 Nov 2026): a client's own headings are kept in its column map, not the playbook
     [ResultTypeID] nvarchar(20) NULL,                   -- ResultType: Number | WholeNumber | Date | Text | YesNo
     [MaxLength] int NULL,                               -- Field / Calculation text: longest value kept
     [ModeID] nvarchar(20) NULL,                         -- RuleMode: Simple (lines) | Advanced (Expression)
@@ -21,7 +21,8 @@ CREATE TABLE {[SchemaName]}.{@TableName} (
     [Score] decimal(8,2) NULL,                          -- Check: what a row failing it scores
     [RiskLevelID] nvarchar(20) NULL,                    -- Check: RiskLevel of a row failing it
     [Message] nvarchar(500) NULL,                       -- Check: what the row shows
-    [IsIncluded] bit NOT NULL DEFAULT (1),
+    [IsIncluded] bit NOT NULL DEFAULT (1),              -- included or excluded (in a Library, or a workbook not started yet)
+    [ExclusionReason] nvarchar(500) NULL,
     [ChangedInVersion] varchar(10) NULL,
 {@AuditColumns}
 );

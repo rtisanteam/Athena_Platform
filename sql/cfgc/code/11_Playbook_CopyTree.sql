@@ -51,10 +51,10 @@ where  d.PlaybooksID = @inFromID order by d.DataOrder, d.ID
 
 insert into {[SchemaName]}.Playbooks_Rules (StatusID, OrganisationsID, PlaybooksID, Playbooks_AnswerDataID, RuleKey, RuleOrder, RuleKindID, Name,
        Description, SourceRef, RequirementID, AllowEmpty, Aliases, ResultTypeID, MaxLength, ModeID, Expression, KeyFields, ActionID, Score,
-       RiskLevelID, Message, IsIncluded, ChangedInVersion, Notes, Created, CreatedBy)
+       RiskLevelID, Message, IsIncluded, ExclusionReason, ChangedInVersion, Notes, Created, CreatedBy)
 select @Active, @Org, @inToID, nd.Playbooks_AnswerDataID, r.RuleKey, r.RuleOrder, r.RuleKindID, r.Name, r.Description, r.SourceRef, r.RequirementID,
        r.AllowEmpty, r.Aliases, r.ResultTypeID, r.MaxLength, r.ModeID, r.Expression, r.KeyFields, r.ActionID, r.Score, r.RiskLevelID, r.Message,
-       r.IsIncluded, r.ChangedInVersion, r.Notes, @Now, @inBy
+       r.IsIncluded, r.ExclusionReason, r.ChangedInVersion, r.Notes, @Now, @inBy
 from   {[SchemaName]}.Playbooks_Rules r
 join   {[SchemaName]}.Playbooks_AnswerData od on od.Playbooks_AnswerDataID = r.Playbooks_AnswerDataID
 join   {[SchemaName]}.Playbooks_AnswerData nd on nd.PlaybooksID = @inToID and nd.DataKey = od.DataKey
