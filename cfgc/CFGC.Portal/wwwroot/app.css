@@ -353,3 +353,6 @@ tr.cfg-selected td:first-child { box-shadow: inset 3px 0 0 var(--mud-palette-pri
 .cfg-actions-stack .mud-button-root { justify-content: flex-start; width: 100%; }
 /* the side menu's separators */
 .ace-nav .ace-nav-divider { margin: 6px 12px; }
+/* the Store sits at the foot of the side menu, above the logo */
+.ace-drawer-body .ace-nav { display: flex; flex-direction: column; }
+.ace-nav .ace-nav-bottom { margin-top: auto; padding-bottom: 4px; }

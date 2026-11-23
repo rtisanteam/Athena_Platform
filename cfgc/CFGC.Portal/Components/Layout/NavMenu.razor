@@ -1,9 +1,5 @@
 <MudNavMenu Class="ace-nav" Color="Color.Primary" Bordered="true">
     <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Dashboard">Dashboard</MudNavLink>
-    @if (IsAdmin)
-    {
-        <MudNavLink Href="/store" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront">Store</MudNavLink>
-    }
     <MudNavLink Href="/library" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.LocalLibrary">Library</MudNavLink>
     <MudNavLink Href="/workbooks" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.MenuBook">Workbooks</MudNavLink>
 
@@ -21,6 +17,15 @@
                 <MudNavLink Href="/admin/settings" Icon="@Icons.Material.Outlined.SettingsApplications">App settings</MudNavLink>
             }
         </MudNavGroup>
+    }
+
+    @* the Store: at the foot of the menu, above the logo, out of the way of the daily work *@
+    @if (IsAdmin)
+    {
+        <div class="ace-nav-bottom">
+            <MudDivider Class="ace-nav-divider" />
+            <MudNavLink Href="/store" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront">Store</MudNavLink>
+        </div>
     }
 </MudNavMenu>
 
