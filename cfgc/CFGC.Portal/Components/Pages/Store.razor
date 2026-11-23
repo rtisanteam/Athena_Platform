@@ -8,7 +8,11 @@
     <Actions><MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.LocalLibrary" Href="/library">Go to your Library</MudButton></Actions>
 </PageHeading>
 
-@if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+@if (!Session.IsOrgAdmin)
+{
+    <MudAlert Severity="Severity.Info">The Store is for your organisation's administrators: they download playbooks into your Library. Open your Library to see the playbooks you can use.</MudAlert>
+}
+else if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
 else
 {
     @if (isStoreOwner)

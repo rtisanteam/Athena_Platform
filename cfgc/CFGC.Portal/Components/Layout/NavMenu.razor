@@ -1,13 +1,19 @@
 <MudNavMenu Class="ace-nav" Color="Color.Primary" Bordered="true">
     <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Dashboard">Dashboard</MudNavLink>
-    <MudNavLink Href="/workbooks" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.MenuBook">Workbooks</MudNavLink>
+    @if (IsAdmin)
+    {
+        <MudNavLink Href="/store" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront">Store</MudNavLink>
+    }
     <MudNavLink Href="/library" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.LocalLibrary">Library</MudNavLink>
-    <MudNavLink Href="/store" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront">Store</MudNavLink>
+    <MudNavLink Href="/workbooks" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.MenuBook">Workbooks</MudNavLink>
+
+    <MudDivider Class="ace-nav-divider" />
     <MudNavLink Href="/org" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Business">My organisation</MudNavLink>
 
     @if (IsAdmin)
     {
-        <MudNavGroup Title="Admin" Icon="@Icons.Material.Outlined.AdminPanelSettings" Expanded="true">
+        <MudDivider Class="ace-nav-divider" />
+        <MudNavGroup Title="Admin" Icon="@Icons.Material.Outlined.AdminPanelSettings" Expanded="false">
             <MudNavLink Href="/organisations" Icon="@Icons.Material.Outlined.Domain">Organisations</MudNavLink>
             @if (Role == "PortalAdmin")
             {
@@ -23,5 +29,6 @@
     [Parameter] public string? Role { get; set; }
     [Parameter] public string? AccessLevel { get; set; }
 
+    /// <summary>Administrators see the Store (downloading, submitting and reviewing playbooks) and the Admin pages.</summary>
     private bool IsAdmin => Role is "OrgAdmin" or "PortalAdmin" || AccessLevel == "Full";
 }

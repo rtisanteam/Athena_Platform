@@ -38,6 +38,7 @@ public sealed class PbPlaybook
     public DateTime? DueDate { get; set; }
     public bool IsLive { get; set; }
     public DateTime? StartedDate { get; set; }
+    public string? Notes_History { get; set; }        // the journal: every action and note, newest first
     public DateTime? CompletedDate { get; set; }
     public decimal? ScorePct { get; set; }
     public string? RiskLevel { get; set; }
@@ -124,6 +125,7 @@ public sealed class PbRule
     public bool IsIncluded { get; set; }
     public string? ExclusionReason { get; set; }
     public string? ChangedInVersion { get; set; }
+    public string? Notes_History { get; set; }
 }
 
 /// <summary>Who downloaded a Store entry and how many workbooks each runs (Portal_Store_Usage).</summary>

@@ -11,7 +11,7 @@
     <DialogActions>
         <MudButton OnClick="() => Dialog.Cancel()">Cancel</MudButton>
         <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(Required && string.IsNullOrWhiteSpace(text))"
-                   OnClick="() => Dialog.Close(DialogResult.Ok(text?.Trim()))">@OkText</MudButton>
+                   OnClick="() => Dialog.Close(DialogResult.Ok(text?.Trim() ?? string.Empty))">@OkText</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -24,6 +24,7 @@
     [Parameter] public string? Initial { get; set; }
     [Parameter] public int Lines { get; set; } = 2;
     [Parameter] public int MaxLength { get; set; } = 1000;
+    /// <summary>Off: the text is optional (OK returns an empty string; Cancel returns null).</summary>
     [Parameter] public bool Required { get; set; } = true;
 
     private string? text;
@@ -31,12 +32,12 @@
 
     /// <summary>Shows the dialog; null when cancelled.</summary>
     public static async Task<string?> AskAsync(IDialogService dialogs, string title, string label, string? explanation = null, string okText = "OK",
-                                               string? initial = null, int lines = 2, int maxLength = 1000)
+                                               string? initial = null, int lines = 2, int maxLength = 1000, bool required = true)
     {
         var d = await dialogs.ShowAsync<ReasonDialog>(title, new DialogParameters<ReasonDialog>
         {
             { x => x.Title, title }, { x => x.Label, label }, { x => x.Explanation, explanation }, { x => x.OkText, okText },
-            { x => x.Initial, initial }, { x => x.Lines, lines }, { x => x.MaxLength, maxLength }
+            { x => x.Initial, initial }, { x => x.Lines, lines }, { x => x.MaxLength, maxLength }, { x => x.Required, required }
         }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
         return await d.Result is { Canceled: false, Data: string s } ? s : null;
     }

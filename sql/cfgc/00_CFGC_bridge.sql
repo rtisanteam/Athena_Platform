@@ -51,7 +51,7 @@ GO
 -- names CFGC builds itself (now or in a later stage): never a synonym
 DECLARE @Own TABLE (Pattern sysname);
 INSERT @Own VALUES ('CodeStore%'), ('Session_Resume'), ('Transactions[_]%'),
-    ('Playbook%'), ('Workbook%'), ('Portal[_]Playbook%'), ('Portal[_]Workbook%'), ('Portal[_]Library%'), ('Portal[_]Store%'),
+    ('Notes[_]Log'), ('Notes[_]Header'), ('Playbook%'), ('Workbook%'), ('Portal[_]Playbook%'), ('Portal[_]Workbook%'), ('Portal[_]Library%'), ('Portal[_]Store%'),
     ('Library[_]%'), ('Store[_]%'), ('Reports%'), ('Portal[_]Reports%'),
     -- the old (v1) engine's leftovers: not needed by the new portal
     ('Collection%'), ('Workbooks[_]%View'), ('Risk[_]Level');

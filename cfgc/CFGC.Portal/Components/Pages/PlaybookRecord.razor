@@ -16,7 +16,7 @@ else
 {
     <PageHeading Title="@p.DisplayName" Crumbs="crumbs"
                  Subtitle="@($"{LevelText} · version {p.Version}{(p.PlaybookType is null ? "" : $" · {p.TypeText}")}{(p.Publisher is null ? "" : $" · published by {p.Publisher}")}")">
-        <Actions><PlaybookActions P="p" CanEdit="CanEdit" Changed="ChangedAsync" /></Actions>
+        <Actions><PlaybookActions P="p" CanEdit="CanEdit" Changed="ChangedAsync" ShowSelect="false" /></Actions>
     </PageHeading>
 
     <div class="d-flex gap-2 align-center flex-wrap mb-3">
@@ -126,6 +126,12 @@ else
                                             <MudButton Size="Size.Small" Variant="Variant.Text" Color="@(r.IsIncluded ? Color.Error : Color.Primary)" Disabled="busy"
                                                        OnClick="@(() => r.IsIncluded ? ExcludeRuleAsync(r) : IncludeRuleAsync(r))">@(r.IsIncluded ? "Exclude" : "Include")</MudButton>
                                         }
+                                        @if (!string.IsNullOrEmpty(r.Notes_History))
+                                        {
+                                            <MudTooltip Text="History: what was changed, by whom and when">
+                                                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Outlined.History" OnClick="@(() => ShowRuleHistoryAsync(r))" />
+                                            </MudTooltip>
+                                        }
                                         @if (!r.IsIncluded && !string.IsNullOrEmpty(r.ExclusionReason)) { <div class="ace-muted" style="font-size:11px">@r.ExclusionReason</div> }
                                     </td>
                                     <td>
@@ -203,6 +209,22 @@ else
                 }
             </MudTabPanel>
         }
+
+        <MudTabPanel Text="History" Icon="@Icons.Material.Outlined.History">
+            <SectionHeader Title="History" Class="cfg-first"
+                           Caption="Everything done to this playbook, newest first: who, when, what changed and why. Rules excluded or included are listed here, and on each rule." />
+            @if (CanEdit)
+            {
+                <MudTextField T="string" @bind-Value="note" Label="Add a note" Variant="Variant.Outlined" Lines="2" MaxLength="2000" Immediate="true"
+                              HelperText="Added to the top of the history with your name and the time; the box is then cleared." />
+                <div class="d-flex justify-end mt-2 mb-3">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.NoteAdd"
+                               Disabled="@(busy || string.IsNullOrWhiteSpace(note))" OnClick="AddNoteAsync">Add note</MudButton>
+                </div>
+            }
+            @if (string.IsNullOrWhiteSpace(p.Notes_History)) { <MudText Typo="Typo.body2" Class="ace-muted">Nothing recorded yet.</MudText> }
+            else { <pre class="ace-notes-history">@p.Notes_History</pre> }
+        </MudTabPanel>
     </MudTabs>
 }
 
@@ -269,6 +291,24 @@ else
     private bool CanChangeRules => CanEdit && p is { IsMine: true } &&
         (p.Level == "Library" && !p.IsReadOnly || p.Level == "Workbook" && p.StartedDate is null);
 
+    // ---------------------------------------------------------------- notes history
+    private string? note;
+
+    private async Task AddNoteAsync()
+    {
+        busy = true;
+        if (await TryAsync(() => Db.ProcAsync("Playbook_Edit", new { inCmd = "NOTE", inPlaybookID = Id, inReason = note }), "Note added."))
+        {
+            note = null;
+            await TryAsync(ReadAsync);
+        }
+        busy = false;
+    }
+
+    private Task ShowRuleHistoryAsync(PbRule r) =>
+        DialogService.ShowMessageBoxAsync($"History of {r.Name}",
+            (MarkupString)$"<pre class=\"ace-notes-history\">{System.Net.WebUtility.HtmlEncode(r.Notes_History)}</pre>", yesText: "Close");
+
     private Task<List<PbRuleLink>> LinksAsync(PbRule r) =>
         Db.ProcAsync<PbRuleLink>("Playbook_Edit", new { inCmd = "RULEDEPENDANTS", inPlaybookID = Id, inRuleKey = r.RuleKey });
 
@@ -294,14 +334,13 @@ else
         List<PbRuleLink> links = [];
         if (!await TryAsync(async () => links = await LinksAsync(r))) return;
         var needs = links.Where(l => l.Direction == "Uses" && !l.IsIncluded).Select(l => l.Name).ToList();
-        if (needs.Count > 0)
-        {
-            var ok = await DialogService.ShowMessageBoxAsync($"Include {r.Name}?",
-                $"It uses {needs.Count} excluded rule(s), which are included too: {string.Join(", ", needs)}.", yesText: $"Include {needs.Count + 1} rules", cancelText: "Cancel");
-            if (ok != true) return;
-        }
+        var includeNote = await ReasonDialog.AskAsync(DialogService, $"Include {r.Name}?", "Note (optional)",
+            needs.Count == 0 ? "It is used again when this playbook is used."
+                             : $"It uses {needs.Count} excluded rule(s), which are included too: {string.Join(", ", needs)}.",
+            needs.Count == 0 ? "Include" : $"Include {needs.Count + 1} rules", lines: 2, required: false);
+        if (includeNote is null) return;
         busy = true;
-        if (await TryAsync(() => Db.ProcAsync("Playbook_Edit", new { inCmd = "RULEINCLUDE", inPlaybookID = Id, inRuleKey = r.RuleKey, inWithDependants = needs.Count > 0 }),
+        if (await TryAsync(() => Db.ProcAsync("Playbook_Edit", new { inCmd = "RULEINCLUDE", inPlaybookID = Id, inRuleKey = r.RuleKey, inReason = includeNote, inWithDependants = needs.Count > 0 }),
                            needs.Count == 0 ? $"{r.Name} included." : $"{r.Name} and {needs.Count} rule(s) it uses included."))
             await TryAsync(ReadAsync);
         busy = false;

@@ -347,3 +347,9 @@ tr.cfg-selected td:first-child { box-shadow: inset 3px 0 0 var(--mud-palette-pri
 
 /* the restructure: a formula or a simple rule's lines, as people read them */
 .cfg-formula { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; background: var(--mud-palette-background-gray, #f5f5f5); padding: 2px 6px; border-radius: 4px; display: inline-block; }
+
+/* a list row's actions, one under another, all the same width (PlaybookActions Stacked) */
+.cfg-actions-stack { display: flex; flex-direction: column; gap: 4px; width: 170px; }
+.cfg-actions-stack .mud-button-root { justify-content: flex-start; width: 100%; }
+/* the side menu's separators */
+.ace-nav .ace-nav-divider { margin: 6px 12px; }

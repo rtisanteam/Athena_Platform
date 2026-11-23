@@ -1,4 +1,4 @@
--- Code: Procedure  Playbook_Manage  v2.0  The life of a playbook: submit to the Store, approve or reject, download, new version, workbooks
+-- Code: Procedure  Playbook_Manage  v2.1  The life of a playbook: submit to the Store, approve or reject, download, new version, workbooks
 CREATE OR ALTER PROCEDURE {[SchemaName]}.Playbook_Manage (
         @inCmd          varchar(20),                -- SUBMIT | APPROVE | REJECT | DOWNLOAD | NEWVERSION | CREATEWORKBOOK | MOVEWORKBOOK | RETIRE
         @inPlaybookID   nvarchar(20),               -- the playbook acted on
@@ -25,12 +25,16 @@ as
 --[    CREATEWORKBOOK  a Library playbook into a workbook (the workbook is a snapshot: later changes never reach it)
 --[    MOVEWORKBOOK    a workbook nobody has started yet moves to a newer version of its Library playbook
 --[    RETIRE          a Library playbook or a Store entry is retired (never deleted: the usage counts read it)
+--[          Each action is written to the top of the notes history of the playbooks it touches (Notes_Log).
+--[          Each action is written to the top of the notes history of the playbooks it touches (Notes_Log).
 --[1.0              23/11/26    Rab / Claude    Initial release (the CFGC restructure)
+--[2.1              24/11/26    Rab / Claude    every action logged in the notes history
+--[2.1              24/11/26    Rab / Claude    every action logged in the notes history
 set nocount on
 set xact_abort on
 declare @Org nvarchar(20), @Level varchar(20), @Status varchar(20), @Type varchar(20), @ReadOnly bit, @Store nvarchar(20) = {[SchemaName]}.Store_OwnerID(),
         @Caller nvarchar(20) = cast(SESSION_CONTEXT(N'{[SchemaName]}.OrgID') as nvarchar(20)), @New nvarchar(20), @Now datetime = getdate(),
-        @Active nvarchar(20) = {[SchemaName]}.KW('RecordState', 'Active'), @Major int, @Minor int, @Name nvarchar(80), @Msg nvarchar(400)
+        @Active nvarchar(20) = {[SchemaName]}.KW('RecordState', 'Active'), @Major int, @Minor int, @Name nvarchar(80), @Msg nvarchar(400), @Ver varchar(20), @Log nvarchar(2000)
 if {[SchemaName]}.Session_IsPortal() = 1 set @inBy = coalesce(cast(SESSION_CONTEXT(N'{[SchemaName]}.UserID') as varchar(60)), @inBy)
 set @inCmd = upper(trim(@inCmd))
 if @inCmd not in ('SUBMIT', 'APPROVE', 'REJECT', 'DOWNLOAD', 'NEWVERSION', 'CREATEWORKBOOK', 'MOVEWORKBOOK', 'RETIRE')
@@ -39,6 +43,7 @@ select @Org = p.OrganisationsID, @Level = {[SchemaName]}.KWName(p.LevelID), @Sta
        @Type = {[SchemaName]}.KWName(p.PlaybookTypeID), @ReadOnly = p.IsReadOnly, @Major = p.VersionMajor, @Minor = p.VersionMinor, @Name = p.ShortName
 from   {[SchemaName]}.Playbooks p where p.PlaybooksID = @inPlaybookID
 if @Org is null BEGIN raiserror('Playbook not found.', 16, 1); return 1; END
+set @Ver = concat(@Major, '.', @Minor)
 -- who may: an organisation administrator of the playbook's organisation (the downloader's, for DOWNLOAD)
 declare @SecError varchar(400) = {[SchemaName]}.Session_Check('Playbook_Manage', @inCmd, case when @inCmd = 'DOWNLOAD' then isnull(@Caller, @Org) else @Org end, null)
 if @SecError is not null BEGIN raiserror('%s', 16, 1, @SecError); return 1; END
@@ -69,6 +74,10 @@ if @inCmd = 'SUBMIT' BEGIN
            IsReadOnly = 1, SubmittedDate = @Now, SubmittedBy = @inBy, ReviewedDate = null, ReviewedBy = null, ReviewReason = null,
            Price = isnull(@inPrice, Price), Modified = @Now, ModifiedBy = @inBy
     where  PlaybooksID = @inPlaybookID
+    set @Log = concat(N'Version ', @Ver, N' submitted to the Store for review (', case @inType when 'ComingSoon' then N'Coming soon' when 'Customise' then N'Customise' else N'Configure only' end,
+                      N', ', case when isnull(@inPrice, 0) = 0 then N'free' else format(@inPrice, '0.00') end, N').')
+    exec {[SchemaName]}.Notes_Log 'Playbooks', @inPlaybookID, @Log, null, @inBy
+    exec {[SchemaName]}.Notes_Log 'Playbooks', @New, @Log, null, @inBy
     COMMIT
 END
 
@@ -100,6 +109,10 @@ if @inCmd in ('APPROVE', 'REJECT') BEGIN
         -- the Library playbook can be put right and submitted again
         update {[SchemaName]}.Playbooks set IsReadOnly = 0 where PlaybooksID = @From
     END
+    set @Log = case when @inCmd = 'APPROVE' then concat(N'Version ', @Ver, N' published in the Store.')
+                    else concat(N'Version ', @Ver, N' rejected by the Store: it can be changed and submitted again.') end
+    exec {[SchemaName]}.Notes_Log 'Playbooks', @inPlaybookID, @Log, @inReason, @inBy
+    if @From is not null exec {[SchemaName]}.Notes_Log 'Playbooks', @From, @Log, @inReason, @inBy
     COMMIT
     set @New = @inPlaybookID
 END
@@ -123,6 +136,8 @@ if @inCmd = 'DOWNLOAD' BEGIN
     select top 1 @New = PlaybooksID from {[SchemaName]}.Playbooks where OrganisationsID = @Caller and StorePlaybooksID = @inPlaybookID
     and    LevelID = {[SchemaName]}.KW('PlaybookLevel', 'Library') order by ID desc
     exec {[SchemaName]}.Playbook_CopyTree @inFromID = @inPlaybookID, @inToID = @New, @inBy = @inBy
+    set @Log = concat(N'Version ', @Ver, N' downloaded from the Store', case when @inCustomise = 1 then N' as a customised copy.' else N' to configure.' end)
+    exec {[SchemaName]}.Notes_Log 'Playbooks', @New, @Log, null, @inBy
     COMMIT
 END
 
@@ -140,6 +155,11 @@ if @inCmd = 'NEWVERSION' BEGIN
     from   {[SchemaName]}.Playbooks where PlaybooksID = @inPlaybookID
     select top 1 @New = PlaybooksID from {[SchemaName]}.Playbooks where PreviousVersionID = @inPlaybookID and LevelID = {[SchemaName]}.KW('PlaybookLevel', 'Library') order by ID desc
     exec {[SchemaName]}.Playbook_CopyTree @inFromID = @inPlaybookID, @inToID = @New, @inBy = @inBy
+    declare @NewVer varchar(20) = case when @inMajor = 1 then concat(@Major + 1, '.0') else concat(@Major, '.', @Minor + 1) end
+    set @Log = concat(N'Version ', @NewVer, N' made from version ', @Ver, N'.')
+    exec {[SchemaName]}.Notes_Log 'Playbooks', @New, @Log, null, @inBy
+    set @Log = concat(N'New version ', @NewVer, N' made from it.')
+    exec {[SchemaName]}.Notes_Log 'Playbooks', @inPlaybookID, @Log, null, @inBy
     COMMIT
 END
 
@@ -156,6 +176,10 @@ if @inCmd = 'CREATEWORKBOOK' BEGIN
     from   {[SchemaName]}.Playbooks where PlaybooksID = @inPlaybookID
     select top 1 @New = PlaybooksID from {[SchemaName]}.Playbooks where SourcePlaybooksID = @inPlaybookID and LevelID = {[SchemaName]}.KW('PlaybookLevel', 'Workbook') order by ID desc
     exec {[SchemaName]}.Playbook_CopyTree @inFromID = @inPlaybookID, @inToID = @New, @inBy = @inBy
+    set @Log = concat(N'Workbook created from ', @Name, N' version ', @Ver, N'.')
+    exec {[SchemaName]}.Notes_Log 'Playbooks', @New, @Log, null, @inBy
+    set @Log = concat(N'Workbook "', (select Title from {[SchemaName]}.Playbooks where PlaybooksID = @New), N'" created from it.')
+    exec {[SchemaName]}.Notes_Log 'Playbooks', @inPlaybookID, @Log, null, @inBy
     COMMIT
 END
 
@@ -173,6 +197,8 @@ if @inCmd = 'MOVEWORKBOOK' BEGIN
     from   {[SchemaName]}.Playbooks w join {[SchemaName]}.Playbooks t on t.PlaybooksID = @inToPlaybookID
     where  w.PlaybooksID = @inPlaybookID
     exec {[SchemaName]}.Playbook_CopyTree @inFromID = @inToPlaybookID, @inToID = @inPlaybookID, @inBy = @inBy
+    set @Log = concat(N'Moved from version ', @Ver, N' to version ', (select concat(VersionMajor, '.', VersionMinor) from {[SchemaName]}.Playbooks where PlaybooksID = @inToPlaybookID), N'.')
+    exec {[SchemaName]}.Notes_Log 'Playbooks', @inPlaybookID, @Log, null, @inBy
     COMMIT
     set @New = @inPlaybookID
 END
@@ -182,6 +208,8 @@ if @inCmd = 'RETIRE' BEGIN
     update {[SchemaName]}.Playbooks set PublishStatusID = {[SchemaName]}.KW('PublishStatus', 'Retired'), IsReadOnly = 1,
            ReviewReason = coalesce(nullif(trim(@inReason), ''), ReviewReason), Modified = @Now, ModifiedBy = @inBy
     where  PlaybooksID = @inPlaybookID
+    set @Log = concat(N'Version ', @Ver, N' retired.')
+    exec {[SchemaName]}.Notes_Log 'Playbooks', @inPlaybookID, @Log, @inReason, @inBy
     set @New = @inPlaybookID
 END
 
