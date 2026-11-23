@@ -4,6 +4,7 @@
 @inject UserSession Session
 @inject NavigationManager Nav
 @inject LayoutState LayoutState
+@inject AceConnections Connections
 
 <MudThemeProvider Theme="AceTheme.Theme" />
 <MudPopoverProvider />
@@ -67,7 +68,7 @@ else
                     <NavMenu Role="@header.ActiveRole" AccessLevel="@header.AccessLevel" />
                     @* the CFGC brand, then the version, at the foot of the sidebar (level with the signed-in details in the footer) *@
                     <div class="ace-drawer-brand"><img src="images/cfgc-logo-full.png" alt="Cash for Growth Club" /></div>
-                    <div class="ace-drawer-version">@header.ProductName @AppInfo.Current.Version</div>
+                    <div class="ace-drawer-version">@header.ProductName @AppInfo.Current.Version@(Connections.EngineSchema is { } engine ? $" · {engine} engine" : "")</div>
                 </div>
             </MudDrawer>
         }
@@ -82,7 +83,7 @@ else
                 <span><strong>@header.SignedInUser</strong> · @header.SignedInOrganisation · @RoleName(header.SignedInRole)</span>
                 @if (LayoutState.Focus)
                 {
-                    <span class="ace-footer-version">@header.ProductName @AppInfo.Current.Version</span>
+                    <span class="ace-footer-version">@header.ProductName @AppInfo.Current.Version@(Connections.EngineSchema is { } engine2 ? $" · {engine2} engine (new)" : "")</span>
                 }
             </footer>
         </MudMainContent>

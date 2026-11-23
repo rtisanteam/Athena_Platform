@@ -1,0 +1,51 @@
+@page "/legacy/library"
+@inherits AcePage
+
+<PageTitle>Library · CFGC</PageTitle>
+
+<PageHeading Title="Library" Subtitle="Master playbooks you can download into your collection, customise and push into workbooks. Each shows who publishes it." />
+
+@if (Loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudTextField @bind-Value="search" Placeholder="Search the library" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                  Immediate="true" Clearable="true" Variant="Variant.Outlined" Class="mb-4 ace-search-wide" />
+    <MudGrid Spacing="3">
+        @foreach (var p in Visible)
+        {
+            <MudItem xs="12" md="6" lg="4">
+                <MudCard Elevation="0" Outlined="true" Class="ace-card-link ace-store-card" @onclick="@(() => Nav.NavigateTo($"/library/{p.PlaybooksID}"))">
+                    <MudCardContent>
+                        <div class="d-flex justify-space-between align-start gap-2">
+                            <div>
+                                <MudText Typo="Typo.subtitle1"><strong>@p.Name</strong></MudText>
+                                <MudText Typo="Typo.caption" Class="ace-muted">Published by @p.Publisher · version @p.Version · @p.Questions questions</MudText>
+                            </div>
+                            @if (p.MyCopyID is not null) { <MudChip T="string" Size="Size.Small" Color="Color.Success">In your collection</MudChip> }
+                            else if (p.IsMine) { <MudChip T="string" Size="Size.Small">Yours</MudChip> }
+                        </div>
+                        <MudText Typo="Typo.body2" Class="my-2">@(p.Summary ?? "No summary yet.")</MudText>
+                        <div class="d-flex justify-space-between align-center">
+                            <span class="ace-muted">@(p.StandardName is null ? "" : $"{p.StandardName} {p.StandardVersion}")</span>
+                            <span class="ace-price">@(p.IsFree ? "Free" : $"£{p.DownloadPrice:0.00}")</span>
+                        </div>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    private List<LibraryEntry> entries = [];
+    private string? search;
+
+    private IEnumerable<LibraryEntry> Visible => entries.Where(p => string.IsNullOrWhiteSpace(search)
+        || $"{p.Name} {p.Publisher} {p.Summary} {p.StandardName}".Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    protected override Task OnInitializedAsync() => LoadAsync(async () =>
+        entries = await Db.QueryAsync<LibraryEntry>("select * from {S}.Portal_Library where State = 'Published' or IsMine = 1 order by Name, Version desc"));
+}

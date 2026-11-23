@@ -29,7 +29,10 @@ public sealed class AceDb(AceConnections connections, UserSession session)
         RunAsync(async c => (await c.QueryAsync<T>(Proc(procedure), args, commandType: CommandType.StoredProcedure, commandTimeout: timeoutSeconds)).AsList());
 
     /// <summary>A user-defined table type in the session's schema, for a table-valued parameter.</summary>
-    public string TypeName(string name) => $"[{session.Schema}].[{name}]";
+    public string TypeName(string name) => $"[{Schema}].[{name}]";
+
+    /// <summary>The schema queries and procedures run in: the new engine's (Portal:EngineSchema) when set, else the session's.</summary>
+    private string Schema => connections.EngineSchema ?? session.Schema;
 
     /// <summary>Run a procedure in the session's schema, ignoring any rows it returns.</summary>
     public Task ProcAsync(string procedure, object? args = null) =>
@@ -58,6 +61,6 @@ public sealed class AceDb(AceConnections connections, UserSession session)
         }
     }
 
-    private string Sql(string sql) => sql.Replace("{S}", $"[{session.Schema}]");
-    private string Proc(string name) => $"[{session.Schema}].[{name}]";
+    private string Sql(string sql) => sql.Replace("{S}", $"[{Schema}]");
+    private string Proc(string name) => $"[{Schema}].[{name}]";
 }

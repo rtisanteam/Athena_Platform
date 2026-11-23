@@ -10,6 +10,10 @@ public sealed class PortalOptions
     /// <summary>Schema holding the organisation directory (Directory_Resolve). Standard clients live here too.</summary>
     public string DirectorySchema { get; set; } = "CFG";
 
+    /// <summary>The restructure (parallel run): the schema holding the new playbook engine (CFGC). Every query and procedure
+    /// the signed-in portal runs goes there; sign-in stays in the directory schema. Empty = the session's own schema.</summary>
+    public string? EngineSchema { get; set; }
+
     /// <summary>Development only: show the 2FA code on the sign-in page until email sending is built.</summary>
     public bool ShowTwoFactorCodeOnScreen { get; set; }
 }
@@ -21,12 +25,14 @@ public sealed partial class AceConnections
     public string Portal { get; }
     public string Worker { get; }
     public string DirectorySchema { get; }
+    public string? EngineSchema { get; }
 
     public AceConnections(IConfiguration config, IOptions<PortalOptions> options)
     {
         Portal = config.GetConnectionString("Portal") ?? throw new InvalidOperationException("ConnectionStrings:Portal is not set.");
         Worker = config.GetConnectionString("Worker") ?? Portal.Replace("CFGC Portal", "CFGC Worker");
         DirectorySchema = CheckSchema(options.Value.DirectorySchema);
+        EngineSchema = string.IsNullOrWhiteSpace(options.Value.EngineSchema) ? null : CheckSchema(options.Value.EngineSchema);
 
         if (!new SqlConnectionStringBuilder(Portal).ApplicationName.Equals("CFGC Portal", StringComparison.Ordinal))
             throw new InvalidOperationException("The Portal connection string must include Application Name=CFGC Portal.");

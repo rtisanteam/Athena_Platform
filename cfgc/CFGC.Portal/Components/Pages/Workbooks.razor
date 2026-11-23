@@ -1,21 +1,32 @@
 @page "/workbooks"
+@* The organisation's workbooks: playbooks in use (Portal_Playbooks, Level Workbook). *@
 @inherits AcePage
 
 <PageTitle>Workbooks · CFGC</PageTitle>
-
-<PageHeading Title="Workbooks" Subtitle="@($"Where the work happens: playbooks pushed into use for {Session.Current?.Organisation}")">
-    <Actions>
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.LibraryBooks" Href="/collections">Collection</MudButton>
-    </Actions>
+<PageHeading Title="Workbooks" Subtitle="@($"{Session.Current?.Organisation}'s playbooks in use. Create one from a playbook in your Library.")">
+    <Actions><MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.LocalLibrary" Href="/library">Go to your Library</MudButton></Actions>
 </PageHeading>
 
-<MudPaper Outlined="true" Class="pa-2">
-    <WorkbookGrid Items="workbooks" Loading="Loading" />
-</MudPaper>
+@if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else
+{
+    <SectionHeader Title="Your workbooks" Class="cfg-first"
+                   Caption="Each workbook keeps the playbook version it was created with. One nobody has started yet can move to a newer version." />
+    <PlaybookTable Rows="rows" Mode="Workbook" CanEdit="CanEdit" Changed="ChangedAsync" Empty="No workbooks yet. Open your Library and choose Create workbook." />
+}
 
 @code {
-    private List<WorkbookV2Row> workbooks = [];
+    private List<PbPlaybook> rows = [];
+    private bool CanEdit => Session.IsOrgAdmin && Session.CanEdit;
 
-    protected override Task OnInitializedAsync() => LoadAsync(async () =>
-        workbooks = await Db.QueryAsync<WorkbookV2Row>("select * from {S}.Portal_Workbooks_V2 order by IsLive desc, StartDate desc"));
+    protected override Task OnInitializedAsync() => LoadAsync(ReadAsync);
+
+    private async Task ReadAsync() =>
+        rows = await Db.QueryAsync<PbPlaybook>("select * from {S}.Portal_Playbooks where Level = 'Workbook' and IsMine = 1 order by Created desc");
+
+    private async Task ChangedAsync(string? newId)
+    {
+        if (newId is not null) { Nav.NavigateTo($"/playbook/{newId}"); return; }
+        await TryAsync(ReadAsync);
+    }
 }

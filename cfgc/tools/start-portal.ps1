@@ -11,7 +11,9 @@
 #>
 param(
   [string]$Folder = (Join-Path $env:USERPROFILE 'CFGC\Portal'),
-  [int]$Port      = 5232
+  [int]$Port      = 5232,
+  [string]$EngineSchema,                 # the restructure: run against the new engine's schema (e.g. CFGC); empty = as before
+  [switch]$NoWorker                      # leave the task queue to the main portal (a second portal must not run it too)
 )
 $ErrorActionPreference = 'Stop'
 $logs     = Join-Path $Folder 'logs'
@@ -38,7 +40,8 @@ try {
   $log = Join-Path $logs ("portal_{0:yyyyMMdd}.log" -f (Get-Date))
   $env:ASPNETCORE_ENVIRONMENT = 'Development'      # user secrets hold the connection strings on this machine
   $env:ASPNETCORE_URLS        = "http://localhost:$Port"
-  $env:Worker__Enabled        = 'true'         # the always-on copy runs the task queue (development previews do not)
+  $env:Worker__Enabled        = $(if ($NoWorker) { 'false' } else { 'true' })   # the always-on copy runs the task queue (a second portal leaves it to the first)
+  if ($EngineSchema) { $env:Portal__EngineSchema = $EngineSchema } else { Remove-Item Env:Portal__EngineSchema -ErrorAction SilentlyContinue }
   $p = Start-Process -FilePath 'dotnet' -ArgumentList "`"$dll`"" -WorkingDirectory $Folder -WindowStyle Hidden -PassThru `
                      -RedirectStandardOutput $log -RedirectStandardError "$log.err"
   Note "Started, process $($p.Id) (output in $log)."

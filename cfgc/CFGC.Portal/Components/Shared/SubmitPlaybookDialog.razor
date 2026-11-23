@@ -1,0 +1,56 @@
+@* Submits a Library playbook to the Store (Playbook_Manage SUBMIT): what downloaders may do with it, and its price. *@
+@inject AceDb Db
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent><MudText Typo="Typo.h6">Submit to the Store</MudText></TitleContent>
+    <DialogContent>
+        <MudText Class="mb-3">
+            <strong>@Name</strong> version @Version goes to the Store for review. Until it is reviewed it cannot be changed here;
+            if it is rejected you can change it and submit it again.
+        </MudText>
+        <MudText Typo="Typo.subtitle2" Class="mb-1">What may organisations that download it do?</MudText>
+        <MudRadioGroup T="string" @bind-Value="type">
+            <MudRadio T="string" Value="@("Configure")" Dense="true">
+                <strong>Configure only</strong> <span class="ace-muted">include or exclude its questions, put their own people into its groups, set values such as band limits; it stays in step with your updates</span>
+            </MudRadio>
+            <MudRadio T="string" Value="@("Customise")" Dense="true">
+                <strong>Customise allowed</strong> <span class="ace-muted">they may also take their own copy and change everything (no updates from you to that copy)</span>
+            </MudRadio>
+            <MudRadio T="string" Value="@("ComingSoon")" Dense="true">
+                <strong>Coming soon</strong> <span class="ace-muted">shown in the Store as a trailer; not downloadable yet</span>
+            </MudRadio>
+        </MudRadioGroup>
+        <MudNumericField T="decimal" @bind-Value="price" Label="Download price (GBP)" Variant="Variant.Outlined" Min="0m" Format="0.00" Class="mt-3" Style="max-width:220px" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()" Disabled="saving">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SubmitAsync" Disabled="saving">@(saving ? "Submitting…" : "Submit")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter] public string PlaybookID { get; set; } = "";
+    [Parameter] public string? Name { get; set; }
+    [Parameter] public string? Version { get; set; }
+    [Parameter] public decimal Price { get; set; }
+
+    private string type = "Configure";
+    private decimal price;
+    private bool saving;
+
+    protected override void OnInitialized() => price = Price;
+
+    private async Task SubmitAsync()
+    {
+        saving = true;
+        try
+        {
+            await Db.ProcAsync<PbPlaybook>("Playbook_Manage", new { inCmd = "SUBMIT", inPlaybookID = PlaybookID, inType = type, inPrice = price });
+            Dialog.Close(DialogResult.Ok(true));
+        }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
+        saving = false;
+    }
+}

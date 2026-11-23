@@ -8,7 +8,9 @@
 #>
 param(
   [string]$Folder = (Join-Path $env:USERPROFILE 'CFGC\Portal'),
-  [int]$Port      = 5232
+  [int]$Port      = 5232,
+  [string]$EngineSchema,                 # the restructure: run against the new engine's schema (e.g. CFGC); empty = as before
+  [switch]$NoWorker                      # leave the task queue to the main portal (a second portal must not run it too)
 )
 $ErrorActionPreference = 'Stop'
 $project = Join-Path $PSScriptRoot '..\CFGC.Portal\CFGC.Portal.csproj'
@@ -28,4 +30,4 @@ if ($ids) { Start-Sleep -Seconds 2 }       # let Windows release the files
 dotnet publish $project -c Release -o $Folder --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
 
-& (Join-Path $PSScriptRoot 'start-portal.ps1') -Folder $Folder -Port $Port
+& (Join-Path $PSScriptRoot 'start-portal.ps1') -Folder $Folder -Port $Port -EngineSchema $EngineSchema -NoWorker:$NoWorker

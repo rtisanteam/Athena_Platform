@@ -13,6 +13,9 @@
         "Scheduled" or "Superseded" or "Private" => Color.Default,
         "Complete" or "Done" or "Paid" or "Free" or "Published" or "Active" or "Loaded" => Color.Success,
         "Rejected" => Color.Error,
+        "Configured" or "Customised" => Color.Success,
+        "Submitted" or "Not started" => Color.Info,
+        "Draft" or "On hold" => Color.Warning,
         "Needs mapping" or "Imported" => Color.Warning,
         "Checked" => Color.Info,
         _ => Color.Default

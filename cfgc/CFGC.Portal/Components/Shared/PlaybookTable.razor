@@ -1,0 +1,62 @@
+@* A list of playbooks (Library, Store or Workbooks). The standard: the status, then what to do, then what the row is.
+   Clicking a row opens the playbook. *@
+@inject NavigationManager Nav
+
+<div class="cfg-scroll-x"><MudSimpleTable Dense="true" Bordered="true" Hover="true">
+    <thead>
+        <tr>
+            <th style="width:120px">Status</th>
+            <th>@(CanEdit ? "Actions" : "")</th>
+            <th>@(Mode == "Workbook" ? "Workbook" : "Playbook")</th>
+            <th style="width:70px">Version</th>
+            @if (Mode == "Store") { <th>Publisher</th><th>Use</th><th class="text-right">Price</th><th>Published</th> }
+            @if (Mode == "Library") { <th>From</th><th>Use</th><th class="text-right">Questions</th><th class="text-right">Rules</th><th>Updated</th> }
+            @if (Mode == "Workbook") { <th>Playbook</th><th>Due</th><th>Created</th> }
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var p in Rows)
+        {
+            <tr class="ace-row-link @(p.Status is "Retired" or "Superseded" ? "ace-muted" : "")" @onclick="@(() => Nav.NavigateTo($"/playbook/{p.PlaybooksID}"))">
+                <td><StateChip State="@p.Status" /></td>
+                <td><PlaybookActions P="p" CanEdit="CanEdit" Changed="Changed" /></td>
+                <td>
+                    <strong>@(Mode == "Workbook" ? p.DisplayName : p.ShortName)</strong>
+                    @if (Mode == "Store" && !string.IsNullOrEmpty(p.Summary)) { <div class="ace-muted" style="font-size:12px">@p.Summary</div> }
+                    @if (p.Status == "Rejected" && !string.IsNullOrEmpty(p.ReviewReason)) { <div class="ace-text-red" style="font-size:12px">Rejected: @p.ReviewReason</div> }
+                </td>
+                <td>@p.Version</td>
+                @if (Mode == "Store")
+                {
+                    <td>@p.Publisher</td>
+                    <td>@p.TypeText</td>
+                    <td class="text-right">@(p.Price == 0 ? "Free" : $"{p.Currency} {p.Price:0.00}")</td>
+                    <td>@(p.PublishedDate?.ToString("d MMM yyyy") ?? (p.SubmittedDate is { } s ? $"submitted {s:d MMM yyyy}" : ""))</td>
+                }
+                @if (Mode == "Library")
+                {
+                    <td>@(p.StorePlaybooksID is null ? "Your own" : $"Store · {p.Publisher}")</td>
+                    <td>@(p.StorePlaybooksID is null ? p.TypeText : p.IsCustomised ? "Customised copy" : "Configure only")</td>
+                    <td class="text-right">@p.Questions</td>
+                    <td class="text-right">@p.Rules</td>
+                    <td class="ace-muted">@((p.Created)?.ToString("d MMM yyyy"))</td>
+                }
+                @if (Mode == "Workbook")
+                {
+                    <td>@p.ShortName</td>
+                    <td>@p.DueDate?.ToString("d MMM yyyy")</td>
+                    <td class="ace-muted">@p.Created?.ToString("d MMM yyyy")</td>
+                }
+            </tr>
+        }
+        @if (!Rows.Any()) { <tr><td colspan="9" class="ace-muted">@Empty</td></tr> }
+    </tbody>
+</MudSimpleTable></div>
+
+@code {
+    [Parameter, EditorRequired] public IEnumerable<PbPlaybook> Rows { get; set; } = [];
+    [Parameter] public string Mode { get; set; } = "Library";      // Library | Store | Workbook
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public string Empty { get; set; } = "Nothing here yet.";
+    [Parameter] public EventCallback<string?> Changed { get; set; }
+}
