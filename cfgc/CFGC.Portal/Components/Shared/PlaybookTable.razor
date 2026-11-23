@@ -6,7 +6,7 @@
     <thead>
         <tr>
             <th style="width:120px">Status</th>
-            <th style="width:190px">Actions</th>
+            <th style="width:200px">Actions</th>
             <th>@(Mode == "Workbook" ? "Workbook" : "Playbook")</th>
             <th style="width:70px">Version</th>
             @if (Mode == "Store") { <th>Publisher</th><th>Use</th><th class="text-right">Price</th><th>Published</th> }
@@ -19,7 +19,7 @@
         {
             <tr class="ace-row-link @(p.Status is "Retired" or "Superseded" ? "ace-muted" : "")" @onclick="@(() => Nav.NavigateTo($"/playbook/{p.PlaybooksID}"))">
                 <td><StateChip State="@p.Status" /></td>
-                <td><PlaybookActions P="p" CanEdit="CanEdit" Changed="Changed" Stacked="true" /></td>
+                <td><PlaybookActions P="p" CanEdit="CanEdit" Changed="Changed" /></td>
                 <td>
                     <strong>@(Mode == "Workbook" ? p.DisplayName : p.ShortName)</strong>
                     @if (Mode == "Store" && !string.IsNullOrEmpty(p.Summary)) { <div class="ace-muted" style="font-size:12px">@p.Summary</div> }

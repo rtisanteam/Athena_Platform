@@ -1,6 +1,7 @@
-@* The actions on a playbook (Playbook_Manage), shown in the Library, Store and Workbooks lists and on a playbook's page.
-   Select (open it to work on it) comes first, in green; the rest are for organisation administrators only, and each asks
-   for confirmation (a dialog) before anything is done. Which appear depends on where the playbook is and its status:
+@* The actions on a playbook (Playbook_Manage), shown in the Library, Store and Workbooks lists and on a playbook's page:
+   Select (open it to work on it, green), then an Actions dropdown holding the rest, so a row stays quiet. The dropdown
+   is for organisation administrators only, appears only when something can be done, and every item asks for
+   confirmation (a dialog) before anything is done. Which items appear depends on where the playbook is and its status:
      Library:  Create workbook · Submit to the Store (own, Draft or Rejected) · New version (own, read-only) · Retire
      Store:    Download (Published, not Coming soon, not already in the Library) · Approve / Reject (the Store's own organisation)
      Workbook: Move to the newer version (not started yet) *@
@@ -9,56 +10,25 @@
 @inject IDialogService DialogService
 @inject NavigationManager Nav
 
-<div class="@(Stacked ? "cfg-actions-stack" : "d-flex gap-1 flex-wrap align-center")" @onclick:stopPropagation="true">
+<div class="d-flex gap-1 align-center flex-nowrap" @onclick:stopPropagation="true">
     @if (ShowSelect)
     {
         <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.OpenInNew"
                    Href="@($"/playbook/{P.PlaybooksID}")">Select</MudButton>
     }
-    @if (CanAct)
+    @if (Items.Count > 0)
     {
-        @if (P.Level == "Library")
-        {
-            @if (P.PlaybookType != "ComingSoon" && P.Status != "Retired")
+        <MudMenu Label="Actions" Size="Size.Small" Variant="Variant.Outlined" EndIcon="@Icons.Material.Filled.ArrowDropDown" Disabled="busy" Dense="true"
+                 AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
+            @foreach (var item in Items)
             {
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.PostAdd" Disabled="busy" OnClick="CreateWorkbookAsync">Create workbook</MudButton>
+                <MudMenuItem Icon="@item.Icon" IconColor="@item.Color" OnClick="item.Run">@item.Text</MudMenuItem>
             }
-            @if (P.IsMine && P.Status is "Draft" or "Rejected" && (P.StorePlaybooksID is null || P.IsCustomised))
-            {
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Storefront" Disabled="busy" OnClick="SubmitAsync">Submit to the Store</MudButton>
-            }
-            @if (P.IsMine && P.IsReadOnly && P.Status is "Submitted" or "Published")
-            {
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ContentCopy" Disabled="busy" OnClick="NewVersionAsync">New version</MudButton>
-            }
-            @if (P.Status is not ("Retired" or "Submitted"))
-            {
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Archive" Disabled="busy" OnClick="RetireAsync">Retire</MudButton>
-            }
-        }
-        else if (P.Level == "Store")
-        {
-            @if (P.IsStoreOwner && P.PublishStatus == "Submitted")
-            {
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success" StartIcon="@Icons.Material.Filled.Check" Disabled="busy" OnClick="ApproveAsync">Approve</MudButton>
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Close" Disabled="busy" OnClick="RejectAsync">Reject</MudButton>
-            }
-            else if (P.PublishStatus == "Published" && P.PlaybookType != "ComingSoon")
-            {
-                @if (P.InMyLibrary)
-                {
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Success" Icon="@Icons.Material.Filled.LibraryAddCheck">In your Library</MudChip>
-                }
-                else
-                {
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Download" Disabled="busy" OnClick="DownloadAsync">Download</MudButton>
-                }
-            }
-        }
-        else if (P.Level == "Workbook" && P.NewerVersionID is not null)
-        {
-            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Upgrade" Disabled="busy" OnClick="MoveAsync">Move to newer version</MudButton>
-        }
+        </MudMenu>
+    }
+    else if (CanAct && P.Level == "Store" && P.InMyLibrary && P.PublishStatus == "Published")
+    {
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Success" Icon="@Icons.Material.Filled.LibraryAddCheck">In your Library</MudChip>
     }
     @if (busy) { <MudProgressCircular Indeterminate="true" Size="Size.Small" /> }
 </div>
@@ -71,11 +41,45 @@
     [Parameter] public bool CanEdit { get; set; }
     /// <summary>Select (open the playbook to work on it): shown in the lists, not on the playbook's own page.</summary>
     [Parameter] public bool ShowSelect { get; set; } = true;
-    /// <summary>One button under another, all the same width (the lists), rather than side by side (the page heading).</summary>
-    [Parameter] public bool Stacked { get; set; }
 
     private bool busy;
     private bool CanAct => CanEdit;
+
+    private sealed record ActionItem(string Text, string Icon, Color Color, Func<Task> Run);
+
+    /// <summary>What the Actions dropdown offers for this playbook, in order.</summary>
+    private List<ActionItem> Items
+    {
+        get
+        {
+            List<ActionItem> list = [];
+            if (!CanAct) return list;
+            if (P.Level == "Library")
+            {
+                if (P.PlaybookType != "ComingSoon" && P.Status != "Retired")
+                    list.Add(new("Create workbook", Icons.Material.Filled.PostAdd, Color.Primary, CreateWorkbookAsync));
+                if (P.IsMine && P.Status is "Draft" or "Rejected" && (P.StorePlaybooksID is null || P.IsCustomised))
+                    list.Add(new("Submit to the Store", Icons.Material.Filled.Storefront, Color.Primary, SubmitAsync));
+                if (P.IsMine && P.IsReadOnly && P.Status is "Submitted" or "Published")
+                    list.Add(new("New version", Icons.Material.Filled.ContentCopy, Color.Primary, NewVersionAsync));
+                if (P.Status is not ("Retired" or "Submitted"))
+                    list.Add(new("Retire", Icons.Material.Outlined.Archive, Color.Error, RetireAsync));
+            }
+            else if (P.Level == "Store")
+            {
+                if (P.IsStoreOwner && P.PublishStatus == "Submitted")
+                {
+                    list.Add(new("Approve and publish", Icons.Material.Filled.Check, Color.Success, ApproveAsync));
+                    list.Add(new("Reject", Icons.Material.Filled.Close, Color.Error, RejectAsync));
+                }
+                else if (P.PublishStatus == "Published" && P.PlaybookType != "ComingSoon" && !P.InMyLibrary)
+                    list.Add(new("Download to your Library", Icons.Material.Filled.Download, Color.Primary, DownloadAsync));
+            }
+            else if (P.Level == "Workbook" && P.NewerVersionID is not null)
+                list.Add(new("Move to the newer version", Icons.Material.Filled.Upgrade, Color.Primary, MoveAsync));
+            return list;
+        }
+    }
 
     private async Task<bool> RunAsync(object args, string done, bool openResult = false)
     {
