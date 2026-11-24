@@ -1,4 +1,4 @@
--- Code: Procedure  Playbook_Edit  v2.1  Changes to a playbook's content: include or exclude its rules (with what depends on them); notes
+-- Code: Procedure  Playbook_Edit  v2.2  Changes to a playbook's content: include or exclude its rules (with what depends on them); notes
 CREATE OR ALTER PROCEDURE {[SchemaName]}.Playbook_Edit (
         @inCmd              varchar(20),            -- RULEDEPENDANTS | RULEEXCLUDE | RULEINCLUDE | NOTE
         @inPlaybookID       nvarchar(20),
@@ -21,6 +21,7 @@ as
 --[          playbook listing them, with the reason (the Notes_Log format).
 --[1.0              24/11/26    Rab / Claude    Initial release (the CFGC restructure): rules
 --[2.1              24/11/26    Rab / Claude    every change logged in the notes history; NOTE
+--[2.2              24/11/26    Rab / Claude    a Must have rule (IsMandatory) can never be excluded
 set nocount on
 set xact_abort on
 declare @Org nvarchar(20), @Level varchar(20), @ReadOnly bit, @Started datetime, @Now datetime = getdate(), @Msg nvarchar(2000)
@@ -89,6 +90,14 @@ declare @Changed table (Playbooks_RulesID nvarchar(20), RuleKey varchar(40), Nam
 BEGIN TRY
 if @inCmd = 'RULEEXCLUDE' BEGIN
     if nullif(trim(@inReason), '') is null throw 50000, N'Give the reason it is excluded.', 1
+    if exists (select 1 from {[SchemaName]}.Playbooks_Rules where PlaybooksID = @inPlaybookID and RuleKey = @inRuleKey and isnull(IsMandatory, 0) = 1)
+        throw 50000, N'This is a Must have field: it can never be excluded.', 1
+    select @Msg = string_agg(cast(r.Name as nvarchar(max)), ', ') within group (order by r.RuleOrder)
+    from   @Down d join {[SchemaName]}.Playbooks_Rules r on r.PlaybooksID = @inPlaybookID and r.RuleKey = d.RuleKey and r.IsMandatory = 1
+    if @Msg is not null BEGIN
+        set @Msg = concat(N'Must have rules use it, so it cannot be excluded: ', @Msg, N'.')
+        ;throw 50000, @Msg, 1
+    END
     select @Msg = string_agg(cast(r.Name as nvarchar(max)), ', ') within group (order by r.RuleOrder)
     from   @Down d join {[SchemaName]}.Playbooks_Rules r on r.PlaybooksID = @inPlaybookID and r.RuleKey = d.RuleKey and r.IsIncluded = 1
     if @Msg is not null and @inWithDependants = 0 BEGIN
@@ -121,7 +130,7 @@ if @inCmd = 'RULEINCLUDE' BEGIN
 END
 
 -- the notes history: an entry on each rule changed, and one on the playbook listing them (the Notes_Log format)
-declare @Header nvarchar(300) = {[SchemaName]}.Notes_Header(@inBy), @Main nvarchar(200), @Others nvarchar(max), @Count int,
+declare @Header nvarchar(400) = {[SchemaName]}.Notes_Header(@inBy), @Main nvarchar(200), @Others nvarchar(max), @Count int,
         @Note nvarchar(2000) = nullif(trim(@inReason), '')
 select @Main = concat(RuleKey, N' ', Name) from @Changed where RuleKey = @inRuleKey
 select @Others = string_agg(cast(concat(RuleKey, N' ', Name) as nvarchar(max)), N', ') within group (order by RuleOrder), @Count = count(*)

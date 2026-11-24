@@ -10,6 +10,7 @@
 @if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
 else
 {
+    <ScreenInstructions ScreenKey="Workbooks" ScreenName="Workbooks" />
     <SectionHeader Title="Your workbooks" Class="cfg-first"
                    Caption="Each workbook keeps the playbook version it was created with. One nobody has started yet can move to a newer version." />
     <PlaybookTable Rows="rows" Mode="Workbook" CanEdit="CanEdit" Changed="ChangedAsync" Empty="No workbooks yet. Open your Library and choose Create workbook." />

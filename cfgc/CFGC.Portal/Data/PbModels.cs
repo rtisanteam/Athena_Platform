@@ -123,6 +123,7 @@ public sealed class PbRule
     public string? RiskLevel { get; set; }
     public string? Message { get; set; }
     public bool IsIncluded { get; set; }
+    public bool IsMandatory { get; set; }              // Must have: can never be excluded
     public string? ExclusionReason { get; set; }
     public string? ChangedInVersion { get; set; }
     public string? Notes_History { get; set; }
@@ -170,4 +171,18 @@ public sealed class PbRuleLink
     public string? Name { get; set; }
     public string? Kind { get; set; }
     public bool IsIncluded { get; set; }
+}
+
+/// <summary>A screen's instructions (Screen_Instructions): what you are looking at, and what you can do.</summary>
+public sealed class ScreenInstructionRow
+{
+    public string Screen_InstructionsID { get; set; } = "";
+    public string ScreenKey { get; set; } = "";
+    public string? ScreenName { get; set; }
+    public string? LookingAt { get; set; }
+    public string? WhatYouCanDo { get; set; }
+    public bool IsShown { get; set; } = true;
+    public string? Notes_History { get; set; }
+    public DateTime? Modified { get; set; }
+    public string? ModifiedBy { get; set; }
 }

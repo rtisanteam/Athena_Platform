@@ -1,4 +1,4 @@
--- Code: View  Playbooks_Rules_View  v1.1  A playbook's rules as people read them: kinds by name, formulas and lines with field names
+-- Code: View  Playbooks_Rules_View  v1.2  A playbook's rules as people read them: kinds by name, formulas and lines with field names
 CREATE OR ALTER VIEW {[SchemaName]}.Playbooks_Rules_View AS
 SELECT r.Playbooks_RulesID, r.PlaybooksID, Upload = d.Prompt, r.RuleOrder, r.RuleKey,
        Kind = {[SchemaName]}.KWName(r.RuleKindID), r.Name, r.Description, r.SourceRef,
@@ -20,6 +20,6 @@ SELECT r.Playbooks_RulesID, r.PlaybooksID, Upload = d.Prompt, r.RuleOrder, r.Rul
                 LEFT JOIN {[SchemaName]}.Keywords kd ON kd.KeywordsID = l.OperatorID
                 WHERE l.Playbooks_RulesID = r.Playbooks_RulesID),
        Action = {[SchemaName]}.KWName(r.ActionID), r.Score, RiskLevel = {[SchemaName]}.KWName(r.RiskLevelID), r.Message,
-       r.IsIncluded, r.ExclusionReason, r.ChangedInVersion, r.Notes_History
+       r.IsIncluded, IsMandatory = cast(isnull(r.IsMandatory, 0) as bit), r.ExclusionReason, r.ChangedInVersion, r.Notes_History
 FROM   {[SchemaName]}.Playbooks_Rules r
 JOIN   {[SchemaName]}.Playbooks_AnswerData d ON d.Playbooks_AnswerDataID = r.Playbooks_AnswerDataID;

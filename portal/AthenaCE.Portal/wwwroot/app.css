@@ -275,7 +275,7 @@ html, body {
 .cfg-section-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-bottom: 6px;
                     border-bottom: 2px solid var(--mud-palette-primary); }
 .cfg-section-title { font-size: 1.25rem; font-weight: 700; color: var(--mud-palette-primary); line-height: 1.3; }
-.cfg-section-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.cfg-section-actions { margin-left: 16px; /* next to the title, on the left (read left to right) */ display: flex; align-items: center; gap: 8px; }
 .cfg-section-caption { margin-top: 6px; font-size: 0.8rem; color: var(--mud-palette-text-secondary); }
 .cfg-subhead { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; padding-bottom: 3px;
                font-size: 0.95rem; font-weight: 600; border-bottom: 1px solid var(--mud-palette-lines-default); }

@@ -1,4 +1,4 @@
--- Code: Procedure  Playbook_CopyTree  v1.0  Internal: copies a playbook's content (questions, answers, answer data, rules, rule lines) into another playbook
+-- Code: Procedure  Playbook_CopyTree  v1.1  Internal: copies a playbook's content (questions, answers, answer data, rules, rule lines) into another playbook
 CREATE OR ALTER PROCEDURE {[SchemaName]}.Playbook_CopyTree (
         @inFromID       nvarchar(20),           -- the playbook copied
         @inToID         nvarchar(20),           -- the playbook it goes into (its own row made by the caller; any content it has is replaced)
@@ -51,10 +51,10 @@ where  d.PlaybooksID = @inFromID order by d.DataOrder, d.ID
 
 insert into {[SchemaName]}.Playbooks_Rules (StatusID, OrganisationsID, PlaybooksID, Playbooks_AnswerDataID, RuleKey, RuleOrder, RuleKindID, Name,
        Description, SourceRef, RequirementID, AllowEmpty, Aliases, ResultTypeID, MaxLength, ModeID, Expression, KeyFields, ActionID, Score,
-       RiskLevelID, Message, IsIncluded, ExclusionReason, ChangedInVersion, Notes, Created, CreatedBy)
+       RiskLevelID, Message, IsIncluded, IsMandatory, ExclusionReason, ChangedInVersion, Notes, Created, CreatedBy)
 select @Active, @Org, @inToID, nd.Playbooks_AnswerDataID, r.RuleKey, r.RuleOrder, r.RuleKindID, r.Name, r.Description, r.SourceRef, r.RequirementID,
        r.AllowEmpty, r.Aliases, r.ResultTypeID, r.MaxLength, r.ModeID, r.Expression, r.KeyFields, r.ActionID, r.Score, r.RiskLevelID, r.Message,
-       r.IsIncluded, r.ExclusionReason, r.ChangedInVersion, r.Notes, @Now, @inBy
+       r.IsIncluded, r.IsMandatory, r.ExclusionReason, r.ChangedInVersion, r.Notes, @Now, @inBy
 from   {[SchemaName]}.Playbooks_Rules r
 join   {[SchemaName]}.Playbooks_AnswerData od on od.Playbooks_AnswerDataID = r.Playbooks_AnswerDataID
 join   {[SchemaName]}.Playbooks_AnswerData nd on nd.PlaybooksID = @inToID and nd.DataKey = od.DataKey

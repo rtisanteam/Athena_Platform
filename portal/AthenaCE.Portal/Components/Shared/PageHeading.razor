@@ -1,21 +1,19 @@
+@* A page's heading: where it is (breadcrumbs), its title and subtitle, then its actions underneath on the left,
+   so they are read in order, left to right (the standard, 24 Nov 2026). *@
 <div class="ace-heading">
     @if (Crumbs is { Count: > 0 })
     {
         <MudBreadcrumbs Items="Crumbs" Class="ace-crumbs" />
     }
-    <div class="d-flex align-center justify-space-between flex-wrap gap-2">
-        <div>
-            <h1 class="ace-title">@Title</h1>
-            @if (!string.IsNullOrEmpty(Subtitle))
-            {
-                <div class="ace-subtitle">@Subtitle</div>
-            }
-        </div>
-        @if (Actions is not null)
-        {
-            <div class="d-flex gap-2 flex-wrap">@Actions</div>
-        }
-    </div>
+    <h1 class="ace-title">@Title</h1>
+    @if (!string.IsNullOrEmpty(Subtitle))
+    {
+        <div class="ace-subtitle">@Subtitle</div>
+    }
+    @if (Actions is not null)
+    {
+        <div class="d-flex gap-2 flex-wrap align-center mt-2">@Actions</div>
+    }
 </div>
 
 @code {

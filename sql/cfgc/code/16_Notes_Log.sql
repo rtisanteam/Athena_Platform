@@ -17,7 +17,7 @@ as
 --[          Internal: called by procedures that have already checked who may make the change.
 --[1.0              24/11/26    Rab / Claude    Initial release
 set nocount on
-declare @Key sysname = @inTable + 'ID', @sql nvarchar(max), @Header nvarchar(300) = {[SchemaName]}.Notes_Header(@inBy)
+declare @Key sysname = @inTable + 'ID', @sql nvarchar(max), @Header nvarchar(400) = {[SchemaName]}.Notes_Header(@inBy)
 if object_id('{[SchemaName]}.' + quotename(@inTable)) is null or col_length('{[SchemaName]}.' + quotename(@inTable), 'Notes_History') is null
    or col_length('{[SchemaName]}.' + quotename(@inTable), @Key) is null
 BEGIN raiserror('Notes cannot be kept on %s records.', 16, 1, @inTable); return 1; END
@@ -32,5 +32,5 @@ set @sql = N'update {[SchemaName]}.' + quotename(@inTable) + N'
                                nchar(10), replicate(N''-'', 40), nchar(10), Notes_History),
         Notes = null
     where ' + quotename(@Key) + N' = @ID'
-exec sp_executesql @sql, N'@ID nvarchar(20), @Header nvarchar(300), @Text nvarchar(2000), @Note nvarchar(2000)', @inID, @Header, @inText, @inNote
+exec sp_executesql @sql, N'@ID nvarchar(20), @Header nvarchar(400), @Text nvarchar(2000), @Note nvarchar(2000)', @inID, @Header, @inText, @inNote
 return 0

@@ -1,4 +1,4 @@
--- Table: Playbooks_Rules  v2.0  Under an upload: the fields the file holds, the checks, calculations, bands and score
+-- Table: Playbooks_Rules  v2.1  Under an upload: the fields the file holds, the checks, calculations, bands and score
 CREATE TABLE {[SchemaName]}.{@TableName} (
 {@KeyColumns}
     [PlaybooksID] nvarchar(20) NOT NULL,
@@ -22,6 +22,7 @@ CREATE TABLE {[SchemaName]}.{@TableName} (
     [RiskLevelID] nvarchar(20) NULL,                    -- Check: RiskLevel of a row failing it
     [Message] nvarchar(500) NULL,                       -- Check: what the row shows
     [IsIncluded] bit NOT NULL DEFAULT (1),              -- included or excluded (in a Library, or a workbook not started yet)
+    [IsMandatory] bit NOT NULL DEFAULT (0),             -- Must have in the scope document: it can never be excluded
     [ExclusionReason] nvarchar(500) NULL,
     [ChangedInVersion] varchar(10) NULL,
 {@AuditColumns}

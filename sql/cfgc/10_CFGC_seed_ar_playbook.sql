@@ -147,6 +147,8 @@ SELECT @Active, @Org, @P, @D, r.K, r.Ord, CFGC.KW('RuleKind', r.Kind), r.Name, r
        CFGC.KW('ResultType', r.RType), r.MaxLen, CFGC.KW('RuleMode', r.Mode), r.Expr, CFGC.KW('RuleAction', r.Act), r.Score, CFGC.KW('RiskLevel', r.Risk), r.Msg,
        '1.0', @Now, @By
 FROM   @R r ORDER BY r.Ord;
+-- the fields the scope document calls Must have (DC1-DC8): they can never be excluded
+UPDATE CFGC.Playbooks_Rules SET IsMandatory = 1 WHERE PlaybooksID = @P AND RuleKey IN ('INVNO', 'CUSTNAME', 'CUSTID', 'INVVAL', 'INVDATE', 'DUEDATE', 'PAYDATE', 'PAIDVAL');
 
 ---------------------------------------------------------------------------------------------- the simple rules' lines
 DECLARE @L TABLE (K varchar(40), Ord int, FieldRef varchar(60), Op varchar(20), V1 nvarchar(500), V2 nvarchar(500), ValueRef varchar(60), Label nvarchar(100), Score decimal(8,2), Risk varchar(20));
