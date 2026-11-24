@@ -107,8 +107,27 @@ New on the restructured tables (the old engine had `Workbooks_Assignments`; the 
 | Addition | Purpose |
 |---|---|
 | **Assigned user** (+ assigned by, date) on a workbook | Whose workbook it is. A Subscriber sees only workbooks assigned to them |
-| **Parent workbook** + the step that called it | Links a tool run back to the course step that asked for it |
+| **Workbook links** (a small table) | Records that a course step uses a tool workbook (see below) |
 | **Entitlement used** | Which bundle or subscription the run counted against |
+
+**Assignment is for every product.** The field sits on the shared `Playbooks` table, so CFGC and Athena-CE get it too.
+There it is optional: for example, a Cyber Essentials workbook assigned to the person responsible for it. The
+question-level RACI groups stay as they are.
+
+**Workbook links: how a course gets to see a tool's results.** Each link records:
+- the course workbook and the step;
+- the tool workbook;
+- **how** it was linked: *Created by the course*, or *Reused by the learner* (they chose "Use your result from 18 Nov");
+- who linked it, and when. It is also logged in Notes.
+
+The rules:
+- **A course can see a tool's results only where a link records it.** A standalone run with no link is private to the
+  learner, apart from the client admin and the Wayfinder under the visibility rules in section 9.
+- **Reusing a result is the learner's choice.** Pressing *Use your result* creates the link, and that is their consent.
+- **The course sees only the tool's declared outputs** (score, level, weak areas), not the learner's individual
+  answers inside the tool.
+- **One run can feed several courses**, each through its own link. A table allows this; a single "parent" field
+  would not.
 
 **How a course gets a diagnostic for a learner:** when the learner reaches the diagnostic step, the course **creates
 the diagnostic workbook in the client organisation, assigns it to the learner, and links it to the step**. It uses
@@ -134,7 +153,8 @@ Steps are playbook questions. What makes the playbook a journey is that **each s
 
 **Tool handoff, step by step**
 
-1. The learner reaches a Tool step and presses **Start**. A tool workbook is created and assigned to them (section 6).
+1. The learner reaches a Tool step and presses **Start**. A tool workbook is created, assigned to them and linked to
+   the step (section 6).
 2. They complete the tool. It works exactly as it does on its own.
 3. The tool offers **Back to your course**. If they leave and return later, the step shows **Load my results**.
 4. The step copies the tool's named outputs (e.g. `SCORE`, `LEVEL`) into its answer data. The rules run, and the
@@ -179,7 +199,7 @@ Wayfinder.
 | Questions, answers, answer data, rules, Band / Score | **Show-when**; **Content** and **Tool** response types; **Repeat section** with attempt limit |
 | Partner_Access (parent org staff into client data) | Applied to Wayfinder → client |
 | Notes standard, Screen instructions | User portal for Subscribers |
-| | Workbook **assigned user**, **parent workbook**, **entitlement used** |
+| | Workbook **assigned user** (all products), **workbook links** (course ↔ tool, the access rule), **entitlement used** |
 
 ## 11. What it depends on
 
