@@ -1,7 +1,7 @@
 /*  52_ACE_seed_cyber_essentials_full.sql  (Athena-CE, 24 Nov 2026)
 
-    The full Cyber Essentials playbook, in AthenaCE's Library, then published in the Store and downloaded by the
-    demo clients (through Playbook_Manage, so each step is in the notes history). Its own checklist and data points,
+    The full Cyber Essentials playbook, in ACE-DemoClient's Library, then published in the Store (not downloaded by any
+    demo client; through Playbook_Manage, so each step is in the notes history). Its own checklist and data points,
     separate from Cyber Essentials Demo and from ISO/IEC 27001 (mapping between them comes later).
 
     Built on the evidence pattern (see the Athena-CE Evidence Map):
@@ -12,15 +12,15 @@
     A check's lines give each failed row a risk value (0-100, higher is worse, first matching line wins); a report's
     risk is the highest risk value of its failed rows ({S:MAXRISK}), put into a band.
     Discovery answers set thresholds ({A:key}), so an organisation is measured against what it says it does.
-    Skipped if AthenaCE's Library already has it. Safe to run again.
+    Skipped if ACE-DemoClient's Library already has it. Safe to run again.
 */
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
-DECLARE @Org nvarchar(20) = ACE.Store_OwnerID(), @Active nvarchar(20) = ACE.KW('RecordState', 'Active'), @Now datetime = GETDATE(), @By varchar(60) = 'Setup',
+DECLARE @Org nvarchar(20) = (SELECT OrganisationsID FROM ACE.Organisations WHERE oName = 'ACE-DemoClient'), @Active nvarchar(20) = ACE.KW('RecordState', 'Active'), @Now datetime = GETDATE(), @By varchar(60) = 'Setup',
         @Name nvarchar(80) = N'Cyber Essentials', @P nvarchar(20), @Lib nvarchar(20) = ACE.KW('PlaybookLevel', 'Library');
-IF @Org IS NULL BEGIN RAISERROR('The Store owner (System setting Library / Owner) was not found.', 16, 1); RETURN; END
+IF @Org IS NULL BEGIN RAISERROR('The author organisation ACE-DemoClient was not found.', 16, 1); RETURN; END
 IF EXISTS (SELECT 1 FROM ACE.Playbooks WHERE OrganisationsID = @Org AND ShortName = @Name AND LevelID = @Lib)
-BEGIN PRINT 'Cyber Essentials is already in AthenaCE''s Library.'; RETURN; END
+BEGIN PRINT 'Cyber Essentials is already in ACE-DemoClient''s Library.'; RETURN; END
 
 ---------------------------------------------------------------------------------------------- the questions
 -- AnsSet: YN (Yes / Partly / No / Not applicable), INFO (Provided / Not yet known), DECL (Signed off / Not yet)
@@ -348,12 +348,13 @@ DECLARE @Msg nvarchar(400) = CONCAT('Cyber Essentials: ', (SELECT COUNT(*) FROM 
 PRINT @Msg;
 COMMIT;
 
----------------------------------------------------------------------------------------------- published, and downloaded by the demo clients
+---------------------------------------------------------------------------------------------- published in the Store
 DECLARE @Store nvarchar(20), @Client nvarchar(20);
 EXEC ACE.Playbook_Manage @inCmd = 'SUBMIT', @inPlaybookID = @P, @inType = 'Configure', @inPrice = 0, @inBy = @By;
 SELECT TOP 1 @Store = PlaybooksID FROM ACE.Playbooks WHERE SourcePlaybooksID = @P AND LevelID = ACE.KW('PlaybookLevel', 'Store') ORDER BY ID DESC;
 EXEC ACE.Playbook_Manage @inCmd = 'APPROVE', @inPlaybookID = @Store, @inBy = @By;
-DECLARE cl CURSOR LOCAL FAST_FORWARD FOR SELECT OrganisationsID FROM ACE.Organisations WHERE oName IN ('ACE-DemoClient', 'TF-DemoClient', 'The Firm Ltd');
+-- not downloaded by any client: TF-DemoClient has ISO and Cyber Essentials Demo only, The Firm Ltd starts empty
+DECLARE cl CURSOR LOCAL FAST_FORWARD FOR SELECT OrganisationsID FROM ACE.Organisations WHERE 1 = 0;
 OPEN cl; FETCH cl INTO @Client;
 WHILE @@FETCH_STATUS = 0 BEGIN
     EXEC sp_set_session_context N'ACE.OrgID', @Client;

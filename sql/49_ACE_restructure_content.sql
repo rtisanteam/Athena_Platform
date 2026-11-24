@@ -2,7 +2,7 @@
 
     After 48_ACE_restructure_retire_v2.sql and  build_cfgc.ps1 -Schema ACE:
       1. AthenaCE's three Library playbooks of the version 2 engine (ISO/IEC 27001:2022, Cyber Essentials Readiness
-         Check, Risk Register) are rebuilt in AthenaCE's Library on the new tables, from the kept copies
+         Check, Risk Register) are rebuilt in ACE-DemoClient's Library on the new tables, from the kept copies
          (Playbooks_v2, Playbooks_Questions_v2, Playbooks_Sections, Playbooks_Answer_Options, Playbooks_Question_RACI):
              a section            -> the question's SectionName ("A.5 Organizational controls")
              a question           -> a question (number, title, formal and plain wording, guidance, impact, risk, RACI groups)
@@ -13,16 +13,16 @@
       2. Each question gets its requirement: the basis (Explicit requirement / Implied requirement / Good practice),
          what it requires and why it matters. Written in our own words: the standards are paraphrased, never quoted.
       3. Each is submitted to AthenaCE's Store (Configure only, free) and published, and downloaded into the Library of
-         each demo client (ACE-DemoClient, TF-DemoClient, The Firm Ltd), through Playbook_Manage, so every step is in
+         TF-DemoClient (ISO and Cyber Essentials Demo only; The Firm Ltd starts empty), through Playbook_Manage, so every step is in
          the notes history.
-    The version 2 workbooks (and their answers) are not carried over. Skipped if AthenaCE's Library already has them.
+    The version 2 workbooks (and their answers) are not carried over. Skipped if ACE-DemoClient's Library already has them.
 */
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
-DECLARE @Org nvarchar(20) = ACE.Store_OwnerID(), @Active nvarchar(20) = ACE.KW('RecordState', 'Active'), @Now datetime = GETDATE(), @By varchar(60) = 'Setup';
-IF @Org IS NULL BEGIN RAISERROR('The Store owner (System setting Library / Owner) was not found.', 16, 1); RETURN; END
+DECLARE @Org nvarchar(20) = (SELECT OrganisationsID FROM ACE.Organisations WHERE oName = 'ACE-DemoClient'), @Active nvarchar(20) = ACE.KW('RecordState', 'Active'), @Now datetime = GETDATE(), @By varchar(60) = 'Setup';
+IF @Org IS NULL BEGIN RAISERROR('The author organisation ACE-DemoClient was not found.', 16, 1); RETURN; END
 IF EXISTS (SELECT 1 FROM ACE.Playbooks WHERE OrganisationsID = @Org AND LevelID = ACE.KW('PlaybookLevel', 'Library'))
-BEGIN PRINT 'AthenaCE''s Library already has the playbooks.'; RETURN; END
+BEGIN PRINT 'ACE-DemoClient''s Library already has the playbooks.'; RETURN; END
 
 ---------------------------------------------------------------------------------------------- 2. the requirements (paraphrased)
 DECLARE @Req TABLE (Pb varchar(10), Ref varchar(20), Basis varchar(20), Req nvarchar(1000), Why nvarchar(1000), PRIMARY KEY (Pb, Ref));
@@ -302,9 +302,10 @@ WHILE @@FETCH_STATUS = 0 BEGIN
     EXEC ACE.Playbook_Manage @inCmd = 'SUBMIT', @inPlaybookID = @P, @inType = 'Configure', @inPrice = 0, @inBy = @By;
     SELECT TOP 1 @Store = PlaybooksID FROM ACE.Playbooks WHERE SourcePlaybooksID = @P AND LevelID = ACE.KW('PlaybookLevel', 'Store') ORDER BY ID DESC;
     EXEC ACE.Playbook_Manage @inCmd = 'APPROVE', @inPlaybookID = @Store, @inBy = @By;
-    -- each demo client downloads it (a download is the client's own action: its organisation is set for the call)
+    -- TF-DemoClient downloads ISO and Cyber Essentials Demo only (a download is the client's own action: its organisation is set for the call)
     DECLARE cl CURSOR LOCAL FAST_FORWARD FOR
-        SELECT OrganisationsID FROM ACE.Organisations WHERE oName IN ('ACE-DemoClient', 'TF-DemoClient', 'The Firm Ltd');
+        SELECT OrganisationsID FROM ACE.Organisations WHERE oName = 'TF-DemoClient'   -- The Firm Ltd starts empty
+        AND (SELECT ShortName FROM ACE.Playbooks WHERE PlaybooksID = @P) IN (N'ISO/IEC 27001:2022 Information Security', N'Cyber Essentials Readiness Check', N'Cyber Essentials Demo');
     OPEN cl; FETCH cl INTO @Client;
     WHILE @@FETCH_STATUS = 0 BEGIN
         EXEC sp_set_session_context N'ACE.OrgID', @Client;
