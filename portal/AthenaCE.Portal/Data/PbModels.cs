@@ -100,6 +100,7 @@ public sealed class PbContent
     public bool? IsRequired { get; set; }
     public string? HelpText { get; set; }
     public string? LinkUrl { get; set; }
+    public string? Options { get; set; }               // a Choice item: the options, separated by |
     public int? Rules { get; set; }
 }
 
@@ -127,6 +128,8 @@ public sealed class PbRule
     public string? Action { get; set; }
     public decimal? Score { get; set; }
     public string? RiskLevel { get; set; }
+    public int? RiskValue { get; set; }                // Check: the risk value of a failed row (0-100)
+    public int? MaxRiskValue { get; set; }             // Check: the highest risk value its lines can give
     public string? Message { get; set; }
     public bool IsIncluded { get; set; }
     public bool IsMandatory { get; set; }              // Must have: can never be excluded

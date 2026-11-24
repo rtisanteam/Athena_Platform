@@ -1,4 +1,4 @@
--- Table: Playbooks_RuleLines  v2.0  The lines of a simple rule: field, comparison, value -> result (tried in order, first match wins)
+-- Table: Playbooks_RuleLines  v2.1  The lines of a simple rule: field, comparison, value -> result (tried in order, first match wins)
 CREATE TABLE {[SchemaName]}.{@TableName} (
 {@KeyColumns}
     [PlaybooksID] nvarchar(20) NOT NULL,
@@ -12,6 +12,7 @@ CREATE TABLE {[SchemaName]}.{@TableName} (
     [ResultLabel] nvarchar(100) NULL,                   -- Band / Score: the label a match gives
     [Score] decimal(8,2) NULL,
     [RiskLevelID] nvarchar(20) NULL,                    -- RiskLevel
+    [RiskValue] int NULL,                               -- Check: the risk value (0-100, higher is worse) of a row matching this line
     [ChangedInVersion] varchar(10) NULL,
 {@AuditColumns}
 );

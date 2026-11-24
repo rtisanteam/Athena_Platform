@@ -1,4 +1,4 @@
--- Code: Procedure  Playbook_CopyTree  v1.2  Internal: copies a playbook's content (questions, answers, answer data, rules, rule lines) into another playbook
+-- Code: Procedure  Playbook_CopyTree  v1.4  Internal: copies a playbook's content (questions, answers, answer data, rules, rule lines) into another playbook
 CREATE OR ALTER PROCEDURE {[SchemaName]}.Playbook_CopyTree (
         @inFromID       nvarchar(20),           -- the playbook copied
         @inToID         nvarchar(20),           -- the playbook it goes into (its own row made by the caller; any content it has is replaced)
@@ -9,6 +9,7 @@ as
 --[          so formulas ({R:key}, {A:key}) keep working. What a workbook entered (answers, values, uploads) is never copied.
 --[          Called by Playbook_Manage only.
 --[1.0              23/11/26    Rab / Claude    Initial release
+--[1.4              24/11/26    Rab / Claude    answer data matched by question and answer key (answer keys repeat across questions)
 set nocount on
 set xact_abort on
 if @@NESTLEVEL < 2 BEGIN raiserror('Playbook_CopyTree is run by Playbook_Manage only.', 16, 1); return 1; END
@@ -41,19 +42,22 @@ join   {[SchemaName]}.Playbooks_Questions nq on nq.PlaybooksID = @inToID and nq.
 where  a.PlaybooksID = @inFromID order by a.AnswerOrder, a.ID
 
 insert into {[SchemaName]}.Playbooks_AnswerData (StatusID, OrganisationsID, PlaybooksID, Playbooks_AnswersID, DataKey, DataOrder, Prompt, Name, ResponseTypeID,
-       IsRequired, HelpText, LinkUrl, IsIncluded, ChangedInVersion, Notes, Created, CreatedBy)
-select @Active, @Org, @inToID, na.Playbooks_AnswersID, d.DataKey, d.DataOrder, d.Prompt, d.Name, d.ResponseTypeID, d.IsRequired, d.HelpText, d.LinkUrl,
+       IsRequired, HelpText, LinkUrl, Options, IsIncluded, ChangedInVersion, Notes, Created, CreatedBy)
+select @Active, @Org, @inToID, na.Playbooks_AnswersID, d.DataKey, d.DataOrder, d.Prompt, d.Name, d.ResponseTypeID, d.IsRequired, d.HelpText, d.LinkUrl, d.Options,
        d.IsIncluded, d.ChangedInVersion, d.Notes, @Now, @inBy
 from   {[SchemaName]}.Playbooks_AnswerData d
 join   {[SchemaName]}.Playbooks_Answers oa on oa.Playbooks_AnswersID = d.Playbooks_AnswersID
-join   {[SchemaName]}.Playbooks_Answers na on na.PlaybooksID = @inToID and na.AnswerKey = oa.AnswerKey
+-- an answer key is unique only within its question (Yes, No ... repeat), so match the question first
+join   {[SchemaName]}.Playbooks_Questions oq on oq.Playbooks_QuestionsID = oa.Playbooks_QuestionsID
+join   {[SchemaName]}.Playbooks_Questions nq on nq.PlaybooksID = @inToID and nq.QuestionKey = oq.QuestionKey
+join   {[SchemaName]}.Playbooks_Answers na on na.Playbooks_QuestionsID = nq.Playbooks_QuestionsID and na.AnswerKey = oa.AnswerKey
 where  d.PlaybooksID = @inFromID order by d.DataOrder, d.ID
 
 insert into {[SchemaName]}.Playbooks_Rules (StatusID, OrganisationsID, PlaybooksID, Playbooks_AnswerDataID, RuleKey, RuleOrder, RuleKindID, Name,
        Description, SourceRef, RequirementID, AllowEmpty, Aliases, ResultTypeID, MaxLength, ModeID, Expression, KeyFields, ActionID, Score,
-       RiskLevelID, Message, IsIncluded, IsMandatory, ExclusionReason, ChangedInVersion, Notes, Created, CreatedBy)
+       RiskLevelID, RiskValue, Message, IsIncluded, IsMandatory, ExclusionReason, ChangedInVersion, Notes, Created, CreatedBy)
 select @Active, @Org, @inToID, nd.Playbooks_AnswerDataID, r.RuleKey, r.RuleOrder, r.RuleKindID, r.Name, r.Description, r.SourceRef, r.RequirementID,
-       r.AllowEmpty, r.Aliases, r.ResultTypeID, r.MaxLength, r.ModeID, r.Expression, r.KeyFields, r.ActionID, r.Score, r.RiskLevelID, r.Message,
+       r.AllowEmpty, r.Aliases, r.ResultTypeID, r.MaxLength, r.ModeID, r.Expression, r.KeyFields, r.ActionID, r.Score, r.RiskLevelID, r.RiskValue, r.Message,
        r.IsIncluded, r.IsMandatory, r.ExclusionReason, r.ChangedInVersion, r.Notes, @Now, @inBy
 from   {[SchemaName]}.Playbooks_Rules r
 join   {[SchemaName]}.Playbooks_AnswerData od on od.Playbooks_AnswerDataID = r.Playbooks_AnswerDataID
@@ -61,9 +65,9 @@ join   {[SchemaName]}.Playbooks_AnswerData nd on nd.PlaybooksID = @inToID and nd
 where  r.PlaybooksID = @inFromID order by r.RuleOrder, r.ID
 
 insert into {[SchemaName]}.Playbooks_RuleLines (StatusID, OrganisationsID, PlaybooksID, Playbooks_RulesID, LineOrder, FieldRef, OperatorID, Value1,
-       Value2, ValueRef, ResultLabel, Score, RiskLevelID, ChangedInVersion, Notes, Created, CreatedBy)
+       Value2, ValueRef, ResultLabel, Score, RiskLevelID, RiskValue, ChangedInVersion, Notes, Created, CreatedBy)
 select @Active, @Org, @inToID, nr.Playbooks_RulesID, l.LineOrder, l.FieldRef, l.OperatorID, l.Value1, l.Value2, l.ValueRef, l.ResultLabel, l.Score,
-       l.RiskLevelID, l.ChangedInVersion, l.Notes, @Now, @inBy
+       l.RiskLevelID, l.RiskValue, l.ChangedInVersion, l.Notes, @Now, @inBy
 from   {[SchemaName]}.Playbooks_RuleLines l
 join   {[SchemaName]}.Playbooks_Rules o_r on o_r.Playbooks_RulesID = l.Playbooks_RulesID
 join   {[SchemaName]}.Playbooks_Rules nr on nr.PlaybooksID = @inToID and nr.RuleKey = o_r.RuleKey

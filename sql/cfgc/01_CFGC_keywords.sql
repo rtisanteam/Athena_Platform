@@ -27,6 +27,7 @@ INSERT @kw VALUES
     -- what an answer asks for next
     ('ResponseType', 'Date',     'A date',                                                  1, 'Playbooks_AnswerData.ResponseTypeID'),
     ('ResponseType', 'Upload',   'Upload a file',                                           2, 'Playbooks_AnswerData.ResponseTypeID'),
+    ('ResponseType', 'Choice',   'Choose one of the options',                               7, 'Playbooks_AnswerData.ResponseTypeID'),
     ('ResponseType', 'Text',     'Short text',                                              3, 'Playbooks_AnswerData.ResponseTypeID'),
     ('ResponseType', 'TextLong', 'Long text',                                               4, 'Playbooks_AnswerData.ResponseTypeID'),
     ('ResponseType', 'Number',   'A number',                                                5, 'Playbooks_AnswerData.ResponseTypeID'),

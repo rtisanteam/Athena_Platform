@@ -86,6 +86,7 @@ else
                                                 <div>
                                                     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@d.ResponseType</MudChip>
                                                     @d.Prompt@(d.IsRequired == true ? " (required)" : "")
+                                                    @if (!string.IsNullOrEmpty(d.Options)) { <div class="ace-muted" style="font-size:11px;margin-left:4px">@string.Join(" · ", d.Options.Split('|'))</div> }
                                                     @if (d.Rules > 0)
                                                     {
                                                         <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => tab = 1)">@d.Rules rules</MudButton>
@@ -156,7 +157,7 @@ else
                                         @if (kind is "Check" or "Duplicate")
                                         {
                                             <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@(r.Action == "Reject" ? Color.Error : Color.Warning)">@r.Action</MudChip>
-                                            <div class="ace-muted" style="font-size:11px">score @r.Score?.ToString("0.##") · @r.RiskLevel</div>
+                                            <div class="ace-muted" style="font-size:11px">@(r.MaxRiskValue is { } rv ? $"risk up to {rv}" : $"score {r.Score:0.##}") · @r.RiskLevel</div>
                                         }
                                         else if (kind == "Field")
                                         {
