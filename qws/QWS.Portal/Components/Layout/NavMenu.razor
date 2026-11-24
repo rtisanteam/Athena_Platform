@@ -1,0 +1,39 @@
+<MudNavMenu Class="ace-nav" Color="Color.Primary" Bordered="true">
+    <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Dashboard">Dashboard</MudNavLink>
+    <MudNavLink Href="/library" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.LocalLibrary">Library</MudNavLink>
+    <MudNavLink Href="/workbooks" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.MenuBook">Workbooks</MudNavLink>
+
+    <MudDivider Class="ace-nav-divider" />
+    <MudNavLink Href="/org" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Business">My organisation</MudNavLink>
+
+    @if (IsAdmin)
+    {
+        <MudDivider Class="ace-nav-divider" />
+        <MudNavGroup Title="Admin" Icon="@Icons.Material.Outlined.AdminPanelSettings" Expanded="false">
+            <MudNavLink Href="/organisations" Icon="@Icons.Material.Outlined.Domain">Organisations</MudNavLink>
+            @if (Role == "PortalAdmin")
+            {
+                <MudNavLink Href="/admin/tasks" Icon="@Icons.Material.Outlined.Schedule">Task queue</MudNavLink>
+                <MudNavLink Href="/admin/settings" Icon="@Icons.Material.Outlined.SettingsApplications">App settings</MudNavLink>
+            }
+        </MudNavGroup>
+    }
+
+    @* the Store: at the foot of the menu, above the logo, out of the way of the daily work *@
+    @if (IsAdmin)
+    {
+        <div class="ace-nav-bottom">
+            <MudDivider Class="ace-nav-divider" />
+            <MudNavLink Href="/store" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront">Store</MudNavLink>
+        </div>
+    }
+</MudNavMenu>
+
+@code {
+    /// <summary>The ACTIVE role (a persona's role while one is on), so the menu matches what that person would see.</summary>
+    [Parameter] public string? Role { get; set; }
+    [Parameter] public string? AccessLevel { get; set; }
+
+    /// <summary>Administrators see the Store (downloading, submitting and reviewing playbooks) and the Admin pages.</summary>
+    private bool IsAdmin => Role is "OrgAdmin" or "PortalAdmin" || AccessLevel == "Full";
+}

@@ -1,0 +1,245 @@
+@page "/org/{Code}/settings"
+@inherits AcePage
+@implements IDisposable
+@inject LayoutState LayoutState
+@inject LogoStore Logos
+
+<PageTitle>Settings · @(settings?.Organisation ?? Code) · QwikWins</PageTitle>
+
+@* Full screen like the other records: details and sign-in policy are edited together, the logo saves as soon as it is chosen. *@
+<div class="ace-record">
+    @if (Loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else if (settings is not null)
+    {
+        <div class="ace-record-bar">
+            <div>
+                <div class="ace-record-kind">Organisation settings · @settings.LoginCode</div>
+                <h1 class="ace-title">@settings.Organisation</h1>
+                <MudText Typo="Typo.body2" Class="ace-muted">@settings.OrgType@(settings.ReportsInto is { } up ? $" · reports into {up}" : "")</MudText>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                @if (!editing)
+                {
+                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack" OnClick="Back">Back</MudButton>
+                    @if (canEdit)
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit" OnClick="() => editing = true">Edit</MudButton>
+                    }
+                }
+                else
+                {
+                    <MudButton Variant="Variant.Outlined" OnClick="CancelAsync" Disabled="saving">Cancel</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" OnClick="SaveAsync" Disabled="@(saving || !Dirty)">
+                        @(saving ? "Saving…" : "Save")
+                    </MudButton>
+                }
+            </div>
+        </div>
+
+        <MudGrid Spacing="4">
+            <MudItem xs="12" md="8">
+                <MudPaper Outlined="true" Class="pa-6">
+                    <SectionHeader Title="Details" Class="cfg-first" />
+                    <MudForm @ref="formRef">
+                        <MudGrid Spacing="3">
+                            <MudItem xs="12"><MudTextField @bind-Value="form.Name" Immediate="true" Label="Organisation name" ReadOnly="!editing" Variant="Variant.Outlined" Required="true" RequiredError="Give the organisation a name." MaxLength="80" /></MudItem>
+                            <MudItem xs="12" sm="6"><MudTextField @bind-Value="form.Address1" Immediate="true" Label="Address" ReadOnly="!editing" Variant="Variant.Outlined" MaxLength="150" /></MudItem>
+                            <MudItem xs="12" sm="6"><MudTextField @bind-Value="form.Address2" Immediate="true" Label="Address line 2" ReadOnly="!editing" Variant="Variant.Outlined" MaxLength="150" /></MudItem>
+                            <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.Town" Immediate="true" Label="Town" ReadOnly="!editing" Variant="Variant.Outlined" MaxLength="150" /></MudItem>
+                            <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.County" Immediate="true" Label="County" ReadOnly="!editing" Variant="Variant.Outlined" MaxLength="100" /></MudItem>
+                            <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.PostCode" Immediate="true" Label="Post code" ReadOnly="!editing" Variant="Variant.Outlined" MaxLength="50" /></MudItem>
+                            <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.Country" Immediate="true" Label="Country" ReadOnly="!editing" Variant="Variant.Outlined" MaxLength="100" /></MudItem>
+                            <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.Email" Immediate="true" Label="Contact email" ReadOnly="!editing" Variant="Variant.Outlined" InputType="InputType.Email" MaxLength="100" /></MudItem>
+                            <MudItem xs="12" sm="4"><MudTextField @bind-Value="form.Website" Immediate="true" Label="Website" ReadOnly="!editing" Variant="Variant.Outlined" MaxLength="100" /></MudItem>
+                        </MudGrid>
+
+                        <SectionHeader Title="Sign-in policy" />
+                        <MudText Typo="Typo.body2" Class="ace-muted mb-3">Applies to everyone who signs in to @settings.Organisation. Organisations below it keep their own policy.</MudText>
+                        <MudGrid Spacing="3">
+                            <MudItem xs="12" sm="6">
+                                <MudNumericField T="int" @bind-Value="form.PasswordExpiryDays" Label="Passwords expire after (days)" ReadOnly="!editing" Variant="Variant.Outlined"
+                                                 Min="0" Max="3650" HelperText="0 = passwords never expire" />
+                            </MudItem>
+                            <MudItem xs="12" sm="6">
+                                <MudNumericField T="int" @bind-Value="form.TwoFactorDays" Label="Two-factor check every (days)" ReadOnly="!editing" Variant="Variant.Outlined"
+                                                 Min="1" Max="365" HelperText="How often an emailed code is asked for" Disabled="form.Force2FA" />
+                            </MudItem>
+                            <MudItem xs="12">
+                                <MudSwitch T="bool" @bind-Value="form.Force2FA" Color="Color.Primary" ReadOnly="!editing" Label="Ask everyone for a two-factor code at every sign-in" />
+                            </MudItem>
+                        </MudGrid>
+                    </MudForm>
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" md="4">
+                <MudPaper Outlined="true" Class="pa-6">
+                    <SectionHeader Title="Logo" Class="cfg-first" />
+                    <div class="ace-logo-preview mb-3">
+                        @if (settings.LogoPath is { } logo)
+                        {
+                            <img src="@logo" alt="@($"{settings.Organisation} logo")" />
+                        }
+                        else
+                        {
+                            <MudText Class="ace-muted">No logo: the QwikWins logo is shown.</MudText>
+                        }
+                    </div>
+                    <MudText Typo="Typo.caption" Class="ace-muted d-block mb-3">Shown at the top of every screen for people working in @settings.Organisation. PNG, JPG or WebP, up to 1 MB; a wide logo about 60 pixels high looks best.</MudText>
+                    @if (canEdit)
+                    {
+                        <div class="d-flex gap-2 flex-wrap">
+                            <MudFileUpload T="IBrowserFile" FilesChanged="UploadLogoAsync" Accept="@LogoStore.Accept">
+                                <CustomContent Context="upload">
+                                    <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.CloudUpload" Disabled="saving"
+                                               OnClick="@(() => upload.OpenFilePickerAsync())">@(settings.LogoPath is null ? "Upload logo" : "Replace logo")</MudButton>
+                                </CustomContent>
+                                <SelectedTemplate Context="chosen"></SelectedTemplate>
+                            </MudFileUpload>
+                            @if (settings.LogoPath is not null)
+                            {
+                                <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="RemoveLogoAsync" Disabled="saving">Remove</MudButton>
+                            }
+                        </div>
+                    }
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+        <div class="mt-4">
+            <NotesPanel @ref="notesRef" RecordType="Organisation" RecordId="@settings.OrganisationsID" Editable="editing" Changed="StateHasChanged" />
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+    [Inject] private IDialogService DialogService { get; set; } = default!;
+
+    private MudForm? formRef;
+    private OrgSettingsRow? settings;
+    private SettingsForm form = new(), original = new();
+    private bool editing, saving, canEdit;
+    private NotesPanel? notesRef;
+    private bool Dirty => form != original || notesRef?.Dirty == true;
+    private bool DetailsChanged => form with { PasswordExpiryDays = 0, TwoFactorDays = 0, Force2FA = false } != original with { PasswordExpiryDays = 0, TwoFactorDays = 0, Force2FA = false };
+
+    protected override Task OnInitializedAsync()
+    {
+        LayoutState.SetFocus(true);
+        return LoadAsync(async () =>
+        {
+            // settings are for the session organisation: opening another one switches to it, as the organisation page does
+            var current = await Db.FirstAsync<OrganisationRow>("select * from {S}.Portal_Organisations");
+            if (!string.Equals(current?.LoginCode, Code, StringComparison.OrdinalIgnoreCase))
+            {
+                await Db.ProcAsync("Session_SwitchOrganisation", new { inToken = Session.Token, inOrg = Code });
+                await LayoutState.RefreshHeaderAsync();
+            }
+            await LoadSettingsAsync();
+            canEdit = Session.CanEdit && Session.IsOrgAdmin;
+        });
+    }
+
+    public void Dispose() => LayoutState.SetFocus(false);
+
+    private async Task LoadSettingsAsync()
+    {
+        settings = await Db.FirstAsync<OrgSettingsRow>("select * from {S}.Portal_Organisation_Settings");
+        if (settings is null) { Back(); return; }
+        original = SettingsForm.From(settings);
+        form = original with { };
+    }
+
+    private async Task CancelAsync()
+    {
+        if (Dirty)
+        {
+            var ok = await DialogService.ShowMessageBoxAsync("Discard changes?", "Your changes have not been saved.", yesText: "Discard", cancelText: "Keep editing");
+            if (ok != true) return;
+        }
+        form = original with { };
+        notesRef?.Reset();
+        editing = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (formRef is null) return;
+        await formRef.ValidateAsync();
+        if (!formRef.IsValid) return;
+        saving = true;
+        var saved = await TryAsync(async () =>
+        {
+            if (DetailsChanged)
+                await Db.ProcAsync("Organisations_Edit", new
+                {
+                    inCmd = "UPDATE", inOrg = settings!.OrganisationsID, inName = form.Name,
+                    inAddress1 = form.Address1 ?? "", inAddress2 = form.Address2 ?? "", inTown = form.Town ?? "", inCounty = form.County ?? "",
+                    inPostCode = form.PostCode ?? "", inCountry = form.Country ?? "", inEmail = form.Email ?? "", inWebsite = form.Website ?? ""
+                });
+            if (form.PasswordExpiryDays != original.PasswordExpiryDays || form.TwoFactorDays != original.TwoFactorDays || form.Force2FA != original.Force2FA)
+                await Db.ProcAsync("Logins_Manage", new { inCmd = "ORGSETTINGS", inOrg = settings!.OrganisationsID, inPwdDays = form.PasswordExpiryDays, in2FADays = form.TwoFactorDays, inFlag = form.Force2FA });
+            if (notesRef is not null) await notesRef.SaveAsync();
+            if (form.Name != original.Name) await LayoutState.RefreshHeaderAsync();
+            await LoadSettingsAsync();
+        }, "Settings saved.");
+        if (saved) editing = false;
+        saving = false;
+    }
+
+    private async Task UploadLogoAsync(IBrowserFile? file)
+    {
+        if (file is null) return;
+        if (LogoStore.Validate(file.Name, file.Size) is { } problem) { Snackbar.Add(problem, Severity.Warning); return; }
+        saving = true;
+        await TryAsync(async () =>
+        {
+            await using var stream = file.OpenReadStream(LogoStore.MaxBytes);
+            var path = await Logos.SaveAsync(settings!.OrganisationsID!, file.Name, stream);
+            await Db.ProcAsync("Organisations_SetLogo", new { inOrg = settings.OrganisationsID, inLogoPath = path });
+            settings.LogoPath = path;          // only the logo: an edit in progress is kept
+            await LayoutState.RefreshHeaderAsync();
+        }, "Logo updated.");
+        saving = false;
+    }
+
+    private async Task RemoveLogoAsync()
+    {
+        saving = true;
+        await TryAsync(async () =>
+        {
+            await Db.ProcAsync("Organisations_SetLogo", new { inOrg = settings!.OrganisationsID, inLogoPath = (string?)null });
+            settings!.LogoPath = null;
+            await LayoutState.RefreshHeaderAsync();
+        }, "Logo removed.");
+        saving = false;
+    }
+
+    private void Back() => Nav.NavigateTo($"/org/{Code}");
+
+    private sealed record SettingsForm
+    {
+        public string? Name { get; set; }
+        public string? Address1 { get; set; }
+        public string? Address2 { get; set; }
+        public string? Town { get; set; }
+        public string? County { get; set; }
+        public string? PostCode { get; set; }
+        public string? Country { get; set; }
+        public string? Email { get; set; }
+        public string? Website { get; set; }
+        public int PasswordExpiryDays { get; set; }
+        public int TwoFactorDays { get; set; }
+        public bool Force2FA { get; set; }
+
+        public static SettingsForm From(OrgSettingsRow s) => new()
+        {
+            Name = s.Organisation, Address1 = s.Address1, Address2 = s.Address2, Town = s.Town, County = s.County, PostCode = s.PostCode,
+            Country = s.Country, Email = s.Email, Website = s.Website,
+            PasswordExpiryDays = s.PasswordExpiryDays, TwoFactorDays = s.TwoFactorDays, Force2FA = s.Force2FA
+        };
+    }
+}

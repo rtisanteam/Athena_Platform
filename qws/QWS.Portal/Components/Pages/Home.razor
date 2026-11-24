@@ -1,0 +1,44 @@
+﻿@page "/"
+@* The dashboard: the organisation's playbooks at a glance (the restructured engine: Portal_Playbooks). Answering,
+   progress and the reports return with the workbook screens. *@
+@inherits AcePage
+
+<PageTitle>Dashboard · QwikWins</PageTitle>
+
+<PageHeading Title="Dashboard" Subtitle="@($"Welcome, {firstName}")" />
+
+@if (Loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudGrid Spacing="3" Class="mb-4">
+        <MudItem xs="12" sm="4">
+            <StatCard Label="Playbooks in your Library" Value="@rows.Count(r => r.Level == "Library" && r.Status != "Retired").ToString()" Icon="@Icons.Material.Outlined.LocalLibrary" Href="/library" />
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <StatCard Label="Workbooks" Value="@rows.Count(r => r.Level == "Workbook").ToString()" Icon="@Icons.Material.Outlined.MenuBook" Href="/workbooks" />
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <StatCard Label="In the Store" Value="@rows.Count(r => r.Level == "Store" && r.PublishStatus == "Published").ToString()" Icon="@Icons.Material.Outlined.Storefront" Href="@(Session.IsOrgAdmin ? "/store" : "/library")" />
+        </MudItem>
+    </MudGrid>
+
+    <SectionHeader Title="Your workbooks" Caption="Each workbook keeps the playbook version it was created with. Answering comes with the workbook screens." />
+    <PlaybookTable Rows="@rows.Where(r => r.Level == "Workbook")" Mode="Workbook" CanEdit="@(Session.IsOrgAdmin && Session.CanEdit)" Changed="@(_ => TryAsync(ReadAsync))"
+                   Empty="No workbooks yet. Open your Library and choose Actions, Create workbook." />
+}
+
+@code {
+    private List<PbPlaybook> rows = [];
+    private string? firstName;
+
+    protected override Task OnInitializedAsync() => LoadAsync(ReadAsync);
+
+    private async Task ReadAsync()
+    {
+        firstName = (await Db.HeaderAsync())?.ActiveUser?.Split(' ')[0];
+        rows = await Db.QueryAsync<PbPlaybook>("select * from {S}.Portal_Playbooks where (Level in ('Library', 'Workbook') and IsMine = 1) or Level = 'Store' order by Created desc");
+    }
+}

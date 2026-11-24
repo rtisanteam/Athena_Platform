@@ -1,0 +1,262 @@
+﻿@page "/org"
+@page "/org/{Code}"
+@page "/org/{Code}/{Tab}"
+@inherits AcePage
+@inject LayoutState LayoutState
+
+<PageTitle>@(org?.Organisation ?? "Organisation") · QwikWins</PageTitle>
+
+@if (org is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <PageHeading Title="@org.Organisation" Crumbs="crumbs"
+                 Subtitle="@($"{org.OrgType}{(tree?.ReportsInto is { } up ? $" · reports into {up}" : "")}{(tree?.Account is { } acc && acc != org.Organisation ? $" · account {acc}" : "")} · company code {org.LoginCode}")" />
+    @if (tree?.Path is { } path && tree.Level > 0)
+    {
+        <div class="ace-path mb-3"><MudIcon Icon="@Icons.Material.Outlined.AccountTree" Size="Size.Small" /> @path</div>
+    }
+    @if (canAdmin)
+    {
+        <div class="d-flex gap-2 flex-wrap mb-3">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.PersonAdd"
+                       Href="@($"/org/{org.LoginCode}/users/new")">Add person</MudButton>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.Settings"
+                       Href="@($"/org/{org.LoginCode}/settings")">Organisation settings</MudButton>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.AddBusiness" OnClick="AddBelowAsync">Add organisation below</MudButton>
+        </div>
+    }
+
+    <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" Class="ace-tabs"
+             ActivePanelIndex="tabIndex" ActivePanelIndexChanged="TabChanged">
+        <MudTabPanel Text="Users" BadgeData="@counts.Users" Icon="@Icons.Material.Outlined.People">
+            <MudDataGrid T="UserRow" Items="users" Dense="true" Hover="true" Loading="tabLoading" RowClass="ace-row-link"
+                         RowClick="@(e => Nav.NavigateTo($"/org/{org.LoginCode}/users/{e.Item.UsersID}"))">
+                <Columns>
+                    <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.Status" /></CellTemplate></TemplateColumn>
+                    <PropertyColumn Property="x => x.FullName" Title="Name" />
+                    <PropertyColumn Property="x => x.UserID" Title="User ID" />
+                    <PropertyColumn Property="x => x.JobTitle" Title="Job title" />
+                    <PropertyColumn Property="x => x.Email" Title="Email" />
+                    <PropertyColumn Property="x => x.Role" Title="Role" />
+                    <PropertyColumn Property="x => x.Groups" Title="Groups" />
+                </Columns>
+            </MudDataGrid>
+        </MudTabPanel>
+
+        <MudTabPanel Text="Logins" BadgeData="@counts.Logins" Icon="@Icons.Material.Outlined.Key">
+            <MudDataGrid T="LoginRow" Items="logins" Dense="true" Hover="true" Loading="tabLoading" RowClass="ace-row-link"
+                         RowClick="@(e => Nav.NavigateTo($"/org/{org.LoginCode}/users/{e.Item.UsersID}"))">
+                <Columns>
+                    <TemplateColumn Title="Password">
+                        <CellTemplate>
+                            @if (context.Item.HasPassword != true) { <MudChip T="string" Size="Size.Small">Invited</MudChip> }
+                            else if (context.Item.PasswordExpired == true) { <MudChip T="string" Size="Size.Small" Color="Color.Warning">Must change</MudChip> }
+                            else { <span>until @context.Item.PasswordExpiresOn?.ToString("d MMM yyyy")</span> }
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn Title="Locked"><CellTemplate>@(context.Item.IsLocked == true ? "Yes" : "")</CellTemplate></TemplateColumn>
+                    <PropertyColumn Property="x => x.LoginAccount" Title="User ID" />
+                    <PropertyColumn Property="x => x.UserName" Title="Name" />
+                    <PropertyColumn Property="x => x.Role" Title="Role" />
+                    <PropertyColumn Property="x => x.LastLogin" Title="Last sign-in" Format="d MMM yyyy HH:mm" />
+                </Columns>
+            </MudDataGrid>
+        </MudTabPanel>
+
+        <MudTabPanel Text="Groups" BadgeData="@counts.Groups" Icon="@Icons.Material.Outlined.Groups">
+            <MudDataGrid T="GroupRow" Items="groups" Dense="true" Hover="true" Loading="tabLoading">
+                <Columns>
+                    <PropertyColumn Property="x => x.GroupName" Title="Group" />
+                    <PropertyColumn Property="x => x.Members" Title="Members" />
+                    <PropertyColumn Property="x => x.Responsible" Title="Responsible" />
+                    <PropertyColumn Property="x => x.Accountable" Title="Accountable" />
+                    <PropertyColumn Property="x => x.CollectionQuestions" Title="Questions owned" />
+                    <PropertyColumn Property="x => x.OpenWorkbookQuestions" Title="Open in workbooks" />
+                </Columns>
+            </MudDataGrid>
+        </MudTabPanel>
+
+        <MudTabPanel Text="Library" BadgeData="@counts.Library" Icon="@Icons.Material.Outlined.LocalLibrary">
+            <PlaybookTable Rows="library" Mode="Library" CanEdit="canAdmin" Changed="@(_ => LoadTabAsync("library"))" Empty="No playbooks in this organisation's Library yet." />
+        </MudTabPanel>
+
+        <MudTabPanel Text="Workbooks" BadgeData="@counts.Workbooks" Icon="@Icons.Material.Outlined.FactCheck">
+            <PlaybookTable Rows="workbooks" Mode="Workbook" CanEdit="canAdmin" Changed="@(_ => LoadTabAsync("workbooks"))" Empty="No workbooks yet." />
+        </MudTabPanel>
+
+        <MudTabPanel Text="Partner access" BadgeData="@counts.Partners" Icon="@Icons.Material.Outlined.Handshake">
+            <MudDataGrid T="PartnerAccessRow" Items="partners" Dense="true" Hover="true" Loading="tabLoading">
+                <Columns>
+                    <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.GrantStatus" /></CellTemplate></TemplateColumn>
+                    <PropertyColumn Property="x => x.Partner" Title="Partner" />
+                    <PropertyColumn Property="x => x.Client" Title="Client" />
+                    <PropertyColumn Property="x => x.PersonName" Title="Person" />
+                    <PropertyColumn Property="x => x.AccessLevel" Title="Access" />
+                    <PropertyColumn Property="x => x.Expires" Title="Expires" Format="d MMM yyyy" />
+                    <PropertyColumn Property="x => x.GrantedBy" Title="Granted by" />
+                </Columns>
+                <NoRecordsContent>No partner access has been granted.</NoRecordsContent>
+            </MudDataGrid>
+        </MudTabPanel>
+
+        <MudTabPanel Text="Reports in" BadgeData="@(tree?.Descendants > 0 ? tree.Descendants : null)" Icon="@Icons.Material.Outlined.AccountTree">
+            @if (tabLoading)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            }
+            else if (below.Count == 0)
+            {
+                <MudText Class="ace-muted">No organisations report into @org.Organisation.</MudText>
+            }
+            else
+            {
+                <SectionHeader Title="@($"Organisations that report into {org.Organisation}")" Class="cfg-first" />
+                <MudPaper Outlined="true" Class="mb-4">
+                    <MudSimpleTable Hover="true" Dense="true" Class="ace-report-table">
+                        <thead><tr><th>Organisation</th><th>Type</th><th>Code</th><th class="num">Users</th><th class="num">Below it</th><th>Your access</th></tr></thead>
+                        <tbody>
+                            @foreach (var o in below)
+                            {
+                                <tr class="ace-row-link" @onclick="@(() => Nav.NavigateTo($"/org/{o.LoginCode}"))">
+                                    <td><span class="ace-tree" style="@($"padding-left:{(o.Level - tree!.Level - 1) * 22}px")">
+                                        @if (o.Level > tree.Level + 1) { <span class="ace-tree-branch">└</span> } <strong>@o.Organisation</strong></span></td>
+                                    <td>@o.OrgType</td>
+                                    <td>@o.LoginCode</td>
+                                    <td class="num">@o.Users</td>
+                                    <td class="num">@(o.Descendants > 0 ? o.Descendants.ToString() : "")</td>
+                                    <td>@o.AccessLevel</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                </MudPaper>
+
+            }
+        </MudTabPanel>
+    </MudTabs>
+}
+
+@code {
+    [Parameter] public string? Code { get; set; }
+    [Parameter] public string? Tab { get; set; }
+
+    private static readonly string[] Tabs = ["users", "logins", "groups", "library", "workbooks", "partners", "below"];
+
+    private OrganisationRow? org;
+    private OrgTreeRow? tree;
+    private List<OrgTreeRow> below = [];
+    private OrgCounts counts = new();
+    private List<BreadcrumbItem> crumbs = [];
+    private int tabIndex;
+    private bool tabLoading, canAdmin;
+    [Inject] private IDialogService DialogService { get; set; } = default!;
+    private string? loadedTab;
+
+    private List<UserRow> users = [];
+    private List<LoginRow> logins = [];
+    private List<GroupRow> groups = [];
+    private List<PbPlaybook> library = [];
+    private List<PbPlaybook> workbooks = [];
+    private List<PartnerAccessRow> partners = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var tab = Tabs.Contains(Tab?.ToLowerInvariant()) ? Tab!.ToLowerInvariant() : "users";
+        tabIndex = Array.IndexOf(Tabs, tab);
+
+        if (org is null || !string.Equals(org.LoginCode, Code, StringComparison.OrdinalIgnoreCase) && Code is not null)
+        {
+            loadedTab = null;
+            if (!await TryAsync(LoadOrganisationAsync)) return;
+        }
+        if (loadedTab != tab) await LoadTabAsync(tab);
+    }
+
+    private async Task LoadOrganisationAsync()
+    {
+        org = await Db.FirstAsync<OrganisationRow>("select * from {S}.Portal_Organisations");
+        // opening another organisation switches the session to it (checked and logged by the database)
+        if (Code is not null && !string.Equals(org?.LoginCode, Code, StringComparison.OrdinalIgnoreCase))
+        {
+            await Db.ProcAsync("Session_SwitchOrganisation", new { inToken = Session.Token, inOrg = Code });
+            await LayoutState.RefreshHeaderAsync();     // logo, organisation name and role follow the switch
+            org = await Db.FirstAsync<OrganisationRow>("select * from {S}.Portal_Organisations");
+        }
+        if (org is null) return;
+        // an old company code (bookmark from before the ACE prefix) still opens the organisation; show its current code
+        if (Code is not null && !string.Equals(org.LoginCode, Code, StringComparison.OrdinalIgnoreCase))
+            Nav.NavigateTo($"/org/{org.LoginCode}{(Tab is null ? "" : "/" + Tab)}", replace: true);
+
+        counts = await Db.FirstAsync<OrgCounts>("""
+            select Users       = (select count(*) from {S}.Portal_Users),
+                   Logins      = (select count(*) from {S}.Portal_Logins),
+                   Groups      = (select count(*) from {S}.Portal_Groups),
+                   Library     = (select count(*) from {S}.Portal_Playbooks where Level = 'Library' and IsMine = 1),
+                   Workbooks   = (select count(*) from {S}.Portal_Playbooks where Level = 'Workbook' and IsMine = 1),
+                   Partners    = (select count(*) from {S}.Portal_Partner_Access)
+            """) ?? new();
+        crumbs = [new("Organisations", "/organisations"), new(org.Organisation ?? "", null, true)];
+        tree = await Db.FirstAsync<OrgTreeRow>("select * from {S}.Portal_Organisations_Tree where OrganisationsID = @id", new { id = org.OrganisationsID });
+        canAdmin = Session.CanEdit && Session.IsOrgAdmin;
+    }
+
+    // a new Customer organisation reporting into this one; then open it
+    private async Task AddBelowAsync()
+    {
+        var dialog = await DialogService.ShowAsync<AddOrganisationDialog>("Add organisation", new DialogParameters<AddOrganisationDialog>
+        {
+            { d => d.Explanation, $"The new organisation reports into {org!.Organisation}. Your Org Admins can manage it; it gets the standard groups and its own company code." },
+            { d => d.ParentCode, org.LoginCode }
+        }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        if (await dialog.Result is { Canceled: false, Data: OrgTreeRow added })
+        {
+            Snackbar.Add($"{added.Organisation} added, company code {added.LoginCode}.", Severity.Success);
+            Nav.NavigateTo($"/org/{added.LoginCode}");
+        }
+    }
+
+    private async Task TabChanged(int index)
+    {
+        if (index < 0 || index >= Tabs.Length || !Nav.IsOn(Code is null ? "org" : $"org/{Code}", Tabs)) return;
+        tabIndex = index;
+        Nav.NavigateTo($"/org/{org?.LoginCode}/{Tabs[index]}", replace: true);
+        await Task.CompletedTask;
+    }
+
+    private async Task LoadTabAsync(string tab)
+    {
+        tabLoading = true;
+        await TryAsync(async () =>
+        {
+            switch (tab)
+            {
+                case "users": users = await Db.QueryAsync<UserRow>("select * from {S}.Portal_Users order by uLastName, uFirstName"); break;
+                case "logins": logins = await Db.QueryAsync<LoginRow>("select * from {S}.Portal_Logins order by LoginAccount"); break;
+                case "groups": groups = await Db.QueryAsync<GroupRow>("select * from {S}.Portal_Groups order by GroupName"); break;
+                case "library": library = await Db.QueryAsync<PbPlaybook>("select * from {S}.Portal_Playbooks where Level = 'Library' and IsMine = 1 order by ShortName"); break;
+                case "workbooks": workbooks = await Db.QueryAsync<PbPlaybook>("select * from {S}.Portal_Playbooks where Level = 'Workbook' and IsMine = 1 order by Created desc"); break;
+                case "partners": partners = await Db.QueryAsync<PartnerAccessRow>("select * from {S}.Portal_Partner_Access order by GrantedDate desc"); break;
+                case "below":
+                    var path = tree?.Path ?? org?.Organisation ?? "";
+                    below = await Db.QueryAsync<OrgTreeRow>(
+                        "select * from {S}.Portal_Organisations_Tree where Path like @p order by Path", new { p = path.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]") + " > %" });
+                    break;
+            }
+            loadedTab = tab;
+        });
+        tabLoading = false;
+    }
+
+    private sealed class OrgCounts
+    {
+        public int Users { get; set; }
+        public int Logins { get; set; }
+        public int Groups { get; set; }
+        public int Library { get; set; }
+        public int Workbooks { get; set; }
+        public int Partners { get; set; }
+    }
+}

@@ -1,0 +1,23 @@
+@if (!string.IsNullOrEmpty(State))
+{
+    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@ColorFor(State)">@State</MudChip>
+}
+
+@code {
+    [Parameter] public string? State { get; set; }
+
+    private static Color ColorFor(string state) => state switch
+    {
+        "Overdue" or "Failed" or "Expired" or "Retired" => Color.Error,
+        "In progress" or "AwaitingPayment" or "Queued" or "Running" => Color.Info,
+        "Scheduled" or "Superseded" or "Private" => Color.Default,
+        "Complete" or "Done" or "Paid" or "Free" or "Published" or "Active" or "Loaded" => Color.Success,
+        "Rejected" => Color.Error,
+        "Configured" or "Customised" => Color.Success,
+        "Submitted" or "Not started" => Color.Info,
+        "Draft" or "On hold" => Color.Warning,
+        "Needs mapping" or "Imported" => Color.Warning,
+        "Checked" => Color.Info,
+        _ => Color.Default
+    };
+}

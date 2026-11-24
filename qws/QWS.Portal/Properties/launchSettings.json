@@ -1,0 +1,19 @@
+﻿{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+    "profiles": {
+      "dev-windows": {
+        "commandName": "Project",
+        "dotnetRunMessages": true,
+        "launchBrowser": false,
+        "applicationUrl": "http://localhost:5253",
+        "environmentVariables": {
+          "ASPNETCORE_ENVIRONMENT": "Development",
+          "ConnectionStrings__Portal": "Server=localhost\\SQLEXPRESS;Database=Rtisan_Live;Integrated Security=True;TrustServerCertificate=True;Application Name=QwikWins Portal",
+          "ConnectionStrings__Worker": "Server=localhost\\SQLEXPRESS;Database=Rtisan_Live;Integrated Security=True;TrustServerCertificate=True;Application Name=QwikWins Worker",
+          "Portal__DirectorySchema": "QWS",
+          "Portal__ShowTwoFactorCodeOnScreen": "true",
+          "Worker__Enabled": "false"
+        }
+      }
+    }
+  }

@@ -1,0 +1,31 @@
+@* The product name with the tagline stacked one word per line:  QwikWins / Compliance / Clarity / Confidence *@
+<div class="ace-brand">
+    <div class="ace-brand-name">@Name</div>
+    <div class="ace-brand-tag">
+        @foreach (var line in Lines)
+        {
+            <div>@line</div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public string? Name { get; set; } = "QwikWins";
+    [Parameter] public string? Tagline { get; set; } = "When Experience Mentors, you accelerate.";
+
+    // one line per sentence; a single sentence is split into two lines of about the same length
+    private IEnumerable<string> Lines
+    {
+        get
+        {
+            var sentences = (Tagline ?? "").Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (sentences.Length != 1) return sentences;
+            var words = sentences[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length < 3) return sentences;
+            var half = (sentences[0].Length + 1) / 2;
+            int cut = 1, run = words[0].Length;
+            while (cut < words.Length - 1 && run + 1 + words[cut].Length <= half) run += 1 + words[cut++].Length;
+            return [string.Join(' ', words[..cut]), string.Join(' ', words[cut..])];
+        }
+    }
+}

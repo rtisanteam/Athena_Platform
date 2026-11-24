@@ -1,0 +1,23 @@
+@page "/account/signout"
+@layout AccountLayout
+@attribute [ExcludeFromInteractiveRouting]
+@inject AccountService Accounts
+@inject NavigationManager Nav
+
+<PageTitle>Signed out · QwikWins</PageTitle>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (token, schema) = SessionCookies.Read(HttpContext);
+        if (token is not null && schema is not null)
+        {
+            try { await Accounts.EndAsync(schema, token); }
+            catch (AceUserException) { /* already ended */ }
+        }
+        SessionCookies.Clear(HttpContext);
+        Nav.NavigateTo("/account/signin", forceLoad: true);
+    }
+}

@@ -1,0 +1,78 @@
+@* The instructions at the top of a screen: "What you are looking at" and "What you can do", read from
+   Screen_Instructions by the screen's key. A Portal administrator sees Edit above them (and Add when a screen has none);
+   every change is kept in the row's notes history (Screen_Instructions_Save). *@
+@inject AceDb Db
+@inject UserSession Session
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+@if (row is { IsShown: true } && (row.LookingAt is not null || row.WhatYouCanDo is not null) || CanEditText)
+{
+    <div class="cfg-instructions">
+        @if (CanEditText)
+        {
+            <div class="cfg-instructions-edit">
+                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Edit" OnClick="EditAsync">
+                    @(row is null ? "Add instructions for this screen" : "Edit instructions")
+                </MudButton>
+                @if (!string.IsNullOrEmpty(row?.Notes_History))
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.History" OnClick="HistoryAsync">Changes</MudButton>
+                }
+            </div>
+        }
+        @if (row is { IsShown: true })
+        {
+            <div class="cfg-instructions-body">
+                @if (!string.IsNullOrEmpty(row.LookingAt))
+                {
+                    <div><div class="cfg-instructions-label">What you are looking at</div><div>@row.LookingAt</div></div>
+                }
+                @if (!string.IsNullOrEmpty(row.WhatYouCanDo))
+                {
+                    <div><div class="cfg-instructions-label">What you can do</div><div>@row.WhatYouCanDo</div></div>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>The screen's stable key, e.g. Library or Playbook.Library.Draft.</summary>
+    [Parameter, EditorRequired] public string ScreenKey { get; set; } = "";
+    /// <summary>What the screen is called, used when an administrator adds its first instructions.</summary>
+    [Parameter] public string? ScreenName { get; set; }
+
+    private ScreenInstructionRow? row;
+    private string? loadedFor;
+    private bool CanEditText => Session.Current?.Role == "PortalAdmin" || Session.Current?.SignedInRole == "PortalAdmin";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedFor == ScreenKey) return;
+        loadedFor = ScreenKey;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() =>
+        row = await Db.FirstAsync<ScreenInstructionRow>("select * from {S}.Screen_Instructions where ScreenKey = @k", new { k = ScreenKey });
+
+    private async Task EditAsync()
+    {
+        var d = await DialogService.ShowAsync<ScreenInstructionsDialog>("Instructions", new DialogParameters<ScreenInstructionsDialog>
+        {
+            { x => x.ScreenKey, ScreenKey }, { x => x.ScreenName, row?.ScreenName ?? ScreenName ?? ScreenKey },
+            { x => x.LookingAt, row?.LookingAt }, { x => x.WhatYouCanDo, row?.WhatYouCanDo }
+        }, new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true });
+        if ((await d.Result) is { Canceled: false })
+        {
+            await LoadAsync();
+            Snackbar.Add("Instructions saved.", Severity.Success);
+            StateHasChanged();
+        }
+    }
+
+    private Task HistoryAsync() =>
+        DialogService.ShowMessageBoxAsync($"Changes to the instructions: {row?.ScreenName}",
+            (MarkupString)$"<pre class=\"ace-notes-history\">{System.Net.WebUtility.HtmlEncode(row?.Notes_History)}</pre>", yesText: "Close");
+}

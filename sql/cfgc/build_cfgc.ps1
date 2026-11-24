@@ -13,10 +13,11 @@
   Windows sign-in (sqlcmd -E). Safe to run again. Output to the console and ..\logs\build_cfgc_<timestamp>.log.
       .\build_cfgc.ps1                  (CFGC)
       .\build_cfgc.ps1 -Schema ACE      (Athena-CE; run sql\48_ACE_restructure_retire_v2.sql once before the first build)
+      .\build_cfgc.ps1 -Schema QWS      (QwikWins; sql\qws\build_qws.ps1 runs it after the QWS identity)
   ACE has its own identity, keywords and settings, so it has no bridge.
 #>
 param(
-  [ValidateSet('CFGC', 'ACE')] [string]$Schema = 'CFGC',
+  [ValidateSet('CFGC', 'ACE', 'QWS')] [string]$Schema = 'CFGC',
   [string]$Server   = 'localhost\SQLEXPRESS',
   [string]$Database = 'Rtisan_Live'
 )

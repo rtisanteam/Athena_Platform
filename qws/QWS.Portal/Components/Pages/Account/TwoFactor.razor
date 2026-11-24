@@ -1,0 +1,95 @@
+@page "/account/two-factor"
+@layout AccountLayout
+@attribute [ExcludeFromInteractiveRouting]
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.Extensions.Options
+@inject AccountService Accounts
+@inject NavigationManager Nav
+@inject IOptions<PortalOptions> Options
+
+<PageTitle>Verification code · QwikWins</PageTitle>
+
+<h1 class="acc-title">Check your email</h1>
+
+@if (sentTo is not null)
+{
+    <p class="acc-text">We have sent a 6-digit code to <strong>@sentTo</strong>. It lasts 10 minutes.</p>
+}
+@if (devCode is not null)
+{
+    <div class="acc-note"><strong>Test system:</strong> email is not set up yet, so the code is shown here: <code>@devCode</code></div>
+}
+@if (message is not null)
+{
+    <div class="acc-error" role="alert">@message</div>
+}
+
+<EditForm Model="Input" FormName="verify" OnValidSubmit="VerifyAsync" method="post" class="acc-form">
+    <DataAnnotationsValidator />
+    <label>
+        <span>Verification code</span>
+        <InputText @bind-Value="Input!.Code" autocomplete="one-time-code" inputmode="numeric" maxlength="6" />
+        <ValidationMessage For="() => Input!.Code" />
+    </label>
+    <button type="submit" class="acc-button">Verify</button>
+</EditForm>
+
+<form method="post" @formname="resend" @onsubmit="ResendAsync" class="acc-links">
+    <AntiforgeryToken />
+    <button type="submit" class="acc-link">Send a new code</button>
+    <a class="acc-link" href="/account/signout">Cancel</a>
+</form>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+    [SupplyParameterFromForm(FormName = "verify")] private CodeModel? Input { get; set; }
+
+    private string? sentTo, devCode, message, token, schema;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        (token, schema) = SessionCookies.Read(HttpContext);
+        if (token is null || schema is null) { Nav.NavigateTo("/account/signin", forceLoad: true); return; }
+        if (HttpMethods.IsGet(HttpContext.Request.Method)) await SendCodeAsync();
+    }
+
+    private async Task SendCodeAsync()
+    {
+        try
+        {
+            var code = await Accounts.StartTwoFactorAsync(schema!, token!);
+            sentTo = Mask(code?.Email);
+            // TODO (Azure Communication Services): email the code here instead of showing it
+            if (Options.Value.ShowTwoFactorCodeOnScreen) devCode = code?.Code;
+        }
+        catch (AceUserException e) { message = e.Message; }
+    }
+
+    private Task ResendAsync() => SendCodeAsync();
+
+    private async Task VerifyAsync()
+    {
+        if (Input is null) return;
+        try
+        {
+            var stage = await Accounts.VerifyTwoFactorAsync(schema!, token!, Input.Code);
+            Nav.NavigateTo(AccountService.PageFor(stage), forceLoad: true);
+        }
+        catch (AceUserException e) { message = e.Message; }
+    }
+
+    private static string? Mask(string? email)
+    {
+        if (string.IsNullOrEmpty(email) || !email.Contains('@')) return email;
+        var at = email.IndexOf('@');
+        return email[..1] + new string('•', Math.Max(1, at - 1)) + email[at..];
+    }
+
+    private sealed class CodeModel
+    {
+        [Required(ErrorMessage = "Enter the code from the email.")]
+        [RegularExpression(@"^\s*\d{6}\s*$", ErrorMessage = "The code is 6 digits.")]
+        public string Code { get; set; } = "";
+    }
+}

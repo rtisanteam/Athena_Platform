@@ -1,0 +1,51 @@
+@* Creates a workbook from a Library playbook (Playbook_Manage CREATEWORKBOOK). Returns the new workbook's PlaybooksID. *@
+@inject AceDb Db
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent><MudText Typo="Typo.h6">Create a workbook</MudText></TitleContent>
+    <DialogContent>
+        <MudText Class="mb-3 ace-muted">
+            From <strong>@Name</strong> version @Version. The workbook keeps this version: later changes to the playbook reach it
+            only if you move it before anyone starts work in it.
+        </MudText>
+        <MudForm @ref="form">
+            <MudTextField @bind-Value="title" Label="Workbook name" Variant="Variant.Outlined" Required="true" RequiredError="Give the workbook a name."
+                          MaxLength="200" AutoFocus="true" HelperText="For example: AR review Q1 2027" Class="mb-3" />
+            <MudDatePicker @bind-Date="due" Label="@(live ? "First review" : "Due (optional)")" Variant="Variant.Outlined" DateFormat="d MMM yyyy"
+                           Clearable="true" Editable="true" PickerVariant="PickerVariant.Dialog" Class="mb-2" Style="max-width:260px" />
+            <MudCheckBox T="bool" @bind-Value="live" Label="A standing workbook: reviewed regularly rather than completed" Dense="true" />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()" Disabled="saving">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="CreateAsync" Disabled="saving">@(saving ? "Creating…" : "Create workbook")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter] public string PlaybookID { get; set; } = "";
+    [Parameter] public string? Name { get; set; }
+    [Parameter] public string? Version { get; set; }
+
+    private MudForm? form;
+    private string? title;
+    private DateTime? due;
+    private bool live, saving;
+
+    private async Task CreateAsync()
+    {
+        if (form is null) return;
+        await form.ValidateAsync();
+        if (!form.IsValid) return;
+        saving = true;
+        try
+        {
+            var rows = await Db.ProcAsync<PbPlaybook>("Playbook_Manage", new { inCmd = "CREATEWORKBOOK", inPlaybookID = PlaybookID, inTitle = title?.Trim(), inDueDate = due, inIsLive = live });
+            Dialog.Close(DialogResult.Ok(rows.FirstOrDefault()?.PlaybooksID));
+        }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
+        saving = false;
+    }
+}
