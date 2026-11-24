@@ -25,7 +25,7 @@ INSERT @kw VALUES
     ('Audit',        'All',                  '1 = write Transactions_ archive rows, 0 = off',   1, 1,    'Transactions_*'),
     ('Branding',     'ProductName',          'QwikWins',                                        1, NULL, 'Portal'),
     ('Branding',     'Tagline',              'When Experience Mentors, you accelerate',                             2, NULL, 'Portal'),
-    ('Branding',     'DefaultLogo',          '/images/qws-logo.svg',                            3, NULL, 'Portal'),
+    ('Branding',     'DefaultLogo',          '/images/qwikwins-logo.webp',                            3, NULL, 'Portal'),
     ('Security',     'SessionIdleMinutes',   'Minutes of inactivity before a session ends',     1, 30,   'QWS.Sessions'),
     ('Security',     'SessionMaxHours',      'Hours before a session ends regardless',          2, 12,   'QWS.Sessions'),
     ('Security',     'PortalAppName',        'QwikWins Portal',                                 3, NULL, 'QWS.Sessions'),
@@ -151,6 +151,6 @@ IF NOT EXISTS (SELECT 1 FROM QWS.Logins l JOIN QWS.Users u ON u.UsersID = l.User
     EXEC QWS.Logins_Manage 'CREATE', @inOrg = 'QWSADMIN', @inUser = 'rab@rtisan.co.uk';
 GO
 
-UPDATE QWS.Organisations SET oLogoPath = '/images/qws-logo.svg', Modified = GETDATE(), ModifiedBy = 'System'
+UPDATE QWS.Organisations SET oLogoPath = '/images/qwikwins-logo.webp', Modified = GETDATE(), ModifiedBy = 'System'
 WHERE  oLoginCode = 'QWSADMIN' AND ISNULL(oLogoPath, '') = '';
 GO
