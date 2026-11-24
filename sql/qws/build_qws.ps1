@@ -11,6 +11,7 @@
     ..\cfgc\build_cfgc.ps1 -Schema QWS   the playbook engine (Store / Library / Workbook)
     04_QWS_demo_organisations.sql   QwikWins Public Share (Wayfinder), QwikWins Public Community and Acme Cafes Ltd, and their people
     05_QWS_seed_tea.sql             the tea diagnostic, course and brew planner, published and downloaded
+    06_QWS_portal_gaps.sql          views the portal reads that QWS does not have yet (Partner access, empty for now)
   Windows sign-in (sqlcmd -E). Safe to run again. Output to the console and ..\logs\build_qws_<timestamp>.log.
 
   The password secret word is read from QWS_PASSWORD_PEPPER and passed to script 02, which builds QWS.Password_Hash
@@ -50,4 +51,5 @@ Invoke-Step '03_QWS_identity_seed.sql'
 & (Join-Path $here '..\cfgc\build_cfgc.ps1') -Schema QWS -Server $Server -Database $Database 2>&1 | Tee-Object -FilePath $log -Append
 Invoke-Step '04_QWS_demo_organisations.sql'
 Invoke-Step '05_QWS_seed_tea.sql'
+Invoke-Step '06_QWS_portal_gaps.sql'
 "Done. Log: $log"
