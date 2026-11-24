@@ -9,7 +9,7 @@
     02_QWS_identity_modules.sql     their functions, views and procedures (Password_Hash from QWS_PASSWORD_PEPPER)
     03_QWS_identity_seed.sql        settings, permissions, QWS_Admin and the super admin
     ..\cfgc\build_cfgc.ps1 -Schema QWS   the playbook engine (Store / Library / Workbook)
-    04_QWS_demo_organisations.sql   J's Tuition Club (Wayfinder), J's Community and Acme Cafes Ltd, and their people
+    04_QWS_demo_organisations.sql   QwikWins Public Share (Wayfinder), QwikWins Public Community and Acme Cafes Ltd, and their people
     05_QWS_seed_tea.sql             the tea diagnostic, course and brew planner, published and downloaded
   Windows sign-in (sqlcmd -E). Safe to run again. Output to the console and ..\logs\build_qws_<timestamp>.log.
 

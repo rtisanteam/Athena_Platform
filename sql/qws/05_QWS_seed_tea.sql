@@ -1,8 +1,8 @@
 /*  05_QWS_seed_tea.sql  (QwikWins demo content: the tea diagnostic, the tea course and the brew planner)
 
-    The content in docs/qwikwins-tea-course.md, written in J's Tuition Club's Library, then submitted to the Store and
+    The content in docs/qwikwins-tea-course.md, written in QwikWins Public Share's Library, then submitted to the Store and
     approved by QWS_Admin, and downloaded:
-      J's Community   all three (Tea know-how diagnostic, Making the perfect cup of tea, Brew planner)
+      QwikWins Public Community   all three (Tea know-how diagnostic, Making the perfect cup of tea, Brew planner)
       Acme Cafes Ltd  the course and the brew planner (the diagnostic comes with the course)
     The kind of content (Diagnostic / Course / App) is held in StandardName for now; a proper content-type column comes
     with the QwikWins engine additions (show-when, tool and content steps, assigned workbooks, workbook links).
@@ -11,11 +11,11 @@
 */
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
-DECLARE @Org nvarchar(20) = QWS.GETOrganisationID('GETID', '/J''s Tuition Club'), @Active nvarchar(20) = QWS.KW('RecordState', 'Active'),
+DECLARE @Org nvarchar(20) = QWS.GETOrganisationID('GETID', '/QwikWins Public Share'), @Active nvarchar(20) = QWS.KW('RecordState', 'Active'),
         @Lib nvarchar(20) = QWS.KW('PlaybookLevel', 'Library'), @Now datetime = GETDATE(), @By varchar(60) = 'Setup';
-IF @Org IS NULL BEGIN RAISERROR('J''s Tuition Club not found - run 04_QWS_demo_organisations.sql first.', 16, 1); RETURN; END
+IF @Org IS NULL BEGIN RAISERROR('QwikWins Public Share not found - run 04_QWS_demo_organisations.sql first.', 16, 1); RETURN; END
 IF EXISTS (SELECT 1 FROM QWS.Playbooks WHERE OrganisationsID = @Org AND LevelID = @Lib AND ShortName = N'Tea know-how diagnostic')
-BEGIN PRINT 'The tea content is already in J''s Tuition Club''s Library.'; RETURN; END
+BEGIN PRINT 'The tea content is already in QwikWins Public Share''s Library.'; RETURN; END
 
 ---------------------------------------------------------------------------------------------- the three playbooks
 DECLARE @PB TABLE (PB varchar(10), Name nvarchar(80), Kind varchar(20), Descr nvarchar(1000), Summ nvarchar(400));
@@ -178,7 +178,7 @@ COMMIT;
 
 ---------------------------------------------------------------------------------------------- published, then downloaded
 DECLARE @Store nvarchar(20), @Client nvarchar(20),
-        @Community nvarchar(20) = QWS.GETOrganisationID('GETID', '/J''s Community'),
+        @Community nvarchar(20) = QWS.GETOrganisationID('GETID', '/QwikWins Public Community'),
         @Acme nvarchar(20) = QWS.GETOrganisationID('GETID', '/Acme Cafes Ltd');
 DECLARE pub CURSOR LOCAL FAST_FORWARD FOR SELECT PB, PlaybooksID FROM @Built;
 OPEN pub; FETCH pub INTO @Kb, @P;
@@ -186,7 +186,7 @@ WHILE @@FETCH_STATUS = 0 BEGIN
     EXEC QWS.Playbook_Manage @inCmd = 'SUBMIT', @inPlaybookID = @P, @inType = 'Configure', @inPrice = 0, @inBy = @By;
     SELECT TOP 1 @Store = PlaybooksID FROM QWS.Playbooks WHERE SourcePlaybooksID = @P AND LevelID = QWS.KW('PlaybookLevel', 'Store') ORDER BY ID DESC;
     EXEC QWS.Playbook_Manage @inCmd = 'APPROVE', @inPlaybookID = @Store, @inBy = @By;
-    -- J's Community takes all three; Acme the course and the brew planner
+    -- QwikWins Public Community takes all three; Acme the course and the brew planner
     DECLARE cl CURSOR LOCAL FAST_FORWARD FOR
         SELECT @Community UNION ALL SELECT @Acme WHERE @Kb IN ('COURSE', 'APP');
     OPEN cl; FETCH cl INTO @Client;
