@@ -79,27 +79,12 @@ else
             </MudDataGrid>
         </MudTabPanel>
 
-        <MudTabPanel Text="Collections" BadgeData="@counts.Collections" Icon="@Icons.Material.Outlined.LibraryBooks">
-            <CollectionGrid Items="collections" Loading="tabLoading" />
+        <MudTabPanel Text="Library" BadgeData="@counts.Library" Icon="@Icons.Material.Outlined.LocalLibrary">
+            <PlaybookTable Rows="library" Mode="Library" CanEdit="canAdmin" Changed="@(_ => LoadTabAsync("library"))" Empty="No playbooks in this organisation's Library yet." />
         </MudTabPanel>
 
         <MudTabPanel Text="Workbooks" BadgeData="@counts.Workbooks" Icon="@Icons.Material.Outlined.FactCheck">
-            <WorkbookGrid Items="workbooks" Loading="tabLoading" />
-        </MudTabPanel>
-
-        <MudTabPanel Text="Evidence" BadgeData="@counts.Evidence" Icon="@Icons.Material.Outlined.UploadFile">
-            <MudDataGrid T="EvidenceUploadRow" Items="evidence" Dense="true" Hover="true" Loading="tabLoading">
-                <Columns>
-                    <TemplateColumn Title="Status"><CellTemplate><StateChip State="@context.Item.Status" /></CellTemplate></TemplateColumn>
-                    <PropertyColumn Property="x => x.Submitted" Title="Submitted" Format="d MMM yyyy" />
-                    <PropertyColumn Property="x => x.WorkBookName" Title="Workbook" />
-                    <PropertyColumn Property="x => x.QuestionRef" Title="Ref" />
-                    <PropertyColumn Property="x => x.EvidenceName" Title="Evidence" />
-                    <PropertyColumn Property="x => x.FileName" Title="File" />
-                    <PropertyColumn Property="x => x.OverallRisk" Title="Risk /10" />
-                    <PropertyColumn Property="x => x.Summary" Title="Summary" />
-                </Columns>
-            </MudDataGrid>
+            <PlaybookTable Rows="workbooks" Mode="Workbook" CanEdit="canAdmin" Changed="@(_ => LoadTabAsync("workbooks"))" Empty="No workbooks yet." />
         </MudTabPanel>
 
         <MudTabPanel Text="Partner access" BadgeData="@counts.Partners" Icon="@Icons.Material.Outlined.Handshake">
@@ -149,26 +134,6 @@ else
                     </MudSimpleTable>
                 </MudPaper>
 
-                <SectionHeader Title="@($"Roll-up: every workbook in {org.Organisation} and below")" />
-                <MudPaper Outlined="true">
-                    <MudSimpleTable Hover="true" Dense="true" Class="ace-report-table">
-                        <thead><tr><th>Organisation</th><th>Workbook</th><th>Standard</th><th style="min-width:150px">Answered</th><th class="num">Achieved</th><th class="num">High risks</th></tr></thead>
-                        <tbody>
-                            @foreach (var r in rollup)
-                            {
-                                <tr class="ace-row-link" @onclick="@(() => Nav.NavigateTo($"/reports/executive/{r.WorkbooksID}"))">
-                                    <td>@r.Organisation</td>
-                                    <td><strong>@r.WorkBookName</strong></td>
-                                    <td>@r.Standard</td>
-                                    <td><div class="d-flex align-center gap-2"><MudProgressLinear Value="@((double)r.CompletePct)" Color="Color.Secondary" Rounded="true" /><span>@($"{r.CompletePct:0}%")</span></div></td>
-                                    <td class="num"><strong>@($"{r.AchievedPct:0}%")</strong></td>
-                                    <td class="num">@(r.HighRisks > 0 ? r.HighRisks.ToString() : "")</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </MudSimpleTable>
-                </MudPaper>
-                <MudText Typo="Typo.caption" Class="ace-muted mt-2 d-block">Select a workbook to open its executive summary; select an organisation to switch to it.</MudText>
             }
         </MudTabPanel>
     </MudTabs>
@@ -178,12 +143,11 @@ else
     [Parameter] public string? Code { get; set; }
     [Parameter] public string? Tab { get; set; }
 
-    private static readonly string[] Tabs = ["users", "logins", "groups", "collections", "workbooks", "evidence", "partners", "below"];
+    private static readonly string[] Tabs = ["users", "logins", "groups", "library", "workbooks", "partners", "below"];
 
     private OrganisationRow? org;
     private OrgTreeRow? tree;
     private List<OrgTreeRow> below = [];
-    private List<RollupRow> rollup = [];
     private OrgCounts counts = new();
     private List<BreadcrumbItem> crumbs = [];
     private int tabIndex;
@@ -194,9 +158,8 @@ else
     private List<UserRow> users = [];
     private List<LoginRow> logins = [];
     private List<GroupRow> groups = [];
-    private List<CollectionRow> collections = [];
-    private List<WorkbookV2Row> workbooks = [];
-    private List<EvidenceUploadRow> evidence = [];
+    private List<PbPlaybook> library = [];
+    private List<PbPlaybook> workbooks = [];
     private List<PartnerAccessRow> partners = [];
 
     protected override async Task OnParametersSetAsync()
@@ -231,9 +194,8 @@ else
             select Users       = (select count(*) from {S}.Portal_Users),
                    Logins      = (select count(*) from {S}.Portal_Logins),
                    Groups      = (select count(*) from {S}.Portal_Groups),
-                   Collections = (select count(*) from {S}.Portal_Collections where Retired is null),
-                   Workbooks   = (select count(*) from {S}.Portal_Workbooks_V2),
-                   Evidence    = (select count(*) from {S}.Portal_Evidence_Uploads),
+                   Library     = (select count(*) from {S}.Portal_Playbooks where Level = 'Library' and IsMine = 1),
+                   Workbooks   = (select count(*) from {S}.Portal_Playbooks where Level = 'Workbook' and IsMine = 1),
                    Partners    = (select count(*) from {S}.Portal_Partner_Access)
             """) ?? new();
         crumbs = [new("Organisations", "/organisations"), new(org.Organisation ?? "", null, true)];
@@ -274,15 +236,13 @@ else
                 case "users": users = await Db.QueryAsync<UserRow>("select * from {S}.Portal_Users order by uLastName, uFirstName"); break;
                 case "logins": logins = await Db.QueryAsync<LoginRow>("select * from {S}.Portal_Logins order by LoginAccount"); break;
                 case "groups": groups = await Db.QueryAsync<GroupRow>("select * from {S}.Portal_Groups order by GroupName"); break;
-                case "collections": collections = await Db.QueryAsync<CollectionRow>("select * from {S}.Portal_Collections order by Retired, Title"); break;
-                case "workbooks": workbooks = await Db.QueryAsync<WorkbookV2Row>("select * from {S}.Portal_Workbooks_V2 order by StartDate desc"); break;
-                case "evidence": evidence = await Db.QueryAsync<EvidenceUploadRow>("select * from {S}.Portal_Evidence_Uploads order by Submitted desc"); break;
+                case "library": library = await Db.QueryAsync<PbPlaybook>("select * from {S}.Portal_Playbooks where Level = 'Library' and IsMine = 1 order by ShortName"); break;
+                case "workbooks": workbooks = await Db.QueryAsync<PbPlaybook>("select * from {S}.Portal_Playbooks where Level = 'Workbook' and IsMine = 1 order by Created desc"); break;
                 case "partners": partners = await Db.QueryAsync<PartnerAccessRow>("select * from {S}.Portal_Partner_Access order by GrantedDate desc"); break;
                 case "below":
                     var path = tree?.Path ?? org?.Organisation ?? "";
                     below = await Db.QueryAsync<OrgTreeRow>(
                         "select * from {S}.Portal_Organisations_Tree where Path like @p order by Path", new { p = path.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]") + " > %" });
-                    rollup = await Db.QueryAsync<RollupRow>("select * from {S}.Portal_Org_Rollup order by Path, WorkBookName");
                     break;
             }
             loadedTab = tab;
@@ -295,9 +255,8 @@ else
         public int Users { get; set; }
         public int Logins { get; set; }
         public int Groups { get; set; }
-        public int Collections { get; set; }
+        public int Library { get; set; }
         public int Workbooks { get; set; }
-        public int Evidence { get; set; }
         public int Partners { get; set; }
     }
 }

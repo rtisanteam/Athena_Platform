@@ -72,6 +72,12 @@ public sealed class PbContent
     public string? SectionName { get; set; }
     public int DisplayOrder { get; set; }
     public string? QuestionNumber { get; set; }
+    public string? QuestionTitle { get; set; }         // its short name, e.g. Policies for information security
+    public string? RequirementBasis { get; set; }      // Explicit requirement | Implied requirement | Good practice
+    public string? RequirementText { get; set; }       // what the standard requires, paraphrased
+    public string? WhyItMatters { get; set; }
+    public string? ConsultedGroup { get; set; }
+    public string? InformedGroup { get; set; }
     public string? QuestionFormal { get; set; }
     public string? Question { get; set; }
     public string? Guidance { get; set; }

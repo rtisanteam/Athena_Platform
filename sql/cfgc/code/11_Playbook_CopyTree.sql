@@ -1,4 +1,4 @@
--- Code: Procedure  Playbook_CopyTree  v1.1  Internal: copies a playbook's content (questions, answers, answer data, rules, rule lines) into another playbook
+-- Code: Procedure  Playbook_CopyTree  v1.2  Internal: copies a playbook's content (questions, answers, answer data, rules, rule lines) into another playbook
 CREATE OR ALTER PROCEDURE {[SchemaName]}.Playbook_CopyTree (
         @inFromID       nvarchar(20),           -- the playbook copied
         @inToID         nvarchar(20),           -- the playbook it goes into (its own row made by the caller; any content it has is replaced)
@@ -23,10 +23,10 @@ delete {[SchemaName]}.Playbooks_AnswerData  where PlaybooksID = @inToID
 delete {[SchemaName]}.Playbooks_Answers     where PlaybooksID = @inToID
 delete {[SchemaName]}.Playbooks_Questions   where PlaybooksID = @inToID
 
-insert into {[SchemaName]}.Playbooks_Questions (StatusID, OrganisationsID, PlaybooksID, QuestionKey, SectionName, DisplayOrder, QuestionNumber,
-       QuestionFormal, Question, Guidance, Weighting, ImpactID, RiskStatement, CommentRequired, ResponsibleGroup, AccountableGroup, ConsultedGroup,
+insert into {[SchemaName]}.Playbooks_Questions (StatusID, OrganisationsID, PlaybooksID, QuestionKey, SectionName, DisplayOrder, QuestionNumber, Title,
+       QuestionFormal, Question, Guidance, RequirementBasisID, RequirementText, WhyItMatters, Weighting, ImpactID, RiskStatement, CommentRequired, ResponsibleGroup, AccountableGroup, ConsultedGroup,
        InformedGroup, IsIncluded, ExclusionReason, ChangedInVersion, Notes, Created, CreatedBy)
-select @Active, @Org, @inToID, QuestionKey, SectionName, DisplayOrder, QuestionNumber, QuestionFormal, Question, Guidance, Weighting, ImpactID,
+select @Active, @Org, @inToID, QuestionKey, SectionName, DisplayOrder, QuestionNumber, Title, QuestionFormal, Question, Guidance, RequirementBasisID, RequirementText, WhyItMatters, Weighting, ImpactID,
        RiskStatement, CommentRequired, ResponsibleGroup, AccountableGroup, ConsultedGroup, InformedGroup, IsIncluded, ExclusionReason, ChangedInVersion,
        Notes, @Now, @inBy
 from   {[SchemaName]}.Playbooks_Questions where PlaybooksID = @inFromID order by DisplayOrder, ID

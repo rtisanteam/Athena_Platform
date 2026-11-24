@@ -282,3 +282,28 @@ html, body {
 .cfg-subhead { margin-top: 22px; border-bottom-color: var(--mud-palette-gray-light, #d0d0d0); }
 .cfg-subhead:first-child, .cfg-subhead.cfg-first { margin-top: 6px; }
 .cfg-subhead-caption { margin: -2px 0 8px; font-size: 0.8rem; color: var(--mud-palette-text-secondary); }
+
+/* the restructured playbook pages (copied from CFGC, 24 Nov 2026) */
+.cfg-scroll-x { overflow-x: auto; }
+.cfg-formula { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; background: var(--mud-palette-background-gray, #f5f5f5); padding: 2px 6px; border-radius: 4px; display: inline-block; }
+/* the side menu's separators */
+.ace-nav .ace-nav-divider { margin: 6px 12px; }
+/* the Store sits at the foot of the side menu, above the logo */
+.ace-drawer-body .ace-nav { display: flex; flex-direction: column; }
+.ace-nav .ace-nav-bottom { margin-top: auto; padding-bottom: 4px; }
+/* side menu as a flex column: the separators keep their size; no sideways scroll */
+.ace-nav .ace-nav-divider { flex: 0 0 auto; }
+.ace-drawer-body .ace-nav { overflow-x: hidden; }
+.ace-drawer-body .ace-nav > * { flex: 0 0 auto; }
+
+/* a screen's instructions (ScreenInstructions): what you are looking at, what you can do */
+.cfg-instructions { background: #fff; border: 1px solid var(--ace-line); border-left: 4px solid var(--mud-palette-primary); border-radius: 6px;
+                    padding: 10px 14px; margin: 0 0 16px; }
+.cfg-instructions-edit { display: flex; gap: 4px; margin: -4px 0 4px -8px; }
+.cfg-instructions-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px 24px; font-size: .9rem; }
+.cfg-instructions-label { font-weight: 600; color: var(--ace-navy); font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; margin-bottom: 2px; }
+
+/* a question's requirement: its basis, what it requires (paraphrased) and why it matters */
+.cfg-requirement { background: var(--mud-palette-background-gray, #f5f7f9); border-radius: 6px; padding: 6px 10px; margin: 6px 0 8px; font-size: .88rem; }
+.cfg-requirement .mud-chip { margin: 0 6px 0 0; }
+.cfg-requirement-why { color: var(--mud-palette-text-secondary); margin-top: 4px; font-size: .82rem; }

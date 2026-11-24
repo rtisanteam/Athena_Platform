@@ -1,51 +1,97 @@
 @page "/store"
+@* The Store: playbooks offered to the community (Portal_Playbooks, Level Store). The Store's own organisation also reviews
+   submissions here; a publisher sees its submissions, their decisions, and who uses its playbooks. *@
 @inherits AcePage
 
-<PageTitle>Library · Athena-CE</PageTitle>
+<PageTitle>Store · Athena-CE</PageTitle>
+<PageHeading Title="Store" Subtitle="Playbooks offered to the Athena-CE community: download one to your Library to use it">
+    <Actions><MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.LocalLibrary" Href="/library">Go to your Library</MudButton></Actions>
+</PageHeading>
 
-<PageHeading Title="Library" Subtitle="Master playbooks you can download into your collection, customise and push into workbooks. Each shows who publishes it." />
-
-@if (Loading)
+@if (!Session.IsOrgAdmin)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <MudAlert Severity="Severity.Info">The Store is for your organisation's administrators: they download playbooks into your Library. Open your Library to see the playbooks you can use.</MudAlert>
 }
+else if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
 else
 {
-    <MudTextField @bind-Value="search" Placeholder="Search the library" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
-                  Immediate="true" Clearable="true" Variant="Variant.Outlined" Class="mb-4 ace-search-wide" />
-    <MudGrid Spacing="3">
-        @foreach (var p in Visible)
-        {
-            <MudItem xs="12" md="6" lg="4">
-                <MudCard Elevation="0" Outlined="true" Class="ace-card-link ace-store-card" @onclick="@(() => Nav.NavigateTo($"/store/{p.PlaybooksID}"))">
-                    <MudCardContent>
-                        <div class="d-flex justify-space-between align-start gap-2">
-                            <div>
-                                <MudText Typo="Typo.subtitle1"><strong>@p.Name</strong></MudText>
-                                <MudText Typo="Typo.caption" Class="ace-muted">Published by @p.Publisher · version @p.Version · @p.Questions questions</MudText>
-                            </div>
-                            @if (p.MyCopyID is not null) { <MudChip T="string" Size="Size.Small" Color="Color.Success">In your collection</MudChip> }
-                            else if (p.IsMine) { <MudChip T="string" Size="Size.Small">Yours</MudChip> }
-                        </div>
-                        <MudText Typo="Typo.body2" Class="my-2">@(p.Summary ?? "No summary yet.")</MudText>
-                        <div class="d-flex justify-space-between align-center">
-                            <span class="ace-muted">@(p.StandardName is null ? "" : $"{p.StandardName} {p.StandardVersion}")</span>
-                            <span class="ace-price">@(p.IsFree ? "Free" : $"£{p.DownloadPrice:0.00}")</span>
-                        </div>
-                    </MudCardContent>
-                </MudCard>
-            </MudItem>
-        }
-    </MudGrid>
+    <ScreenInstructions ScreenKey="Store" ScreenName="Store" />
+    @if (isStoreOwner)
+    {
+        <SectionHeader Title="To review" Class="cfg-first"
+                       Caption="Playbooks submitted to the Store. Open one to look through its questions and rules, then publish it or reject it with a reason." />
+        <PlaybookTable Rows="@rows.Where(r => r.PublishStatus == "Submitted")" Mode="Store" CanEdit="CanEdit" Changed="ChangedAsync" Empty="Nothing waiting for review." />
+    }
+
+    <SectionHeader Title="In the Store" Class="@(isStoreOwner ? "" : "cfg-first")"
+                   Caption="Configure only: use it as published, choosing which questions apply, who answers and values such as band limits. Customise: you may also take your own copy to change freely." />
+    <PlaybookTable Rows="@rows.Where(r => r.PublishStatus is "Published" or "OnHold" || r.PlaybookType == "ComingSoon" && r.PublishStatus == "Published")"
+                   Mode="Store" CanEdit="CanEdit" Changed="ChangedAsync" Empty="Nothing in the Store yet." />
+
+    @if (submissions.Count > 0)
+    {
+        <SectionHeader Title="@(isStoreOwner ? "Submissions" : "Your submissions")"
+                       Caption="Every submission and its decision, with the reason when one was rejected." />
+        <div class="cfg-scroll-x"><MudSimpleTable Dense="true" Bordered="true">
+            <thead><tr><th style="width:120px">Decision</th><th>Playbook</th><th>Version</th><th>Publisher</th><th>Submitted</th><th>Reviewed</th><th>Reason</th></tr></thead>
+            <tbody>
+                @foreach (var s in submissions)
+                {
+                    <tr class="ace-row-link" @onclick="@(() => Nav.NavigateTo($"/playbook/{s.StorePlaybooksID}"))">
+                        <td><StateChip State="@s.Decision" /></td>
+                        <td>@s.ShortName</td><td>@s.Version</td><td>@s.Publisher</td>
+                        <td>@s.SubmittedDate?.ToString("d MMM yyyy HH:mm") · @s.SubmittedBy</td>
+                        <td>@(s.ReviewedDate is { } r ? $"{r:d MMM yyyy HH:mm} · {s.ReviewedBy}" : "")</td>
+                        <td>@s.ReviewReason</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable></div>
+    }
+
+    @if (usage.Count > 0)
+    {
+        <SectionHeader Title="@(isStoreOwner ? "Who uses the Store's playbooks" : "Who uses your playbooks")"
+                       Caption="The organisations that downloaded each playbook and how many workbooks they run with it. Their answers and results stay theirs." />
+        <div class="cfg-scroll-x"><MudSimpleTable Dense="true" Bordered="true">
+            <thead><tr><th style="width:100px">In use</th><th>Organisation</th><th>Playbook</th><th>Version</th><th>Downloaded</th><th>How</th><th class="text-right">Workbooks</th></tr></thead>
+            <tbody>
+                @foreach (var u in usage)
+                {
+                    <tr>
+                        <td><StateChip State="@(u.InUse == 1 ? "Active" : "Retired")" /></td>
+                        <td>@u.Organisation</td><td>@u.ShortName</td><td>@u.Version</td>
+                        <td>@u.FirstDownload?.ToString("d MMM yyyy")</td>
+                        <td>@(u.Customised == 1 ? "Customised copy" : "Configure only")</td>
+                        <td class="text-right">@u.Workbooks</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable></div>
+    }
 }
 
 @code {
-    private List<LibraryEntry> entries = [];
-    private string? search;
+    private List<PbPlaybook> rows = [];
+    private List<PbSubmission> submissions = [];
+    private List<PbUsage> usage = [];
+    private bool isStoreOwner;
+    private bool CanEdit => Session.IsOrgAdmin && Session.CanEdit;
 
-    private IEnumerable<LibraryEntry> Visible => entries.Where(p => string.IsNullOrWhiteSpace(search)
-        || $"{p.Name} {p.Publisher} {p.Summary} {p.StandardName}".Contains(search, StringComparison.OrdinalIgnoreCase));
+    protected override Task OnInitializedAsync() => LoadAsync(ReadAsync);
 
-    protected override Task OnInitializedAsync() => LoadAsync(async () =>
-        entries = await Db.QueryAsync<LibraryEntry>("select * from {S}.Portal_Library where State = 'Published' or IsMine = 1 order by Name, Version desc"));
+    private async Task ReadAsync()
+    {
+        rows = await Db.QueryAsync<PbPlaybook>("select * from {S}.Portal_Playbooks where Level = 'Store' order by ShortName, VersionMajor desc, VersionMinor desc");
+        isStoreOwner = rows.FirstOrDefault()?.IsStoreOwner
+                       ?? (await Db.QueryAsync<string>("select {S}.Store_OwnerID()")).FirstOrDefault() == Session.Current?.OrganisationsID;
+        submissions = await Db.QueryAsync<PbSubmission>("select * from {S}.Portal_Store_Submissions order by SubmittedDate desc");
+        usage = await Db.QueryAsync<PbUsage>("select * from {S}.Portal_Store_Usage order by ShortName, Version, Organisation");
+    }
+
+    private async Task ChangedAsync(string? newId)
+    {
+        if (newId is not null) { Nav.NavigateTo($"/playbook/{newId}"); return; }
+        await TryAsync(ReadAsync);
+    }
 }

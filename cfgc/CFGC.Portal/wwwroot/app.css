@@ -367,3 +367,8 @@ tr.cfg-selected td:first-child { box-shadow: inset 3px 0 0 var(--mud-palette-pri
 .cfg-instructions-edit { display: flex; gap: 4px; margin: -4px 0 4px -8px; }
 .cfg-instructions-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px 24px; font-size: .9rem; }
 .cfg-instructions-label { font-weight: 600; color: var(--ace-navy); font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; margin-bottom: 2px; }
+
+/* a question's requirement: its basis, what it requires (paraphrased) and why it matters */
+.cfg-requirement { background: var(--mud-palette-background-gray, #f5f7f9); border-radius: 6px; padding: 6px 10px; margin: 6px 0 8px; font-size: .88rem; }
+.cfg-requirement .mud-chip { margin: 0 6px 0 0; }
+.cfg-requirement-why { color: var(--mud-palette-text-secondary); margin-top: 4px; font-size: .82rem; }

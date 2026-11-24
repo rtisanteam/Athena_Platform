@@ -1,31 +1,31 @@
 <MudNavMenu Class="ace-nav" Color="Color.Primary" Bordered="true">
     <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Dashboard">Dashboard</MudNavLink>
-    <MudNavLink Href="/tasks" Icon="@Icons.Material.Outlined.AssignmentInd">My tasks</MudNavLink>
-    <MudNavLink Href="/workbooks" Icon="@Icons.Material.Outlined.FactCheck">Workbooks</MudNavLink>
+    <MudNavLink Href="/library" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.LocalLibrary">Library</MudNavLink>
+    <MudNavLink Href="/workbooks" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.MenuBook">Workbooks</MudNavLink>
 
-    <MudNavGroup Title="Reports" Icon="@Icons.Material.Outlined.Assessment" Expanded="true">
-        <MudNavLink Href="/reports/operational" Icon="@Icons.Material.Outlined.TableChart">Operational</MudNavLink>
-        <MudNavLink Href="/reports/executive" Icon="@Icons.Material.Outlined.Summarize">Executive summary</MudNavLink>
-    </MudNavGroup>
-
-    <MudNavGroup Title="My configurations" Icon="@Icons.Material.Outlined.Tune" Expanded="true">
-        <MudNavLink Href="/collections" Icon="@Icons.Material.Outlined.LibraryBooks">Collection</MudNavLink>
-        @if (IsAdmin)
-        {
-            <MudNavLink Href="/org" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Business">My organisation</MudNavLink>
-        }
-        <MudNavLink Href="/store" Icon="@Icons.Material.Outlined.Storefront">Library</MudNavLink>
-    </MudNavGroup>
+    <MudDivider Class="ace-nav-divider" />
+    <MudNavLink Href="/org" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Business">My organisation</MudNavLink>
 
     @if (IsAdmin)
     {
-        <MudNavGroup Title="Admin" Icon="@Icons.Material.Outlined.AdminPanelSettings" Expanded="true">
+        <MudDivider Class="ace-nav-divider" />
+        <MudNavGroup Title="Admin" Icon="@Icons.Material.Outlined.AdminPanelSettings" Expanded="false">
             <MudNavLink Href="/organisations" Icon="@Icons.Material.Outlined.Domain">Organisations</MudNavLink>
             @if (Role == "PortalAdmin")
             {
                 <MudNavLink Href="/admin/tasks" Icon="@Icons.Material.Outlined.Schedule">Task queue</MudNavLink>
+                <MudNavLink Href="/admin/settings" Icon="@Icons.Material.Outlined.SettingsApplications">App settings</MudNavLink>
             }
         </MudNavGroup>
+    }
+
+    @* the Store: at the foot of the menu, above the logo, out of the way of the daily work *@
+    @if (IsAdmin)
+    {
+        <div class="ace-nav-bottom">
+            <MudDivider Class="ace-nav-divider" />
+            <MudNavLink Href="/store" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront">Store</MudNavLink>
+        </div>
     }
 </MudNavMenu>
 
@@ -34,5 +34,6 @@
     [Parameter] public string? Role { get; set; }
     [Parameter] public string? AccessLevel { get; set; }
 
+    /// <summary>Administrators see the Store (downloading, submitting and reviewing playbooks) and the Admin pages.</summary>
     private bool IsAdmin => Role is "OrgAdmin" or "PortalAdmin" || AccessLevel == "Full";
 }

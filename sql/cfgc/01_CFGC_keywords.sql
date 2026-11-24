@@ -1,11 +1,11 @@
 /*  01_CFGC_keywords.sql  (CFGC restructure: the lists the new playbook engine uses)
-    Keywords are shared with CFG (CFGC.Keywords is a synonym), so these are new categories that do not clash with the old
+    A {[SchemaName]} template, installed in CFGC and ACE. In CFGC keywords are shared with CFG (a synonym), so these are new categories that do not clash with the old
     engine's (its PlaybookKind "Library" meant what is now the Store). Reused as they are: RiskLevel, ResponseStatus,
     RecordState. kName is what the code compares; kDescription is what people see. Safe to run again.
 */
 SET NOCOUNT ON;
-DECLARE @Sys nvarchar(20) = CFGC.GETOrganisationID('GETID', '/System'),
-        @Active nvarchar(20) = CFGC.GETKeywordID('GETID', '/System', 'RecordState', 'Active');
+DECLARE @Sys nvarchar(20) = {[SchemaName]}.GETOrganisationID('GETID', '/System'),
+        @Active nvarchar(20) = {[SchemaName]}.GETKeywordID('GETID', '/System', 'RecordState', 'Active');
 DECLARE @kw TABLE (Cat nvarchar(100), Name nvarchar(100), Descr nvarchar(100), Ord int, Field nvarchar(200));
 INSERT @kw VALUES
     -- where a playbook is
@@ -59,12 +59,16 @@ INSERT @kw VALUES
     ('Comparison', 'empty',     'is empty (or unreadable)',                                 8, 'Playbooks_RuleLines.OperatorID'),
     ('Comparison', 'notempty',  'is not empty',                                             9, 'Playbooks_RuleLines.OperatorID'),
     ('Comparison', 'in',        'in the list (comma separated)',                           10, 'Playbooks_RuleLines.OperatorID'),
-    ('Comparison', 'otherwise', 'anything else',                                           11, 'Playbooks_RuleLines.OperatorID');
+    ('Comparison', 'otherwise', 'anything else',                                           11, 'Playbooks_RuleLines.OperatorID'),
+    -- why a question is asked: what the standard behind it requires (paraphrased, never quoted)
+    ('RequirementBasis', 'Explicit',     'Explicit requirement',                                1, 'Playbooks_Questions.RequirementBasisID'),
+    ('RequirementBasis', 'Implied',      'Implied requirement',                                 2, 'Playbooks_Questions.RequirementBasisID'),
+    ('RequirementBasis', 'GoodPractice', 'Good practice',                                       3, 'Playbooks_Questions.RequirementBasisID');
 UPDATE k SET kDescription = w.Descr, kOrder = w.Ord, kFieldName = w.Field, Modified = GETDATE(), ModifiedBy = 'Setup'
-FROM   CFGC.Keywords k JOIN @kw w ON w.Cat = k.kCategoryName AND w.Name = k.kName
+FROM   {[SchemaName]}.Keywords k JOIN @kw w ON w.Cat = k.kCategoryName AND w.Name = k.kName
 WHERE  k.OrganisationsID = @Sys AND (ISNULL(k.kDescription, '') <> w.Descr OR ISNULL(k.kOrder, 0) <> w.Ord);
-INSERT INTO CFGC.Keywords (OrganisationsID, StatusID, kFieldName, kCategoryName, kName, kDescription, kOrder, Created, CreatedBy)
+INSERT INTO {[SchemaName]}.Keywords (OrganisationsID, StatusID, kFieldName, kCategoryName, kName, kDescription, kOrder, Created, CreatedBy)
 SELECT @Sys, @Active, w.Field, w.Cat, w.Name, w.Descr, w.Ord, GETDATE(), 'Setup'
 FROM   @kw w
-WHERE  NOT EXISTS (SELECT 1 FROM CFGC.Keywords x WHERE x.OrganisationsID = @Sys AND x.kCategoryName = w.Cat AND x.kName = w.Name);
-PRINT CONCAT('CFGC keywords added: ', @@ROWCOUNT);
+WHERE  NOT EXISTS (SELECT 1 FROM {[SchemaName]}.Keywords x WHERE x.OrganisationsID = @Sys AND x.kCategoryName = w.Cat AND x.kName = w.Name);
+PRINT CONCAT('Keywords added: ', @@ROWCOUNT);

@@ -51,15 +51,24 @@ else
                     <MudPaper Outlined="true" Class="pa-3 mb-3">
                         <div class="cfg-subhead cfg-first">
                             @if (!first.QuestionIncluded) { <MudChip T="string" Size="Size.Small" Variant="Variant.Text">Excluded</MudChip> }
-                            <span>@first.QuestionNumber · @(first.Question ?? first.QuestionFormal)</span>
+                            <span>@first.QuestionNumber · @(first.QuestionTitle ?? first.Question ?? first.QuestionFormal)</span>
                             <MudSpacer />
                             @if (first.QuestionChangedIn is { } v) { <span class="ace-muted" style="font-size:12px;font-weight:400">changed in @v</span> }
                         </div>
+                        @if (first.QuestionTitle is not null && first.Question is not null) { <MudText Typo="Typo.body1" Class="mb-1">@first.Question</MudText> }
                         <div class="cfg-subhead-caption">@first.QuestionFormal</div>
+                        @if (!string.IsNullOrEmpty(first.RequirementText))
+                        {
+                            <div class="cfg-requirement">
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(first.RequirementBasis == "Explicit requirement" ? Color.Primary : Color.Default)">@(first.RequirementBasis ?? "Requirement")</MudChip>
+                                <span>@first.RequirementText</span>
+                                @if (!string.IsNullOrEmpty(first.WhyItMatters)) { <div class="cfg-requirement-why"><strong>Why it matters:</strong> @first.WhyItMatters</div> }
+                            </div>
+                        }
                         @if (!string.IsNullOrEmpty(first.Guidance)) { <MudText Typo="Typo.body2" Class="ace-muted mb-2">@first.Guidance</MudText> }
                         @if (first.ResponsibleGroup is not null || first.AccountableGroup is not null)
                         {
-                            <MudText Typo="Typo.caption" Class="d-block mb-2">Responsible: @first.ResponsibleGroup · Accountable: @first.AccountableGroup</MudText>
+                            <MudText Typo="Typo.caption" Class="d-block mb-2">Responsible: @first.ResponsibleGroup · Accountable: @first.AccountableGroup@(first.ConsultedGroup is null ? "" : $" · Consulted: {first.ConsultedGroup}")@(first.InformedGroup is null ? "" : $" · Informed: {first.InformedGroup}")</MudText>
                         }
                         <div class="cfg-scroll-x"><MudSimpleTable Dense="true" Bordered="true">
                             <thead><tr><th style="width:140px">Answer</th><th>Meaning</th><th style="width:90px" class="text-right">Score</th><th>Then asks for</th></tr></thead>
@@ -94,6 +103,8 @@ else
             @if (questions.Count == 0) { <MudText Class="ace-muted">No questions yet.</MudText> }
         </MudTabPanel>
 
+        @if (rules.Count > 0)
+        {
         <MudTabPanel Text="Rules" BadgeData="@rules.Count(r => r.IsIncluded)" Icon="@Icons.Material.Outlined.Rule">
             @foreach (var upload in rules.GroupBy(r => r.Upload))
             {
@@ -176,6 +187,7 @@ else
             }
             @if (rules.Count == 0) { <MudText Class="ace-muted">This playbook has no uploads with rules.</MudText> }
         </MudTabPanel>
+        }
 
         @if (submissions.Count > 0 || usage.Count > 0)
         {

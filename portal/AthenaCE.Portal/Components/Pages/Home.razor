@@ -1,4 +1,6 @@
 ﻿@page "/"
+@* The dashboard: the organisation's playbooks at a glance (the restructured engine: Portal_Playbooks). Answering,
+   progress and the reports return with the workbook screens. *@
 @inherits AcePage
 
 <PageTitle>Dashboard · Athena-CE</PageTitle>
@@ -11,62 +13,32 @@
 }
 else
 {
-    @foreach (var n in notifications)
-    {
-        <MudAlert Severity="Severity.Info" Class="mb-3" Dense="true" ContentAlignment="HorizontalAlignment.Left">
-            @n.Message <MudLink Href="@($"/store/{n.Playbooks_LibraryID}")" Class="ml-2">See version @n.NewVersion</MudLink>
-        </MudAlert>
-    }
-
     <MudGrid Spacing="3" Class="mb-4">
         <MudItem xs="12" sm="4">
-            <StatCard Label="My open tasks" Value="@openTasks.ToString()" Icon="@Icons.Material.Outlined.AssignmentInd" Href="/tasks" />
+            <StatCard Label="Playbooks in your Library" Value="@rows.Count(r => r.Level == "Library" && r.Status != "Retired").ToString()" Icon="@Icons.Material.Outlined.LocalLibrary" Href="/library" />
         </MudItem>
         <MudItem xs="12" sm="4">
-            <StatCard Label="Workbooks in progress" Value="@workbooks.Count(w => w.Status is "In progress" or "Overdue" or "Live" or "Review overdue").ToString()" Icon="@Icons.Material.Outlined.FactCheck" Href="/workbooks" />
+            <StatCard Label="Workbooks" Value="@rows.Count(r => r.Level == "Workbook").ToString()" Icon="@Icons.Material.Outlined.MenuBook" Href="/workbooks" />
         </MudItem>
         <MudItem xs="12" sm="4">
-            <StatCard Label="Overdue" Value="@workbooks.Count(w => w.Status is "Overdue" or "Review overdue").ToString()" Icon="@Icons.Material.Outlined.Alarm" Href="/workbooks" Warn="@workbooks.Any(w => w.Status is "Overdue" or "Review overdue")" />
+            <StatCard Label="In the Store" Value="@rows.Count(r => r.Level == "Store" && r.PublishStatus == "Published").ToString()" Icon="@Icons.Material.Outlined.Storefront" Href="@(Session.IsOrgAdmin ? "/store" : "/library")" />
         </MudItem>
     </MudGrid>
 
-    <SectionHeader Title="Workbooks" />
-    @if (workbooks.Count == 0)
-    {
-        <MudText Class="ace-muted">No workbooks yet.</MudText>
-    }
-    <MudGrid Spacing="3">
-        @foreach (var w in workbooks)
-        {
-            <MudItem xs="12" md="6" lg="4">
-                <MudCard Elevation="0" Outlined="true" Class="ace-card-link" @onclick="@(() => Nav.NavigateTo($"/workbook/{w.WorkbooksID}"))">
-                    <MudCardContent>
-                        <div class="d-flex justify-space-between align-center">
-                            <MudText Typo="Typo.subtitle1"><strong>@w.WorkBookName</strong></MudText>
-                            <StateChip State="@w.Status" />
-                        </div>
-                        <MudText Typo="Typo.body2">@w.PlaybookName</MudText>
-                        <MudText Typo="Typo.caption" Class="ace-muted">version @w.PlaybookVersion@(w.IsLive ? " · live" : "")</MudText>
-                        <MudProgressLinear Value="@((double)(w.ProgressPct ?? 0))" Color="Color.Secondary" Rounded="true" Size="Size.Medium" Class="my-3" />
-                        <MudText Typo="Typo.caption">@w.CompletedQuestions of @w.TotalQuestions answered · @(w.IsLive ? "next review" : "due") @(w.DueDate?.ToString("d MMM yyyy") ?? "not set")</MudText>
-                    </MudCardContent>
-                </MudCard>
-            </MudItem>
-        }
-    </MudGrid>
+    <SectionHeader Title="Your workbooks" Caption="Each workbook keeps the playbook version it was created with. Answering comes with the workbook screens." />
+    <PlaybookTable Rows="@rows.Where(r => r.Level == "Workbook")" Mode="Workbook" CanEdit="@(Session.IsOrgAdmin && Session.CanEdit)" Changed="@(_ => TryAsync(ReadAsync))"
+                   Empty="No workbooks yet. Open your Library and choose Actions, Create workbook." />
 }
 
 @code {
-    private List<WorkbookV2Row> workbooks = [];
-    private List<NotificationRow> notifications = [];
-    private int openTasks;
+    private List<PbPlaybook> rows = [];
     private string? firstName;
 
-    protected override Task OnInitializedAsync() => LoadAsync(async () =>
+    protected override Task OnInitializedAsync() => LoadAsync(ReadAsync);
+
+    private async Task ReadAsync()
     {
         firstName = (await Db.HeaderAsync())?.ActiveUser?.Split(' ')[0];
-        workbooks = await Db.QueryAsync<WorkbookV2Row>("select * from {S}.Portal_Workbooks_V2 order by case Status when 'Overdue' then 0 when 'Review overdue' then 1 when 'In progress' then 2 when 'Live' then 3 else 4 end, DueDate");
-        openTasks = await Db.CountAsync("select count(distinct Workbooks_AssignmentsID) from {S}.Portal_My_Tasks where IsAnswered = 0 and RACI = 'R'");
-        notifications = await Db.QueryAsync<NotificationRow>("select * from {S}.Portal_Library_Notifications where Status = 'New' order by Created desc");
-    });
+        rows = await Db.QueryAsync<PbPlaybook>("select * from {S}.Portal_Playbooks where (Level in ('Library', 'Workbook') and IsMine = 1) or Level = 'Store' order by Created desc");
+    }
 }

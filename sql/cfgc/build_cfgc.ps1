@@ -11,19 +11,21 @@
     code\*.sql              procedures, views and functions ({[SchemaName]} templates) via sql\shared\install-code.ps1
     the bridge again        so a name CFGC now builds itself is no longer a synonym
   Windows sign-in (sqlcmd -E). Safe to run again. Output to the console and ..\logs\build_cfgc_<timestamp>.log.
-      .\build_cfgc.ps1
+      .\build_cfgc.ps1                  (CFGC)
+      .\build_cfgc.ps1 -Schema ACE      (Athena-CE; run sql\48_ACE_restructure_retire_v2.sql once before the first build)
+  ACE has its own identity, keywords and settings, so it has no bridge.
 #>
 param(
+  [ValidateSet('CFGC', 'ACE')] [string]$Schema = 'CFGC',
   [string]$Server   = 'localhost\SQLEXPRESS',
   [string]$Database = 'Rtisan_Live'
 )
 $ErrorActionPreference = 'Stop'
-$Schema = 'CFGC'
 $here   = $PSScriptRoot
 $shared = Join-Path $here '..\shared'
 $logs   = Join-Path $here '..\logs'
 New-Item -ItemType Directory -Force $logs | Out-Null
-$log  = Join-Path $logs ("build_cfgc_{0:yyyyMMdd_HHmmss}.log" -f (Get-Date))
+$log  = Join-Path $logs ("build_{1}_{0:yyyyMMdd_HHmmss}.log" -f (Get-Date), $Schema.ToLower())
 $tmp  = Join-Path ([IO.Path]::GetTempPath()) 'build-cfgc'
 New-Item -ItemType Directory -Force $tmp | Out-Null
 
@@ -39,10 +41,10 @@ function Invoke-SqlText([string]$Text, [string]$Label) {
 }
 function Expand([string]$Text) { $Text.Replace('{[SchemaName]}', $Schema) }
 
-Invoke-SqlFile (Join-Path $here '00_CFGC_bridge.sql') 'bridge'
+if ($Schema -eq 'CFGC') { Invoke-SqlFile (Join-Path $here '00_CFGC_bridge.sql') 'bridge' }
 Invoke-SqlText (Expand (Get-Content (Join-Path $shared '00_CodeStore_InstallTable.sql') -Raw)) 'installer_table.sql'
 Invoke-SqlText (Expand (Get-Content (Join-Path $shared '00_CodeStore_InstallCode.sql') -Raw)) 'installer_code.sql'
-Invoke-SqlFile (Join-Path $here '01_CFGC_keywords.sql') 'keywords'
+Invoke-SqlText (Expand (Get-Content (Join-Path $here '01_CFGC_keywords.sql') -Raw)) 'keywords.sql'
 
 foreach ($file in Get-ChildItem (Join-Path $here 'tables') -Filter *.sql | Sort-Object Name) {
   $text = Get-Content $file.FullName -Raw
@@ -70,5 +72,5 @@ EXEC $Schema.CodeStore_InstallTable '$name';
 
 "== code" | Tee-Object -FilePath $log -Append
 & (Join-Path $shared 'install-code.ps1') -Schema $Schema -Folder (Join-Path $here 'code') -Server $Server -Database $Database 2>&1 | Tee-Object -FilePath $log -Append
-Invoke-SqlFile (Join-Path $here '00_CFGC_bridge.sql') 'bridge (again)'
+if ($Schema -eq 'CFGC') { Invoke-SqlFile (Join-Path $here '00_CFGC_bridge.sql') 'bridge (again)' }
 "Done. Log: $log"
