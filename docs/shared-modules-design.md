@@ -78,6 +78,11 @@ A benchmark gives a value context, e.g. invoice size: Small up to 10,000, Medium
 10,000,000. **This already exists: it is a Band rule.** It is set on the step where the data is collected, with one
 rule line per band.
 
+- **A band limit can be a fixed number or the workbook's own answer.** Rule lines already hold either a value or a
+  reference (`ValueRef`). So a playbook can ask a configuration question, e.g. *What is a small, medium and large
+  invoice for you?* (answer data `INV_SMALL`, `INV_MEDIUM`, `INV_LARGE`). The band lines then read "up to
+  `{A:INV_SMALL}`" and so on. Each workbook is measured against its own configuration, and its charts draw that
+  workbook's bands.
 - **Scoring and charts read the same lines,** so a value's band in the results always matches the band drawn on the
   chart.
 - **Charts draw the bands** as shaded zones or target lines behind the values.

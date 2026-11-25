@@ -3,40 +3,6 @@ namespace CFGC.Portal.Data;
 // Rows from the database. Property names match the column names of the Portal_ views and procedures, so Dapper maps
 // them directly; columns a screen does not need are simply left out.
 
-public sealed class ResumeResult
-{
-    public string? UsersID { get; set; }
-    public string? UserID { get; set; }
-    public string? Role { get; set; }
-    public string? OrganisationsID { get; set; }
-    public string? Organisation { get; set; }
-    public string? AccessLevel { get; set; }
-    public DateTime? SessionExpires { get; set; }
-    public bool IsPersona { get; set; }
-    public bool ShowAll { get; set; }
-    public string? SignedInUserID { get; set; }
-    public string? SignedInRole { get; set; }
-    public bool PersonaAvailable { get; set; }
-}
-
-public sealed class PortalHeader
-{
-    public string? ProductName { get; set; }
-    public string? Tagline { get; set; }
-    public string? LogoPath { get; set; }
-    public string? ActiveUser { get; set; }
-    public string? ActiveUserID { get; set; }
-    public string? ActiveOrganisation { get; set; }
-    public string? ActiveRole { get; set; }
-    public string? AccessLevel { get; set; }
-    public string? SignedInUser { get; set; }
-    public string? SignedInUserID { get; set; }
-    public string? SignedInOrganisation { get; set; }
-    public string? SignedInRole { get; set; }
-    public bool IsPersona { get; set; }
-    public bool ShowAll { get; set; }
-}
-
 public sealed class OrganisationRow
 {
     public string? OrganisationsID { get; set; }
@@ -199,14 +165,6 @@ public sealed class OrgSettingsRow
 }
 
 // ---------------------------------------------------------------------------- record notes (script 41)
-
-public sealed class RecordNotesRow
-{
-    public string? RecordType { get; set; }
-    public string? RecordID { get; set; }
-    public string? Notes { get; set; }
-    public string? Notes_History { get; set; }
-}
 // ---------------------------------------------------------------------------- playbooks (scripts 20 to 23)
 
 public sealed class CollectionRow

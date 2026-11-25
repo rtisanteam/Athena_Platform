@@ -16,11 +16,14 @@ public sealed class PortalOptions
 
 /// <summary>Connection strings and schema-name checking. The portal connection must use Application Name=QwikWins Portal,
 /// which the database treats as the portal; the worker uses its own name so it is not treated as the portal.</summary>
-public sealed partial class AceConnections
+public sealed partial class AceConnections : IPortalConnections
 {
     public string Portal { get; }
     public string Worker { get; }
     public string DirectorySchema { get; }
+
+    /// <summary>QwikWins runs everything in the session's schema (QWS).</summary>
+    public string? EngineSchema => null;
 
     public AceConnections(IConfiguration config, IOptions<PortalOptions> options)
     {
@@ -47,9 +50,3 @@ public sealed class AppInfo
     public string Version { get; } =
         typeof(AppInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "dev";
 }
-
-/// <summary>A message from the database meant for the user (RAISERROR in a procedure).</summary>
-public sealed class AceUserException(string message) : Exception(message);
-
-/// <summary>The session token is missing, ended or timed out.</summary>
-public sealed class SessionExpiredException() : Exception("Your session has ended. Please sign in again.");

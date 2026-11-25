@@ -12,9 +12,13 @@ builder.Services.AddMudServices();
 
 builder.Services.Configure<PortalOptions>(builder.Configuration.GetSection("Portal"));
 builder.Services.AddSingleton<AceConnections>();
-builder.Services.AddScoped<UserSession>();
-builder.Services.AddScoped<LayoutState>();
-builder.Services.AddScoped<AceDb>();
+builder.Services.AddRtisanShared<AceConnections>(p =>
+{
+    p.Name = "QwikWins";
+    p.CommunityName = "QwikWins";
+    p.DefaultSchema = "QWS";
+    p.IsOwnSchema = s => s == "QWS";
+});
 builder.Services.AddScoped<AccountService>();
 
 builder.Services.Configure<DocumentStoreOptions>(builder.Configuration.GetSection("Documents"));
@@ -41,6 +45,7 @@ app.MapStaticAssets();
 app.MapGet(LogoStore.UrlPrefix + "{name}", (string name, LogoStore logos) =>
     logos.Find(name) is { } logo ? Results.File(logo.Path, logo.ContentType) : Results.NotFound());
 app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode();
+    .AddInteractiveServerRenderMode()
+    .AddAdditionalAssemblies(RtisanShared.Assembly);
 
 app.Run();
