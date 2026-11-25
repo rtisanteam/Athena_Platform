@@ -5,8 +5,6 @@
             Port = 5222; Login = 'AppLogin_ACE'; AppName = 'AthenaCE'; EngineSchema = '';     Worker = $true }
   CFG  = @{ Name = 'Cash for Growth Club'; Project = 'cfgc\CFGC.Portal\CFGC.Portal.csproj';         Exe = 'CFGC.Portal.exe'
             Port = 5232; Login = 'AppLogin_CFG'; AppName = 'CFGC';     EngineSchema = '';     Worker = $true }
-  CFGC = @{ Name = 'CFGC (new engine)';    Project = 'cfgc\CFGC.Portal\CFGC.Portal.csproj';         Exe = 'CFGC.Portal.exe'
-            Port = 5242; Login = 'AppLogin_CFG'; AppName = 'CFGC';     EngineSchema = 'CFGC'; Worker = $false }
   QWS  = @{ Name = 'QwikWins';             Project = 'qws\QWS.Portal\QWS.Portal.csproj';             Exe = 'QWS.Portal.exe'
             Port = 5252; Login = 'AppLogin_QWS'; AppName = 'QwikWins'; EngineSchema = '';     Worker = $true }
 }

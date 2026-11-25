@@ -12,7 +12,7 @@
       .\set-connection.ps1 -Portal QWS -SqlServer 'tcp:127.0.0.1,50176'
 #>
 param(
-  [Parameter(Mandatory)][ValidateSet('ACE', 'CFG', 'CFGC', 'QWS')][string]$Portal,
+  [Parameter(Mandatory)][ValidateSet('ACE', 'CFG', 'QWS')][string]$Portal,
   [string]$SqlServer = 'tcp:127.0.0.1,50176',
   [string]$Database  = 'Rtisan_Live'
 )

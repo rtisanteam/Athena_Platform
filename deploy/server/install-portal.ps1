@@ -21,7 +21,7 @@
       .\install-portal.ps1 -Portal QWS -OpenFirewall
 #>
 param(
-  [Parameter(Mandatory)][ValidateSet('ACE', 'CFG', 'CFGC', 'QWS')][string]$Portal,
+  [Parameter(Mandatory)][ValidateSet('ACE', 'CFG', 'QWS')][string]$Portal,
   [switch]$OpenFirewall,               # allow the portal's port through Windows Firewall (network access)
   [bool]$ShowCodeOnScreen = $true      # sign-in codes on screen: needed until email is built (see the note at the end)
 )

@@ -13,7 +13,6 @@ The server share `\\192.168.4.3\AllData` is mapped as `R:` on the laptop.
 |---|---|---|---|
 | Athena-CE | `ACE` / `Rtisan-ACE` | 5222 | AppLogin_ACE |
 | Cash for Growth Club | `CFG` / `Rtisan-CFG` | 5232 | AppLogin_CFG |
-| CFGC on the new engine (optional) | `CFGC` / `Rtisan-CFGC` | 5242 | AppLogin_CFG |
 | QwikWins | `QWS` / `Rtisan-QWS` | 5252 | AppLogin_QWS |
 
 ## Each release

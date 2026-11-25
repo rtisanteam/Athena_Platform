@@ -15,7 +15,7 @@
   Then on the server, as administrator:  <Runtime>\_tools\install-portal.ps1 -Portal ACE
 #>
 param(
-  [Parameter(Mandatory)][ValidateSet('ACE', 'CFG', 'CFGC', 'QWS')][string[]]$Portal,
+  [Parameter(Mandatory)][ValidateSet('ACE', 'CFG', 'QWS')][string[]]$Portal,
   [string]$Runtime = 'R:\Athena\Runtime'
 )
 $ErrorActionPreference = 'Stop'
