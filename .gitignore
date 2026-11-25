@@ -22,3 +22,6 @@ OutTrac-river-poster.*
 appsettings.*.local.json
 *.pfx
 .env
+
+# server-only database connection (written by deploy/server/set-connection.ps1)
+appsettings.Connection.json

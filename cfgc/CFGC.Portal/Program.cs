@@ -4,7 +4,7 @@ using CFGC.Portal.Data;
 using CFGC.Portal.Services;
 using MudBlazor.Services;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(RtisanShared.BuilderOptions(args)).UseRtisanHosting();   // Windows service + server connection file (Rtisan.Shared)
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
