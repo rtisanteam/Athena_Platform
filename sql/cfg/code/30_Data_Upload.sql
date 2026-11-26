@@ -1,4 +1,4 @@
--- Code: Procedure  Data_Upload  v2.3  A client's data file, from the workbook upload to the Data Harvester store
+-- Code: Procedure  Data_Upload  v2.4  A client's data file, from the workbook upload to the Data Harvester store
 /*  The portal reads the file itself (CSV or Excel) and works by column NAME; DHS_ImportFile still works by position, but
     the portal always sends the columns in the column map's own order, so the order in the client's file does not matter.
     PROFILE     records the upload and its columns (header as it is, a unique key, longest value, samples) with the field
@@ -59,6 +59,7 @@ as
 --[2.2              26/11/26    Rab / Claude    the restructured engine (@inPlaybookID, @inAnswerDataID); a data set per kind of file (@inFileKind:
 --[                                              Transactions, Supplier ...), each with its own tables, column map and checks
 --[2.3              26/11/26    Rab / Claude    REJECTFILE also clears the workbook's upload item (the question can take a new file)
+--[2.4              26/11/26    Rab / Claude    LOAD: a workbook question whose file was loaded is cleared for the next file (date, file, comment)
 set nocount on
 declare @Org nvarchar(20), @OrgName nvarchar(200), @Owner varchar(50), @Type varchar(70), @Sep varchar(1), @Header int,
         @Raw nvarchar(300), @Temp nvarchar(300), @RawPlain varchar(100), @ViewPlain varchar(100), @sql nvarchar(max), @n int,
@@ -631,6 +632,29 @@ if @inCmd = 'LOAD' BEGIN
                  Modified = @Now, ModifiedBy = @inBy
     from   {[SchemaName]}.Data_Uploads u join #Files f on f.FileName = u.SourceFileName
     where  u.ReportOwner = @Owner and u.ReportType = @Type and u.UploadStatus in ('Checked', 'Loaded') and u.RowsHeld is null
+    -- a workbook question whose file was loaded now is ready for the next file: its data date, file and comment are
+    -- cleared (what was given is in the question's notes history, the file in Data_Uploads) (2.4)
+    declare @Fresh table (AnswerID nvarchar(20), QuestionID nvarchar(20), Txt nvarchar(1000))
+    insert @Fresh (AnswerID, QuestionID, Txt)
+    select d.Playbooks_AnswersID, a.Playbooks_QuestionsID,
+           concat(N'Loaded: ', u.SourceFileName, N' (data date ', format(u.DataDate, 'dd/MM/yyyy'), N', ', format(u.RowsLoaded, 'N0'),
+                  N' rows). Ready for the next file: its data date, file and comment were cleared.')
+    from   {[SchemaName]}.Data_Uploads u
+    join   {[SchemaName]}.Playbooks_AnswerData d on d.Playbooks_AnswerDataID = u.Playbooks_AnswerDataID and d.UploadID = u.Data_UploadsID
+    join   {[SchemaName]}.Playbooks_Answers a on a.Playbooks_AnswersID = d.Playbooks_AnswersID
+    where  u.ReportOwner = @Owner and u.ReportType = @Type and u.UploadStatus = 'Loaded' and u.LoadedDate = @Now
+    update d set ValueText = null, ValueDate = null, ValueNumber = null, UploadID = null, AnsweredBy = null, AnsweredDate = null,
+                 Modified = @Now, ModifiedBy = @inBy
+    from   {[SchemaName]}.Playbooks_AnswerData d join @Fresh f on f.AnswerID = d.Playbooks_AnswersID
+    where  {[SchemaName]}.KWName(d.ResponseTypeID) <> 'Link'
+    declare @FrQ nvarchar(20), @FrT nvarchar(1000)
+    declare fr cursor local fast_forward for select QuestionID, Txt from @Fresh
+    open fr; fetch next from fr into @FrQ, @FrT
+    while @@fetch_status = 0 BEGIN
+        exec {[SchemaName]}.Notes_Log @inTable = 'Playbooks_Questions', @inID = @FrQ, @inText = @FrT, @inBy = @inBy
+        fetch next from fr into @FrQ, @FrT
+    END
+    close fr; deallocate fr
     COMMIT
     select top 1 ReportType, RowsLoaded = RowsCounted, LoadedDate = ProcessDate from {[SchemaName]}.DHS_LogValidation
     where  ReportType = @Type and Step = 'Load' order by ProcessDate desc, ID desc

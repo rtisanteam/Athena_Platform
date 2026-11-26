@@ -9,6 +9,16 @@
 @inject IDialogService DialogService
 @implements IDisposable
 
+@if (current is null && lastLoaded is not null && !uploading)
+{
+    @* the question was cleared when its file was loaded: say which file that was, and that the next one can be uploaded *@
+    <div class="d-flex align-center gap-2 flex-wrap mb-1">
+        <StateChip State="Loaded" />
+        <span>Last loaded: <strong>@lastLoaded.SourceFileName</strong></span>
+        <span class="ace-muted">data date @lastLoaded.DataDate?.ToString("dd/MM/yyyy") · @lastLoaded.RowsLoaded?.ToString("N0") rows · loaded @lastLoaded.LoadedDate?.ToString("d MMM HH:mm")</span>
+    </div>
+    <MudText Typo="Typo.body2" Class="ace-muted mb-1">For the next file: give its data date above, then upload it.</MudText>
+}
 @if (current is not null && !uploading)
 {
     <div class="d-flex align-center gap-2 flex-wrap mb-1">
@@ -103,7 +113,7 @@
     [Parameter, EditorRequired] public WorkbookUploadContext Context { get; set; } = default!;
 
     private CFGC.Portal.Services.DataUploader.DataScope Scope => new(Context.PlaybookId, Context.FileKind);
-    private DataUploadRow? current, failed, selected;
+    private DataUploadRow? current, failed, selected, lastLoaded;
     private string? pending, uploadName, step, loadedFor;
     private bool uploading, busy, hasSet, showHarvester, harvesterSet;
     private double progress;
@@ -121,6 +131,8 @@
     {
         hasSet = await Uploader.DataSetAsync(Context.FileKind) is not null;
         current = Context.UploadId is null ? null : await Uploader.UploadAsync(Context.UploadId);
+        lastLoaded = await Db.FirstAsync<DataUploadRow>(
+            "select top 1 * from {S}.Portal_Data_Uploads where Playbooks_AnswerDataID = @d and UploadStatus = 'Loaded' order by LoadedDate desc", new { d = Context.AnswerDataId });
         // open on the data set once this item has a file of its own; before that it shows only earlier files, so it starts closed
         if (!harvesterSet) { showHarvester = current is not null; harvesterSet = true; }
         // a file of this item still waiting for its columns to be mapped (e.g. after leaving the page)
