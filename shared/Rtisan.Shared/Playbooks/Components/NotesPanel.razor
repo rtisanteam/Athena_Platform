@@ -1,7 +1,7 @@
-@* A record's Notes and its journal (Notes_History). Saving a changed note copies it to the top of the journal with who
-   added it and when (ACE.Notes_Save). Pages with their own Edit / Save pass Editable and call SaveAsync from their
-   Save; pages without one leave ShowSave on and the panel saves itself. Hidden when the record has no notes row
-   (e.g. another organisation's library listing). *@
+@* A record's notes by the notes standard: the box is for a new entry, and Notes_Save adds it to the top of the journal
+   (Notes_History) with who and when, then the box is cleared. Pages with their own Edit / Save pass Editable and call
+   SaveAsync from their Save; pages without one leave ShowSave on and the panel saves itself. Hidden when the record has
+   no notes row (e.g. another organisation's library listing). *@
 @inject AceDb Db
 @inject ISnackbar Snackbar
 
@@ -13,17 +13,20 @@ else
 {
     <MudPaper Outlined="true" Class="pa-5">
         <SectionHeader Title="Notes" Class="cfg-first" />
-        <MudTextField T="string" Value="notes" ValueChanged="NotesChangedAsync" Label="Notes" Variant="Variant.Outlined" Lines="3" Sizing="InputSizing.Auto" MaxLines="10"
-                      MaxLength="2000" Immediate="true" ReadOnly="!Editable"
-                      HelperText="@(Editable ? "When saved, a new or changed note is added to the top of the history below." : null)" />
-        @if (ShowSave && Editable)
+        @if (Editable)
         {
-            <div class="d-flex justify-end mt-2">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Save"
-                           OnClick="SaveClickedAsync" Disabled="@(saving || !Dirty)">@(saving ? "Saving…" : "Save note")</MudButton>
-            </div>
+            <MudTextField T="string" Value="entry" ValueChanged="EntryChangedAsync" Label="Add a note" Variant="Variant.Outlined" Lines="3"
+                          Sizing="InputSizing.Auto" MaxLines="10" MaxLength="2000" Immediate="true"
+                          HelperText="When saved, the note is added to the top of the history below, with who and when." />
+            @if (ShowSave)
+            {
+                <div class="d-flex justify-end mt-2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Save"
+                               OnClick="SaveClickedAsync" Disabled="@(saving || !Dirty)">@(saving ? "Saving…" : "Save note")</MudButton>
+                </div>
+            }
         }
-        <SubHeader Title="History" Caption="Every earlier version of the notes, newest first, with who changed them and when." />
+        <SubHeader Title="History" Caption="Every note, newest first, with who added it and when." />
         @if (string.IsNullOrWhiteSpace(row.Notes_History))
         {
             <MudText Typo="Typo.body2" Class="ace-muted">No notes have been added yet.</MudText>
@@ -46,40 +49,41 @@ else
     [Parameter] public EventCallback Changed { get; set; }
 
     private RecordNotesRow? row;
-    private string? notes;
+    private string? entry;
     private bool saving;
     private string? loadedFor;
 
-    public bool Dirty => row is not null && (notes ?? "").Trim() != (row.Notes ?? "").Trim();
+    /// <summary>A new note has been typed and not saved yet.</summary>
+    public bool Dirty => row is not null && !string.IsNullOrWhiteSpace(entry);
 
     protected override async Task OnParametersSetAsync()
     {
         if (RecordId is null || loadedFor == RecordType + RecordId) return;
         loadedFor = RecordType + RecordId;
+        entry = null;
         await LoadAsync();
     }
 
-    private async Task LoadAsync()
-    {
+    private async Task LoadAsync() =>
         row = await Db.FirstAsync<RecordNotesRow>("select * from {S}.Portal_Record_Notes where RecordType = @t and RecordID = @id", new { t = RecordType, id = RecordId });
-        notes = row?.Notes;
-    }
 
-    /// <summary>Puts the note back as it was saved (a page's Cancel).</summary>
-    public void Reset() { notes = row?.Notes; StateHasChanged(); }
+    /// <summary>Drops the unsaved note (a page's Cancel).</summary>
+    public void Reset() { entry = null; StateHasChanged(); }
 
-    /// <summary>Saves the note when it has changed. Database messages are thrown for the page's TryAsync to show.</summary>
+    /// <summary>Adds the typed note to the history and clears the box. Database messages are thrown for the page's
+    /// TryAsync to show.</summary>
     public async Task SaveAsync()
     {
         if (!Dirty) return;
-        await Db.ProcAsync("Notes_Save", new { inRecord = RecordType, inID = RecordId, inNotes = notes ?? "" });
+        await Db.ProcAsync("Notes_Save", new { inRecord = RecordType, inID = RecordId, inNotes = entry ?? "" });
+        entry = null;
         await LoadAsync();
         StateHasChanged();
     }
 
-    private async Task NotesChangedAsync(string? value)
+    private async Task EntryChangedAsync(string? value)
     {
-        notes = value;
+        entry = value;
         await Changed.InvokeAsync();
     }
 
@@ -89,7 +93,7 @@ else
         try
         {
             await SaveAsync();
-            Snackbar.Add("Note saved.", Severity.Success);
+            Snackbar.Add("Note added.", Severity.Success);
         }
         catch (AceUserException e)
         {

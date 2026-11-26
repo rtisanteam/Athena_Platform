@@ -1,16 +1,18 @@
-@* The note on any record (playbook engine v2: every table has Notes + Notes_History), saved with Notes_Save
-   (@inRecord = the table's name), which adds a changed note to the top of the record's history with who and when. *@
+@* The note on any record (playbook engine v2: every table has Notes + Notes_History), by the notes standard: the box is
+   for a new entry; Notes_Save (@inRecord = the table's name) adds it to the top of the record's history with who and
+   when, and the box is cleared. *@
 @inject AceDb Db
 @inject ISnackbar Snackbar
 
 <div class="ace-rownotes">
-    <MudTextField T="string" @bind-Value="notes" Label="@Label" Variant="Variant.Outlined" Lines="2" AutoGrow="true" MaxLines="8" MaxLength="2000"
-                  Immediate="true" ReadOnly="!Editable" Margin="Margin.Dense" />
     @if (Editable)
     {
+        <MudTextField T="string" @bind-Value="entry" Label="@Label" Placeholder="Add a note" Variant="Variant.Outlined" Lines="2"
+                      Sizing="InputSizing.Auto" MaxLines="8" MaxLength="2000" Immediate="true" Margin="Margin.Dense"
+                      HelperText="Saved notes are added to the top of the history, with who and when." />
         <div class="d-flex justify-end mt-1">
             <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                       Disabled="@(saving || (notes ?? "").Trim() == (Notes ?? "").Trim())" OnClick="SaveAsync">Save note</MudButton>
+                       Disabled="@(saving || string.IsNullOrWhiteSpace(entry))" OnClick="SaveAsync">Save note</MudButton>
         </div>
     }
     @if (!string.IsNullOrWhiteSpace(History))
@@ -33,14 +35,14 @@
     /// <summary>Raised after a save, so the page can reload the record (and its history).</summary>
     [Parameter] public EventCallback Saved { get; set; }
 
-    private string? notes, loadedFor;
+    private string? entry, loadedFor;
     private bool saving;
 
     protected override void OnParametersSet()
     {
-        if (loadedFor == RecordId + "|" + Notes) return;
-        loadedFor = RecordId + "|" + Notes;
-        notes = Notes;
+        if (loadedFor == RecordId) return;     // another record: start with an empty box
+        loadedFor = RecordId;
+        entry = null;
     }
 
     private async Task SaveAsync()
@@ -48,8 +50,9 @@
         saving = true;
         try
         {
-            await Db.ProcAsync("Notes_Save", new { inRecord = Table, inID = RecordId, inNotes = notes ?? "" });
-            Snackbar.Add("Note saved.", Severity.Success);
+            await Db.ProcAsync("Notes_Save", new { inRecord = Table, inID = RecordId, inNotes = entry ?? "" });
+            entry = null;
+            Snackbar.Add("Note added.", Severity.Success);
             await Saved.InvokeAsync();
         }
         catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
