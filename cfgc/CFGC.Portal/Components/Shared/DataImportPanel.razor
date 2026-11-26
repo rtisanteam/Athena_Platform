@@ -268,8 +268,26 @@ else if (set is not null)
     <div class="d-flex gap-2 align-center flex-wrap mt-3">
         @if (processed is { IsProcessed: true })
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Download" Href="@(CFGC.Portal.Services.DataStoreExport.UrlPrefix + Scope.FileKind + "?data=processed")"
-                       Target="_blank" Disabled="busy">Download the processed data (CSV)</MudButton>
+            @* one file's processed rows at a time (where the source file name matches), never the whole data set *@
+            var choices = ProcessedFiles;
+            if (choices.Count == 0)
+            {
+                <span class="ace-muted">No file in the processed data yet: process again first.</span>
+            }
+            else
+            {
+                var pick = choices.FirstOrDefault(f => f.SourceFileName == downloadFile)?.SourceFileName ?? choices[0].SourceFileName;
+                <MudSelect T="string" Value="@pick" ValueChanged="@(v => downloadFile = v)" Label="File to download" Dense="true" Margin="Margin.Dense"
+                           Variant="Variant.Outlined" Style="min-width:340px" Disabled="busy">
+                    @foreach (var f in choices)
+                    {
+                        <MudSelectItem T="string" Value="@f.SourceFileName">@f.SourceFileName · data date @f.DataDate?.ToString("dd/MM/yyyy") · @f.RowsLoaded?.ToString("N0") rows</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Download" Target="_blank" Disabled="busy"
+                           Href="@($"{CFGC.Portal.Services.DataStoreExport.UrlPrefix}{Scope.FileKind}?data=processed&file={Uri.EscapeDataString(pick!)}")">
+                    Download this file's processed data (CSV)</MudButton>
+            }
         }
         @if (Session.CanEdit && (setSummary.FirstOrDefault()?.RowsLoaded > 0 || files.Any(f => f.UploadStatus == "Loaded")))
         {
@@ -449,6 +467,14 @@ else if (set is not null)
     /// <summary>The date the data set will be aged to once the files checked now are loaded: the latest data date among them and those loaded.</summary>
     private DateTime? AgeingAfterLoad => files.Where(f => (f.UploadStatus == "Loaded" && f.SupersededByID is null) || f.UploadStatus == "Checked")
                                               .Max(f => f.DataDate);
+
+    private string? downloadFile;               // the file whose processed rows are downloaded (default: the chosen file, else the latest)
+
+    /// <summary>The files in the processed data: loaded before it was processed (and not replaced since), the chosen file first, then the latest.</summary>
+    private List<DataUploadRow> ProcessedFiles => files
+        .Where(f => f.UploadStatus == "Loaded" && f.LoadedDate <= processed?.ProcessedDate)
+        .OrderByDescending(f => f.Data_UploadsID == selected?.Data_UploadsID).ThenByDescending(f => f.DataDate).ThenByDescending(f => f.LoadedDate)
+        .ToList();
 
     private static string Processed(DataProcessRow? p) =>
         p is null ? "Processed." : $"Processed: {p.RowsProcessed:N0} rows, aged to {p.AgeingDate:dd MMM yyyy}."

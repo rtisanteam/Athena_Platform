@@ -8,7 +8,7 @@ namespace CFGC.Portal.Services;
 
 /// <summary>Downloads the signed-in organisation's data store for one kind of file (Transactions, Supplier ...) as CSV,
 /// so the loaded data can be checked by hand, e.g. in Excel: <c>/data-store/{kind}</c>; or its processed data (the
-/// workbook's calculations): <c>/data-store/{kind}?data=processed</c>.
+/// workbook's calculations), one file at a time: <c>/data-store/{kind}?data=processed&amp;file={source file name}</c>.
 /// Only the organisation's own data set is found (Portal_Data_Set reads the session), so nobody can download another's.
 /// <code>app.MapDataStoreExport();</code></summary>
 public static class DataStoreExport
@@ -29,6 +29,9 @@ public static class DataStoreExport
             // ?data=processed: the processed data (the workbook's calculations, CFG.Data_Process); otherwise the cleaned data store.
             // The table is named from the data set; only letters, digits and _ are ever used in a table name here.
             var processed = string.Equals(http.Request.Query["data"], "processed", StringComparison.OrdinalIgnoreCase);
+            // the processed data is downloaded one file at a time (Rab, 26 Nov 2026): never the whole data set
+            var file = http.Request.Query["file"].ToString();
+            if (processed && string.IsNullOrWhiteSpace(file)) return Results.Problem("Choose the file whose processed data to download.", statusCode: 400);
             var table = processed ? $"Data_Processed_{set?.ReportOwner}_{set?.ReportType}" : $"DHS_AData_Store_{set?.ReportOwner}_{set?.ReportType}";
             if (set is null || !Regex.IsMatch(table, "^[A-Za-z0-9_]+$")) return Results.NotFound();
             if (await db.CountAsync("select count(*) from sys.tables where name = @t and schema_id = schema_id(@s)", new { t = table, s = db.Session.Schema }) == 0)
@@ -36,9 +39,11 @@ public static class DataStoreExport
                                                  : $"Nothing has been loaded into the {kind.ToLowerInvariant()} data store yet.", statusCode: 404);
 
             http.Response.ContentType = "text/csv; charset=utf-8";
-            http.Response.Headers.ContentDisposition = $"attachment; filename=\"{set.ReportType}_{(processed ? "processed_data" : "data_store")}_{DateTime.Now:yyyyMMdd_HHmm}.csv\"";
+            var name = processed ? $"{Path.GetFileNameWithoutExtension(file)}_processed" : $"{set.ReportType}_data_store";
+            name = Regex.Replace(name, @"[^A-Za-z0-9 _.\-]", "_");
+            http.Response.Headers.ContentDisposition = $"attachment; filename=\"{name}_{DateTime.Now:yyyyMMdd_HHmm}.csv\"";
             await using var w = new StreamWriter(http.Response.Body, new UTF8Encoding(true), 1 << 16);   // with the BOM, so Excel reads it as UTF-8
-            await db.StreamAsync($"select * from {{S}}.[{table}]" + (processed ? " order by [File data date], [File], [Row]" : ""), null, async r =>
+            await db.StreamAsync($"select * from {{S}}.[{table}]" + (processed ? " where [File] = @f order by [Row]" : ""), processed ? new { f = file } : null, async r =>
             {
                 await w.WriteLineAsync(string.Join(",", Enumerable.Range(0, r.FieldCount).Select(i => Csv(r.GetName(i)))));
                 var values = new object[r.FieldCount];
