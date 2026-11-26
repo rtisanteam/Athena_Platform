@@ -1,4 +1,4 @@
--- Code: Procedure  Data_Upload  v2.2  A client's data file, from the workbook upload to the Data Harvester store
+-- Code: Procedure  Data_Upload  v2.3  A client's data file, from the workbook upload to the Data Harvester store
 /*  The portal reads the file itself (CSV or Excel) and works by column NAME; DHS_ImportFile still works by position, but
     the portal always sends the columns in the column map's own order, so the order in the client's file does not matter.
     PROFILE     records the upload and its columns (header as it is, a unique key, longest value, samples) with the field
@@ -58,6 +58,7 @@ as
 --[                                              a loaded file is read-only; each file's history (Data_Upload_Events)
 --[2.2              26/11/26    Rab / Claude    the restructured engine (@inPlaybookID, @inAnswerDataID); a data set per kind of file (@inFileKind:
 --[                                              Transactions, Supplier ...), each with its own tables, column map and checks
+--[2.3              26/11/26    Rab / Claude    REJECTFILE also clears the workbook's upload item (the question can take a new file)
 set nocount on
 declare @Org nvarchar(20), @OrgName nvarchar(200), @Owner varchar(50), @Type varchar(70), @Sep varchar(1), @Header int,
         @Raw nvarchar(300), @Temp nvarchar(300), @RawPlain varchar(100), @ViewPlain varchar(100), @sql nvarchar(max), @n int,
@@ -317,6 +318,14 @@ if @inCmd = 'REJECTFILE' BEGIN
     update {[SchemaName]}.Data_Uploads set UploadStatus = 'Rejected', RowsImported = 0, RowsHeld = null, SupersededByID = null,
            Message = left(concat(N'Rejected by ', @inBy, N': ', trim(@inReason)), 2000), Modified = @Now, ModifiedBy = @inBy
     where  Data_UploadsID = @UploadID
+    -- the workbook's upload item lets go of it, so the question can take a new file (2.3)
+    declare @RejQ nvarchar(20) = (select top 1 a.Playbooks_QuestionsID from {[SchemaName]}.Playbooks_AnswerData d
+                                  join {[SchemaName]}.Playbooks_Answers a on a.Playbooks_AnswersID = d.Playbooks_AnswersID where d.UploadID = @UploadID)
+    update {[SchemaName]}.Playbooks_AnswerData set UploadID = null, ValueText = null, Modified = @Now, ModifiedBy = @inBy where UploadID = @UploadID
+    if @RejQ is not null BEGIN
+        declare @RejText nvarchar(2000) = left(concat(N'File removed: ', @inFileName, N'. Reason: ', trim(@inReason)), 2000)
+        exec {[SchemaName]}.Notes_Log @inTable = 'Playbooks_Questions', @inID = @RejQ, @inText = @RejText, @inBy = @inBy
+    END
     COMMIT
     select * from {[SchemaName]}.Portal_Data_Uploads where Data_UploadsID = @UploadID
     goto Done

@@ -13,6 +13,12 @@
 {
     <div class="d-flex align-center gap-2 flex-wrap mb-1">
         <StateChip State="@current.UploadStatus" />
+        @if (Context.CanEdit && current.UploadStatus is not ("Loaded" or "Rejected" or "Superseded"))
+        {
+            @* not loaded yet: the file can be taken out and the question starts again (Data_Upload REJECTFILE) *@
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete" Disabled="busy"
+                       OnClick="RemoveAsync">Remove this file</MudButton>
+        }
         <MudIcon Icon="@Icons.Material.Filled.Description" Size="Size.Small" Color="Color.Secondary" />
         <strong>@current.SourceFileName</strong>
         <span class="ace-muted">
@@ -86,9 +92,9 @@
     @if (showHarvester && !uploading)
     {
         <MudPaper Outlined="true" Class="pa-3 mt-2">
-            <DataImportPanel @key="refresh" Scope="Scope" @bind-Selected="selected" Changed_="RefreshAsync" />
+            <DataImportPanel @key="@($"files-{refresh}")" Scope="Scope" @bind-Selected="selected" Changed_="RefreshAsync" />
             <SectionHeader Title="Checks and rows" Caption="What the checks found in this data set, and the rows: include or exclude a flagged row before loading." />
-            <DataPanel @key="refresh" Scope="Scope" ShowRows="true" AllowAccept="Context.CanEdit" @bind-Upload="selected" />
+            <DataPanel @key="@($"rows-{refresh}")" Scope="Scope" ShowRows="true" AllowAccept="Context.CanEdit" @bind-Upload="selected" />
         </MudPaper>
     }
 }
@@ -207,6 +213,25 @@
             await TryAsync(ReadAsync);
             await Context.Changed();
         }
+    }
+
+    /// <summary>Takes a file that is not loaded yet out again: its rows leave the data set, a file it was replacing is put
+    /// back, and the question is ready for a new file. Kept in the file's and the question's history with the reason.</summary>
+    private async Task RemoveAsync()
+    {
+        if (current is null) return;
+        var reason = await ReasonDialog.AskAsync(DialogService, $"Remove {current.SourceFileName}", "Why it is removed",
+            "Its rows are taken out of the data set and the question is ready for a new file. A file it was replacing is put back as it was. The file stays in the history as Rejected.",
+            "Remove the file");
+        if (string.IsNullOrWhiteSpace(reason)) return;
+        busy = true;
+        if (await TryAsync(() => Uploader.RejectAsync(current.Data_UploadsID!, reason), $"{current.SourceFileName} removed: the question is ready for a new file."))
+        {
+            pending = null; failed = null; current = null; selected = null; refresh++;
+            await TryAsync(ReadAsync);
+            await Context.Changed();
+        }
+        busy = false;
     }
 
     /// <summary>The mapping screen imported (or rejected) the pending upload.</summary>
