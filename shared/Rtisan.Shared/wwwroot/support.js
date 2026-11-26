@@ -56,13 +56,23 @@ export function getHtml(el) {
 
 export function setHtml(el, html) { el.innerHTML = html || ''; }
 
-// Shows a picture already on the server (the screenshot) with the browser's copy, as addImage does.
-export function insertUploaded(el, objectUrl, serverUrl, caption) {
+// A picture already on the server (the screenshot), with a caption above it. blankLines empty lines go first, with the
+// cursor on the first, so the person can see where to start typing.
+export function insertUploaded(el, objectUrl, serverUrl, caption, blankLines) {
+    const first = el.firstChild;
+    for (let i = 0; i < (blankLines || 0); i++) {
+        const p = document.createElement('p'); p.appendChild(document.createElement('br')); el.insertBefore(p, first);
+    }
     if (caption) { const p = document.createElement('p'); p.textContent = caption; el.appendChild(p); }
     const img = document.createElement('img');
     img.src = objectUrl; img.dataset.src = serverUrl; img.alt = 'Screenshot';
     el.appendChild(img);
     el.appendChild(document.createElement('p'));
+    if (blankLines) {
+        el.focus();
+        const r = document.createRange(); r.setStart(el.firstChild, 0); r.collapse(true);
+        const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+    }
 }
 
 // The screen the person is on, as a picture: drawn in the browser by html-to-image (loaded once, when first needed).

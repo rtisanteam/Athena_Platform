@@ -42,9 +42,9 @@
     public async Task ClearAsync() { if (module is not null) await module.InvokeVoidAsync("setHtml", body, ""); }
 
     /// <summary>Puts a picture already uploaded (the screenshot) into the message, with a line above it.</summary>
-    public async Task InsertUploadedAsync(string objectUrl, string serverUrl, string caption)
+    public async Task InsertUploadedAsync(string objectUrl, string serverUrl, string caption, int blankLines = 0)
     {
-        if (module is not null) await module.InvokeVoidAsync("insertUploaded", body, objectUrl, serverUrl, caption);
+        if (module is not null) await module.InvokeVoidAsync("insertUploaded", body, objectUrl, serverUrl, caption, blankLines);
     }
 
     /// <summary>Waits until the editor's script is ready (the dialog adds the screenshot straight after it opens).</summary>

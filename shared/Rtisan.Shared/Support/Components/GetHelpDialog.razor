@@ -26,6 +26,7 @@
                 <MudTextField @bind-Value="subject" Label="Subject" Variant="Variant.Outlined" MaxLength="200" Immediate="true" Margin="Margin.Dense" />
             </MudItem>
             <MudItem xs="12">
+                <MudText Typo="Typo.subtitle2" Class="mb-1">Tell us more</MudText>
                 <RichTextEditor @ref="editor" Placeholder="What happened, or what would you like? Paste or drop pictures straight in." MinHeight="180" />
                 @if (!string.IsNullOrEmpty(PageUrl)) { <MudText Typo="Typo.caption" Class="ace-muted">Page: @PageUrl</MudText> }
                 @if (screenshotFailed) { <MudText Typo="Typo.caption" Class="ace-muted d-block">A screenshot could not be taken. You can paste one (Windows: Win + Shift + S, then Ctrl + V).</MudText> }
@@ -71,7 +72,7 @@
         if (shotInserted || editor is null || ScreenshotServerUrl is null || ScreenshotObjectUrl is null) return;
         shotInserted = true;
         await editor.ReadyAsync();
-        await editor.InsertUploadedAsync(ScreenshotObjectUrl, ScreenshotServerUrl, "The screen I was on (delete it if you'd rather not send it):");
+        await editor.InsertUploadedAsync(ScreenshotObjectUrl, ScreenshotServerUrl, "The screen I was on (delete it if you'd rather not send it):", blankLines: 5);
     }
 
     private void TypeChanged(string value)

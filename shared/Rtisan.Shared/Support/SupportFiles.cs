@@ -93,7 +93,17 @@ public static class SupportHtml
             if (el.LocalName == "img" && !(el.GetAttribute("src") ?? "").StartsWith(UrlPrefixOnly, StringComparison.Ordinal)) el.Remove();
             if (el.LocalName == "a") { el.SetAttribute("target", "_blank"); el.SetAttribute("rel", "noopener noreferrer"); }
         };
-        return s.Sanitize(html ?? "").Trim();
+        return TidyBlankLines(s.Sanitize(html ?? ""));
+    }
+
+    // empty lines (the ones put in to show where to start typing): none at the start or end, at most one in a row
+    private const string Blank = @"<(?<t>p|div)>\s*(?:<br\s*/?>|&nbsp;)?\s*</\k<t>>";
+    private static string TidyBlankLines(string html)
+    {
+        html = Regex.Replace(html, $@"^(?:\s*{Blank})+", "");
+        html = Regex.Replace(html, $@"(?:\s*{Blank})+\s*$", "");
+        html = Regex.Replace(html, $@"(?<one>{Blank})(?:\s*{Blank})+", "${one}");
+        return html.Trim();
     }
 
     /// <summary>True when there is nothing to send: no words and no picture.</summary>
