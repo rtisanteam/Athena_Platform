@@ -12,7 +12,7 @@
     <ActivatorContent>
         <MudTooltip Text="@(unread.Count == 0 ? "No new notifications" : $"{unread.Count} ticket(s) with something new")">
             <MudBadge Content="@unread.Count" Visible="@(unread.Count > 0)" Color="Color.Error" Overlap="true" Dot="false" Class="ht-badge">
-                <MudIconButton Icon="@(unread.Count > 0 ? Icons.Material.Filled.Notifications : Icons.Material.Outlined.Notifications)" Color="Color.Inherit" aria-label="Notifications" />
+                <MudIconButton Icon="@(unread.Count > 0 ? Icons.Material.Filled.Notifications : Icons.Material.Outlined.Notifications)" Color="Color.Inherit" aria-label="Notifications" OnClick="@context.ToggleAsync" />
             </MudBadge>
         </MudTooltip>
     </ActivatorContent>
@@ -35,7 +35,7 @@
 
 <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Class="ht-menu" Dense="true">
     <ActivatorContent>
-        <MudButton Variant="Variant.Text" Color="Color.Inherit" StartIcon="@Icons.Material.Outlined.HelpOutline" EndIcon="@Icons.Material.Filled.ArrowDropDown" Class="ht-help">Help</MudButton>
+        <MudButton Variant="Variant.Text" Color="Color.Inherit" StartIcon="@Icons.Material.Outlined.HelpOutline" EndIcon="@Icons.Material.Filled.ArrowDropDown" Class="ht-help" OnClick="@context.ToggleAsync">Help</MudButton>
     </ActivatorContent>
     <ChildContent>
         <MudMenuItem Icon="@Icons.Material.Filled.MenuBook" OnClick="@(() => Nav.NavigateTo("/help"))">Getting started</MudMenuItem>
