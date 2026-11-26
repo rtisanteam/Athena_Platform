@@ -459,6 +459,26 @@ public sealed class DataLoadRow
     public DateTime? LoadedDate { get; set; }
 }
 
+/// <summary>The processed data (CFG.Data_Process STATUS, and what RUN returns): the workbook's calculations on the loaded data.</summary>
+public sealed class DataProcessRow
+{
+    public string? ReportType { get; set; }
+    public bool IsProcessed { get; set; }
+    public DateTime? ProcessedDate { get; set; }
+    public string? ProcessedBy { get; set; }
+    public long? RowsProcessed { get; set; }
+    /// <summary>The one date the whole data set was aged to: the latest data date of the files loaded.</summary>
+    public DateTime? AgeingDate { get; set; }
+    /// <summary>The date the next run would age to (the latest data date loaded now).</summary>
+    public DateTime? NextAgeingDate { get; set; }
+    public string? FieldsNotFound { get; set; }
+    public string? CalcsFailed { get; set; }
+    public int? Seconds { get; set; }
+    public DateTime? LastLoadedDate { get; set; }
+    /// <summary>A file was loaded after the last processing: process again.</summary>
+    public bool Stale { get; set; }
+}
+
 public sealed class DataRowRow
 {
     public int? RawRowID { get; set; }

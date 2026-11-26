@@ -2,7 +2,8 @@
      1. the files uploaded (on the transaction file question) and what each imported
      2. the column map: which columns are loaded, and as what; saving it checks the data again with the store rebuilt
      3. the checks: run them again after a change (the results and rows are below, where rows can be accepted or excluded)
-     4. the load: the store is refilled from every file imported, so this file is merged with the others *@
+     4. the load: the store is refilled from every file imported, so this file is merged with the others
+     5. the processing (ticked by default, or Process again): the workbook's calculations on the store, into the processed data *@
 @inherits AcePage
 @inject CFGC.Portal.Services.DataUploader Uploader
 @inject IDialogService DialogService
@@ -172,12 +173,28 @@ else if (set is not null)
                        Disabled="@(busy || files.Count == 0)" OnClick="CheckAsync">Run the checks</MudButton>
             <MudButton Variant="@(!toCheck && files.Any(f => f.UploadStatus == "Checked") ? Variant.Filled : Variant.Outlined)" Color="Color.Success" StartIcon="@Icons.Material.Filled.Storage"
                        Disabled="@(busy || files.Count == 0 || toCheck)" OnClick="LoadStoreAsync">Load</MudButton>
+            <MudCheckBox T="bool" @bind-Value="processAfterLoad" Color="Color.Primary" Size="Size.Small" Dense="true" Disabled="busy" Label="Process after loading" />
             <span class="ace-muted">
                 @(toCheck ? "A file has been imported since the last check: run the checks first."
                   : files.Any(f => f.UploadStatus == "Checked") ? "Checked: decide on any flagged rows below, then load."
                   : "Everything checked is loaded. Upload the next file on the question above.")
             </span>
         </div>
+        @* what "Process after loading" does, so nobody is surprised by the ageing date *@
+        <MudAlert Severity="Severity.Normal" Dense="true" Variant="Variant.Outlined" Icon="@Icons.Material.Outlined.Calculate" Class="mb-3">
+            @if (processAfterLoad)
+            {
+                <span><strong>Process after loading</strong> (ticked): straight after the load, the workbook's calculations are worked out on every row of the data set
+                (term, term taken, delinquent days, when paid, overdue days, aged debt and the other bands) into the processed data on tab 5, ready to download.</span>
+            }
+            else
+            {
+                <span><strong>Process after loading</strong> is not ticked: the load only refills the data store. The processed data on tab 5 stays as it was until you
+                use <em>Process again</em> there.</span>
+            }
+            <span> Overdue days and aged debt are worked out to <strong>one date for the whole data set</strong>: the latest data date of the files loaded@(AgeingAfterLoad is { } a ? $" ({a:dd MMM yyyy} once this load is done)" : "").
+            Term taken is left blank for invoices not paid yet.</span>
+        </MudAlert>
     }
     @ChecksContent
     </MudTabPanel>
@@ -201,13 +218,66 @@ else if (set is not null)
         @if (lastLoad?.RowsLoaded > 0 || setSummary.FirstOrDefault()?.RowsLoaded > 0)
         {
             @* the loaded data, every column, to check by hand (CFGC.Portal.Services.DataStoreExport) *@
-            <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Download" Href="@(CFGC.Portal.Services.DataStoreExport.UrlPrefix + Scope.FileKind)"
-                       Target="_blank" Disabled="busy">Download the data store (CSV)</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Download" Href="@(CFGC.Portal.Services.DataStoreExport.UrlPrefix + Scope.FileKind)"
+                       Target="_blank" Disabled="busy">Download the cleaned data store (CSV)</MudButton>
+            <span class="ace-muted">The rows as loaded, before the calculations. The processed data, with the calculations, is on tab 5.</span>
         }
         else { <span class="ace-muted">Nothing is loaded yet: load on tab 3 first.</span> }
         @if (lastLoad is not null) { <span class="ace-muted">Last load: <strong>@lastLoad.RowsLoaded?.ToString("N0")</strong> rows, @lastLoad.LoadedDate?.ToString("d MMM HH:mm")</span> }
     </div>
 
+    </MudTabPanel>
+    <MudTabPanel Text="5. Processed data" Icon="@Icons.Material.Outlined.Calculate" BadgeData="@(processed?.Stale == true ? "!" : null)" BadgeColor="Color.Warning">
+    <SectionHeader Title="5. Processed data" Class="cfg-first"
+                   Caption="The loaded data with the workbook's calculations worked out on every row: the fields under the playbook's names, then term, term taken, delinquent days, when paid, overdue days, aged debt and the other bands, then the file's other columns. This is the file to download for the analysis." />
+    <MudAlert Severity="Severity.Normal" Dense="true" Variant="Variant.Outlined" Icon="@Icons.Material.Outlined.Event" Class="mb-3">
+        Overdue days, not due or overdue and aged debt are worked out to <strong>one date for the whole data set</strong>: the latest data date of the files loaded,
+        so every invoice is aged to the same day@(processed?.NextAgeingDate is { } next ? $" (now {next:dd MMM yyyy})" : "").
+        Each row also shows its own file's data date. Term taken is left blank for invoices not paid yet.
+    </MudAlert>
+    @if (processed is not { IsProcessed: true })
+    {
+        <MudText Typo="Typo.body2" Class="mb-3">Not processed yet. Load with <strong>Process after loading</strong> ticked (tab 3), or process the loaded data now.</MudText>
+    }
+    else
+    {
+        @if (processed.Stale)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
+                A file was loaded (@processed.LastLoadedDate?.ToString("d MMM HH:mm")) after the data was processed: process again so the processed data includes it.
+            </MudAlert>
+        }
+        <div class="cfg-stats">
+            <div class="cfg-stat"><div class="cfg-stat-value">@processed.RowsProcessed?.ToString("N0")</div><div class="cfg-stat-label">rows processed</div></div>
+            <div class="cfg-stat"><div class="cfg-stat-value">@processed.AgeingDate?.ToString("dd MMM yyyy")</div><div class="cfg-stat-label">aged to</div></div>
+            <div class="cfg-stat"><div class="cfg-stat-value">@processed.ProcessedDate?.ToString("d MMM HH:mm")</div><div class="cfg-stat-label">processed by @processed.ProcessedBy@(processed.Seconds is { } secs ? $" in {secs}s" : "")</div></div>
+        </div>
+        @if (!string.IsNullOrEmpty(processed.FieldsNotFound))
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3">
+                <strong>Not in this data, so left empty:</strong> @processed.FieldsNotFound.
+                A field is found by its name (spaces, _ and capitals ignored). If the file has it under another name, give that column the field's name on tab 2
+                (e.g. <em>Supply date</em> for a dispatch date), then check, load and process again.
+            </MudAlert>
+        }
+        @if (!string.IsNullOrEmpty(processed.CalcsFailed))
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3"><strong>Not worked out (left empty):</strong> @processed.CalcsFailed</MudAlert>
+        }
+    }
+    <div class="d-flex gap-2 align-center flex-wrap mt-3">
+        @if (processed is { IsProcessed: true })
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Download" Href="@(CFGC.Portal.Services.DataStoreExport.UrlPrefix + Scope.FileKind + "?data=processed")"
+                       Target="_blank" Disabled="busy">Download the processed data (CSV)</MudButton>
+        }
+        @if (Session.CanEdit && (setSummary.FirstOrDefault()?.RowsLoaded > 0 || files.Any(f => f.UploadStatus == "Loaded")))
+        {
+            <MudButton Variant="@(processed is { IsProcessed: true, Stale: false } ? Variant.Outlined : Variant.Filled)" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Calculate"
+                       Disabled="busy" OnClick="ProcessAsync">@(processed is { IsProcessed: true } ? "Process again" : "Process now")</MudButton>
+            <span class="ace-muted">Process again after a band or formula is changed in the playbook, or after loading without processing.</span>
+        }
+    </div>
     </MudTabPanel>
     </MudTabs>
 }
@@ -305,6 +375,7 @@ else if (set is not null)
         choices = await Uploader.ChoicesAsync();
         original = await Db.QueryAsync<ColumnMapRow>("select * from {S}.Portal_Data_ColumnMap where ReportType = @rt order by SourceColumnNumber", new { rt });
         map = original.Select(m => m.Copy()).ToList();
+        processed = set is null ? null : await Uploader.ProcessStatusAsync(Scope);
     }
 
     private bool Changed(ColumnMapRow m)
@@ -356,9 +427,33 @@ else if (set is not null)
     private async Task CheckAsync() { await RunAsync("Checking the data (a few minutes for a large data set)…",
         async () => Summary(await Uploader.CheckAsync(Scope))); tab = ChecksTab; }
 
-    private async Task LoadStoreAsync() { await RunAsync("Loading the data store…", async () =>
+    private async Task LoadStoreAsync()
     {
-        lastLoad = await Uploader.LoadAsync(Scope);
-        return $"{lastLoad?.RowsLoaded ?? 0:N0} rows loaded into the data store.";
-    }); tab = DataSetTab; }
+        var process = processAfterLoad;
+        await RunAsync("Loading the data store…", async () =>
+        {
+            lastLoad = await Uploader.LoadAsync(Scope);
+            var done = $"{lastLoad?.RowsLoaded ?? 0:N0} rows loaded into the data store.";
+            if (!process) return done;
+            busyText = "Loaded. Processing: working out the calculations on every row…"; StateHasChanged();
+            return done + " " + Processed(await Uploader.ProcessAsync(Scope));
+        });
+        tab = process ? ProcessedTab : DataSetTab;
+    }
+
+    // ------------------------------------------------------------------ 5. the processed data
+    private const int ProcessedTab = 4;
+    private bool processAfterLoad = true;       // the default: process straight after each load
+    private DataProcessRow? processed;
+
+    /// <summary>The date the data set will be aged to once the files checked now are loaded: the latest data date among them and those loaded.</summary>
+    private DateTime? AgeingAfterLoad => files.Where(f => (f.UploadStatus == "Loaded" && f.SupersededByID is null) || f.UploadStatus == "Checked")
+                                              .Max(f => f.DataDate);
+
+    private static string Processed(DataProcessRow? p) =>
+        p is null ? "Processed." : $"Processed: {p.RowsProcessed:N0} rows, aged to {p.AgeingDate:dd MMM yyyy}."
+                                   + (string.IsNullOrEmpty(p.CalcsFailed) ? "" : " Some calculations could not be worked out: see tab 5.");
+
+    private async Task ProcessAsync() { await RunAsync("Processing: working out the calculations on every row…",
+        async () => Processed(await Uploader.ProcessAsync(Scope))); tab = ProcessedTab; }
 }

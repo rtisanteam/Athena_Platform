@@ -206,6 +206,15 @@ public sealed class DataUploader(AceDb db, FileStorage files)
     public async Task<DataLoadRow?> LoadAsync(DataScope s) =>
         (await db.ProcAsync<DataLoadRow>("Data_Upload", new { inCmd = "LOAD", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind }, LongSeconds)).FirstOrDefault();
 
+    // ------------------------------------------------------------------ 5. process (CFG.Data_Process, sql/cfg/code/40)
+    /// <summary>Works out the workbook's calculations on the loaded data, into the processed data (rebuilt every time).</summary>
+    public async Task<DataProcessRow?> ProcessAsync(DataScope s) =>
+        (await db.ProcAsync<DataProcessRow>("Data_Process", new { inCmd = "RUN", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind }, LongSeconds)).FirstOrDefault();
+
+    /// <summary>What the processed data holds now (when, rows, the ageing date, whether a load has happened since).</summary>
+    public async Task<DataProcessRow?> ProcessStatusAsync(DataScope s) =>
+        (await db.ProcAsync<DataProcessRow>("Data_Process", new { inCmd = "STATUS", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind })).FirstOrDefault();
+
     /// <summary>Every row a rule flagged: Exclude (its warnings), Include (its rejections) or Clear (undo those decisions).</summary>
     public Task OverrideRuleAsync(DataScope s, string ruleCode, string action, string? reason) =>
         db.ProcAsync<object>("Data_Upload", new { inCmd = "OVERRIDERULE", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind, inRuleCode = ruleCode, inAction = action, inReason = reason }, 300);
