@@ -1,4 +1,4 @@
--- Code: Procedure  Data_Upload  v2.6  A client's data file, from the workbook upload to the Data Harvester store
+-- Code: Procedure  Data_Upload  v2.7  A client's data file, from the workbook upload to the Data Harvester store
 /*  The portal reads the file itself (CSV or Excel) and works by column NAME; DHS_ImportFile still works by position, but
     the portal always sends the columns in the column map's own order, so the order in the client's file does not matter.
     PROFILE     records the upload and its columns (header as it is, a unique key, longest value, samples) with the field
@@ -63,6 +63,7 @@ as
 --[2.5              26/11/26    Rab / Claude    IMPORT: the workbook question's data date is cleared, so a file cannot be uploaded over it by accident
 --[2.6              26/11/26    Rab / Claude    the data date belongs to the file: set on the question at PROFILE, cleared on REJECTFILE and LOAD (the 2.5
 --[                                              clear at IMPORT is gone); one file at a time on a workbook question
+--[2.7              26/11/26    Rab / Claude    #Files in the database's collation (the server's default differs: BUILD and LOAD failed there)
 set nocount on
 declare @Org nvarchar(20), @OrgName nvarchar(200), @Owner varchar(50), @Type varchar(70), @Sep varchar(1), @Header int,
         @Raw nvarchar(300), @Temp nvarchar(300), @RawPlain varchar(100), @ViewPlain varchar(100), @sql nvarchar(max), @n int,
@@ -125,7 +126,8 @@ declare @Orphans nvarchar(max) = concat(
     case when object_id(@HeldTable) is not null
          then concat(' and not exists (select 1 from ', @HeldTable, ' h where h.RawRowID = o.RawRowID)') end, ';')
 -- each file's rows by result (BUILD, LOAD)
-create table #Files (FileName varchar(200) primary key, Total int, Rejected int, Warned int, Included int, Excluded int, Loadable int)
+-- the database's collation, not tempdb's: the server's default can differ from the database's (2.7)
+create table #Files (FileName varchar(200) collate database_default primary key, Total int, Rejected int, Warned int, Included int, Excluded int, Loadable int)
 declare @CountFiles nvarchar(max) = concat(
     'insert #Files select SourceFileName, count(*), sum(iif(DataValidationStatus = ''Rejected'', 1, 0)), sum(iif(DataValidationStatus = ''Warned'', 1, 0)),',
     ' sum(iif(DataValidationStatus = ''Included'', 1, 0)), sum(iif(DataValidationStatus = ''Excluded'', 1, 0)),',
