@@ -125,9 +125,13 @@
     @if (showHarvester && !uploading)
     {
         <MudPaper Outlined="true" Class="pa-3 mt-2">
-            <DataImportPanel @key="@($"files-{refresh}")" Scope="Scope" @bind-Selected="selected" Changed_="RefreshAsync" />
-            <SectionHeader Title="Checks and rows" Caption="What the checks found in this data set, and the rows: include or exclude a flagged row before loading." />
-            <DataPanel @key="@($"rows-{refresh}")" Scope="Scope" ShowRows="true" AllowAccept="Context.CanEdit" @bind-Upload="selected" />
+            @* the stages as tabs (Files | Checks and rows | Data set now | Column map), the next step's buttons above them *@
+            <DataImportPanel @key="@($"files-{refresh}")" Scope="Scope" @bind-Selected="selected" Changed_="RefreshAsync">
+                <ChecksContent>
+                    <MudText Typo="Typo.body2" Class="ace-muted mb-2">What the checks found in this data set, and the rows: include or exclude a flagged row before loading.</MudText>
+                    <DataPanel Scope="Scope" ShowRows="true" AllowAccept="Context.CanEdit" @bind-Upload="selected" />
+                </ChecksContent>
+            </DataImportPanel>
         </MudPaper>
     }
 }

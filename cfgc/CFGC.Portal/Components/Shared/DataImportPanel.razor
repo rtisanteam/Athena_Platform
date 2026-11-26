@@ -15,9 +15,35 @@
 }
 else if (set is not null)
 {
-    <MudText Typo="Typo.caption" Class="ace-muted d-block mb-2">Data set <strong>@set.ReportType</strong> · Excel or CSV (any separator); a text file that is not UTF-8 is read as code page @set.CodePage</MudText>
+    <MudText Typo="Typo.caption" Class="ace-muted d-block mb-2">Data set <strong>@set.ReportType</strong> Â· Excel or CSV (any separator); a text file that is not UTF-8 is read as code page @set.CodePage</MudText>
+    @* the next step, always in view: the checks, the load, the download (and saving a changed column map) *@
+    <div class="d-flex gap-2 align-center flex-wrap mb-2">
+        @if (Session.CanEdit)
+        {
+            @if (map.Any(Changed))
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="busy" OnClick="SaveMapAsync">
+                    Save the map and check (@map.Count(Changed))
+                </MudButton>
+            }
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.FactCheck" Disabled="@(busy || files.Count == 0)" OnClick="CheckAsync">Run the checks</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Success" StartIcon="@Icons.Material.Filled.Storage" Disabled="@(busy || files.Count == 0)" OnClick="LoadStoreAsync">Load</MudButton>
+            @if (map.Any(Changed)) { <MudButton Variant="Variant.Text" Disabled="busy" OnClick="Undo">Undo changes</MudButton> }
+        }
+        @if (busy) { <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" /> <span class="ace-muted">@busyText</span> }
+        @if (lastLoad is not null) { <span class="ace-muted">Last load: <strong>@lastLoad.RowsLoaded?.ToString("N0")</strong> rows, @lastLoad.LoadedDate?.ToString("d MMM HH:mm")</span> }
+        @if (lastLoad?.RowsLoaded > 0 || setSummary.FirstOrDefault()?.RowsLoaded > 0)
+        {
+            @* the loaded data, every column, to check by hand (CFGC.Portal.Services.DataStoreExport) *@
+            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Download" Href="@(CFGC.Portal.Services.DataStoreExport.UrlPrefix + Scope.FileKind)"
+                       Target="_blank" Disabled="busy">Download the data store (CSV)</MudButton>
+        }
+    </div>
 
-    <SectionHeader Title="1. Files" Class="cfg-first" Caption="Click a file to see its history and to show only its checks and rows below; click it again for all files.">
+    <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-3" @bind-ActivePanelIndex="tab" Class="cfg-data-tabs">
+    <MudTabPanel Text="Files" BadgeData="@(files.Count(f => f.UploadStatus is not ("Superseded" or "Rejected")))" Icon="@Icons.Material.Outlined.Description">
+
+    <SectionHeader Title="Files" Class="cfg-first" Caption="Click a file to see its history, and to show only its checks and rows on the Checks and rows tab; click it again for all files.">
         <Actions>
             @if (files.Any(f => f.UploadStatus is "Superseded" or "Rejected"))
             {
@@ -55,8 +81,8 @@ else if (set is not null)
                     <td class="text-right">@f.LinesStaged?.ToString("N0")</td>
                     <td class="text-right">@f.RowsImported?.ToString("N0")</td>
                     <td class="text-right">@f.RowsLoaded?.ToString("N0")</td>
-                    <td>@f.UploadedDate?.ToString("d MMM HH:mm") · @f.UploadedBy</td>
-                    <td class="text-right">@(f.Overrides == 0 ? "—" : f.Overrides.ToString())</td>
+                    <td>@f.UploadedDate?.ToString("d MMM HH:mm") Â· @f.UploadedBy</td>
+                    <td class="text-right">@(f.Overrides == 0 ? "â€”" : f.Overrides.ToString())</td>
                 </tr>
             }
             @if (files.Count == 0) { <tr><td colspan="9" class="ace-muted">No files uploaded through the portal yet.</td></tr> }
@@ -94,11 +120,17 @@ else if (set is not null)
         </MudPaper>
     }
 
+    </MudTabPanel>
+    @if (ChecksContent is not null)
+    {
+        <MudTabPanel Text="Checks and rows" Icon="@Icons.Material.Outlined.FactCheck">@ChecksContent</MudTabPanel>
+    }
+    <MudTabPanel Text="Data set now" Icon="@Icons.Material.Outlined.Storage">
     @* the whole data set as it is now: every file in it together (the checks run across all of them) *@
-    <SectionHeader Title="Data set now">
+    <SectionHeader Title="Data set now" Class="cfg-first">
         Every file in data set <strong>@set.ReportType</strong> together.
         @if (setSummary.FirstOrDefault()?.ProcessDate is { } checkedAt) { <span> Last checked @checkedAt.ToString("d MMM yyyy HH:mm").</span> }
-        The checks run across all of them (e.g. duplicates, the average); the counts per file are under Checks and rows below.
+        The checks run across all of them (e.g. duplicates, the average); the counts per file are on the Checks and rows tab.
         @if (files.Any(f => f.UploadStatus == "Imported")) { <strong> A file has been imported since: run the checks for up-to-date counts.</strong> }
     </SectionHeader>
     <div class="cfg-stats">
@@ -107,10 +139,12 @@ else if (set is not null)
         <div class="cfg-stat cfg-stat-bad"><div class="cfg-stat-value">@SetCount("Rejected")</div><div class="cfg-stat-label">rejected</div></div>
         <div class="cfg-stat cfg-stat-warn"><div class="cfg-stat-value">@SetCount("Warned")</div><div class="cfg-stat-label">warned</div></div>
         <div class="cfg-stat cfg-stat-good"><div class="cfg-stat-value">@SetCount("Passed")</div><div class="cfg-stat-label">passed</div></div>
-        <div class="cfg-stat"><div class="cfg-stat-value">@(setSummary.FirstOrDefault()?.RowsLoaded?.ToString("N0") ?? "—")</div><div class="cfg-stat-label">rows loaded @setSummary.FirstOrDefault()?.LoadedDate?.ToString("d MMM HH:mm")</div></div>
+        <div class="cfg-stat"><div class="cfg-stat-value">@(setSummary.FirstOrDefault()?.RowsLoaded?.ToString("N0") ?? "â€”")</div><div class="cfg-stat-label">rows loaded @setSummary.FirstOrDefault()?.LoadedDate?.ToString("d MMM HH:mm")</div></div>
     </div>
 
-    <SectionHeader Title="2. Column map"
+    </MudTabPanel>
+    <MudTabPanel Text="Column map" BadgeData="@(map.Any(Changed) ? map.Count(Changed) : null)" BadgeColor="Color.Warning" Icon="@Icons.Material.Outlined.TableChart">
+    <SectionHeader Title="Column map" Class="cfg-first"
                    Caption="Each column of the client's file: whether it is loaded into the data store, under what name and type, and whether it identifies a duplicate. Saving runs the checks again and rebuilds the store, so load afterwards.">
         <Actions><MudSwitch T="bool" @bind-Value="showSystem" Color="Color.Primary" Label="Show the harvester's own columns" Size="Size.Small" /></Actions>
     </SectionHeader>
@@ -157,26 +191,8 @@ else if (set is not null)
         </MudSimpleTable>
     </div>
 
-    <SubHeader Title="Next steps" Caption="Save any changes to the column map (that runs the checks again), or run the checks; then load the checked data into the store." />
-    <div class="d-flex gap-2 align-center flex-wrap mb-4">
-        @if (Session.CanEdit)
-        {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="@(busy || !map.Any(Changed))" OnClick="SaveMapAsync">
-                Save the map and check (@map.Count(Changed))
-            </MudButton>
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.FactCheck" Disabled="@(busy || files.Count == 0)" OnClick="CheckAsync">3. Run the checks</MudButton>
-            <MudButton Variant="Variant.Outlined" Color="Color.Success" StartIcon="@Icons.Material.Filled.Storage" Disabled="@(busy || files.Count == 0)" OnClick="LoadStoreAsync">4. Load</MudButton>
-            @if (map.Any(Changed)) { <MudButton Variant="Variant.Text" Disabled="busy" OnClick="Undo">Undo changes</MudButton> }
-        }
-        @if (busy) { <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" /> <span class="ace-muted">@busyText</span> }
-        @if (lastLoad is not null) { <span class="ace-muted">Last load: <strong>@lastLoad.RowsLoaded?.ToString("N0")</strong> rows, @lastLoad.LoadedDate?.ToString("d MMM HH:mm")</span> }
-        @if (lastLoad?.RowsLoaded > 0 || setSummary.FirstOrDefault()?.RowsLoaded > 0)
-        {
-            @* the loaded data, every column, to check by hand (CFGC.Portal.Services.DataStoreExport) *@
-            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Download" Href="@(CFGC.Portal.Services.DataStoreExport.UrlPrefix + Scope.FileKind)"
-                       Target="_blank" Disabled="busy">Download the data store (CSV)</MudButton>
-        }
-    </div>
+    </MudTabPanel>
+    </MudTabs>
 }
 
 @code {
@@ -230,7 +246,7 @@ else if (set is not null)
         var reason = await ReasonDialog.AskAsync(DialogService, $"Reject {f.SourceFileName}", "Reason",
             "Its rows are taken out of the checks. A file it was replacing is put back as it was.", "Reject the file");
         if (string.IsNullOrWhiteSpace(reason)) return;
-        await RunAsync("Rejecting the file…", async () =>
+        await RunAsync("Rejecting the fileâ€¦", async () =>
         {
             await Uploader.RejectAsync(f.Data_UploadsID!, reason);
             return $"{f.SourceFileName} rejected.";
@@ -256,7 +272,7 @@ else if (set is not null)
     }
 
     private List<DataValidationRow> setSummary = [];    // the last check of the whole data set
-    private string SetCount(string what) => setSummary.FirstOrDefault(s => s.RuleCode == what)?.RowsCounted?.ToString("N0") ?? "—";
+    private string SetCount(string what) => setSummary.FirstOrDefault(s => s.RuleCode == what)?.RowsCounted?.ToString("N0") ?? "â€”";
 
     private async Task ReadAsync()
     {
@@ -311,15 +327,22 @@ else if (set is not null)
         return $"{N("Checked"):N0} rows checked: {N("Rejected"):N0} rejected, {N("Warned"):N0} warned, {N("Passed"):N0} passed.";
     }
 
-    private Task SaveMapAsync() => RunAsync("Saving the map and checking the data (a few minutes for a large data set)…",
-        async () => "Column map saved. " + Summary(await Uploader.SaveMapAsync(Scope, map.Where(Changed).ToList())) + " Load to refill the store.");
+    /// <summary>The tabs: Files, Checks and rows (when the page gives it), Data set now, Column map.</summary>
+    private int tab;
+    private int ChecksTab => ChecksContent is null ? 0 : 1;
+    private int DataSetTab => ChecksContent is null ? 1 : 2;
+    /// <summary>The checks and rows (DataPanel), shown as a tab of this panel.</summary>
+    [Parameter] public RenderFragment? ChecksContent { get; set; }
 
-    private Task CheckAsync() => RunAsync("Checking the data (a few minutes for a large data set)…",
-        async () => Summary(await Uploader.CheckAsync(Scope)));
+    private async Task SaveMapAsync() { await RunAsync("Saving the map and checking the data (a few minutes for a large data set)â€¦",
+        async () => "Column map saved. " + Summary(await Uploader.SaveMapAsync(Scope, map.Where(Changed).ToList())) + " Load to refill the store."); tab = ChecksTab; }
 
-    private Task LoadStoreAsync() => RunAsync("Loading the data store…", async () =>
+    private async Task CheckAsync() { await RunAsync("Checking the data (a few minutes for a large data set)â€¦",
+        async () => Summary(await Uploader.CheckAsync(Scope))); tab = ChecksTab; }
+
+    private async Task LoadStoreAsync() { await RunAsync("Loading the data storeâ€¦", async () =>
     {
         lastLoad = await Uploader.LoadAsync(Scope);
         return $"{lastLoad?.RowsLoaded ?? 0:N0} rows loaded into the data store.";
-    });
+    }); tab = DataSetTab; }
 }
