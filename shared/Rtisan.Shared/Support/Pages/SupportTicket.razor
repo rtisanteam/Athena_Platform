@@ -1,0 +1,126 @@
+@page "/support/{Id}"
+@* One support ticket: the conversation, like a chat. Your own messages on the right, everyone else's on the left, each
+   with the name and the time; status changes as lines between them. Support staff change the status; the raiser
+   cannot (they ask in a message, and writing on a closed ticket opens it again). *@
+@inherits AcePage
+
+<PageTitle>#@t?.TicketNumber @t?.Subject · @Product.Name</PageTitle>
+
+@if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else if (t is null)
+{
+    <PageHeading Title="Ticket not found" Crumbs="crumbs" />
+    <MudText>This ticket does not exist, or it is not yours to see.</MudText>
+}
+else
+{
+    <PageHeading Title="@($"#{t.TicketNumber} {t.Subject}")" Crumbs="crumbs"
+                 Subtitle="@($"{t.TypeLabel} · {t.CategoryLabel} · raised by {t.RaisedBy} ({t.Organisation}) on {t.Created:d MMM yyyy HH:mm}")">
+        <Actions>
+            @if (t.ViewerIsSupport && CanWrite)
+            {
+                <MudSelect T="string" Label="Status" Value="t.Status" ValueChanged="SetStatusAsync" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
+                           Style="min-width:180px" Disabled="busy">
+                    @foreach (var s in statuses) { <MudSelectItem Value="@s.Value">@s.Label</MudSelectItem> }
+                </MudSelect>
+            }
+            else
+            {
+                <span class="ace-muted">Status</span> <StateChip State="@t.StatusLabel" />
+            }
+            @if (!string.IsNullOrEmpty(t.PageUrl)) { <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.Link" Href="@t.PageUrl">The page it was raised from</MudButton> }
+        </Actions>
+    </PageHeading>
+
+    <div class="sc-thread">
+        @foreach (var m in messages)
+        {
+            @if (!string.IsNullOrEmpty(m.StatusChange))
+            {
+                <div class="sc-status">@StatusLine(m) · @m.Created.ToString("d MMM yyyy HH:mm")</div>
+            }
+            @if (!string.IsNullOrEmpty(m.Body))
+            {
+                <div class="@(m.IsMine ? "sc-row sc-mine" : "sc-row sc-theirs")">
+                    <div class="@(m.IsMine ? "sc-bubble sc-bubble-mine" : m.FromSupport ? "sc-bubble sc-bubble-support" : "sc-bubble")">
+                        <div class="sc-meta"><strong>@(m.IsMine ? "You" : m.Author)</strong>@(m.FromSupport && !m.IsMine ? " · support" : "") · @m.Created.ToString("d MMM yyyy HH:mm")</div>
+                        <div class="sc-text">@((MarkupString)m.Body)</div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+
+    @if (CanWrite)
+    {
+        <div class="sc-reply">
+            @if (t.Status == "Closed" && t.IsMine)
+            {
+                <MudText Typo="Typo.caption" Class="ace-muted">This ticket is closed. Writing to us opens it again.</MudText>
+            }
+            <RichTextEditor @ref="editor" Placeholder="Write a reply. Paste or drop pictures straight in." MinHeight="90" />
+            <div class="d-flex gap-2 mt-2">
+                <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Send" Disabled="busy" OnClick="SendAsync">@(busy ? "Sending…" : "Send")</MudButton>
+            </div>
+        </div>
+    }
+    else if (!t.IsMine && !t.ViewerIsSupport)
+    {
+        <MudText Class="ace-muted mt-3">You can follow this ticket from your organisation. Only the person who raised it and support can write on it.</MudText>
+    }
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    private SupportTicketRow? t;
+    private List<SupportMessageRow> messages = [];
+    private List<SupportChoice> statuses = [];
+    private RichTextEditor? editor;
+    private bool busy;
+    private List<BreadcrumbItem> crumbs = [];
+
+    // a persona is view-only: a Portal Admin viewing as someone writes nothing as them
+    private bool CanWrite => t is not null && (t.IsMine || t.ViewerIsSupport) && !(Session.Current?.IsPersona ?? false);
+
+    protected override Task OnParametersSetAsync() => LoadAsync(async () =>
+    {
+        await ReadAsync();
+        if (t is not null && t.IsUnread) await Db.ProcAsync("Support_Manage", new { inCmd = "READ", inTicketID = Id });
+    });
+
+    private async Task ReadAsync()
+    {
+        t = await Db.FirstAsync<SupportTicketRow>("select * from {S}.Portal_Support_Tickets where Support_TicketsID = @Id", new { Id });
+        crumbs = [new BreadcrumbItem(t?.ViewerIsSupport == true ? "Support tickets" : "Your tickets", "/support"), new BreadcrumbItem(t is null ? "Ticket" : $"#{t.TicketNumber}", null, true)];
+        if (t is null) return;
+        messages = await Db.QueryAsync<SupportMessageRow>("select * from {S}.Portal_Support_Messages where Support_TicketsID = @Id order by Created, Support_MessagesID", new { Id });
+        if (t.ViewerIsSupport && statuses.Count == 0)
+            statuses = (await Db.QueryAsync<SupportChoice>("select * from {S}.Portal_Support_Choices where Category = 'SupportStatus'")).OrderBy(s => s.SortOrder).ToList();
+    }
+
+    private static string StatusLine(SupportMessageRow m) =>
+        m.StatusChange == "Submitted" && !m.FromSupport ? $"{(m.IsMine ? "You" : m.Author)} raised this ticket"
+        : $"{(m.IsMine ? "You" : m.Author)} set the status to {m.StatusChange}";
+
+    private async Task SendAsync()
+    {
+        if (editor is null) return;
+        var body = SupportHtml.Clean(await editor.GetHtmlAsync());
+        if (SupportHtml.IsEmpty(body)) { Snackbar.Add("Write a message first.", Severity.Warning); return; }
+        busy = true;
+        if (await TryAsync(() => Db.ProcAsync("Support_Manage", new { inCmd = "REPLY", inTicketID = Id, inBody = body })))
+        {
+            await editor.ClearAsync();
+            await TryAsync(ReadAsync);
+        }
+        busy = false;
+    }
+
+    private async Task SetStatusAsync(string status)
+    {
+        busy = true;
+        if (await TryAsync(() => Db.ProcAsync("Support_Manage", new { inCmd = "SETSTATUS", inTicketID = Id, inStatus = status }), "Status changed."))
+            await TryAsync(ReadAsync);
+        busy = false;
+    }
+}

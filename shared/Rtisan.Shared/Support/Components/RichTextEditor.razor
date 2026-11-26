@@ -1,0 +1,58 @@
+@* The message box for support: bold, italic, underline, lists, and pictures (paste, drop, or Add picture).
+   Pictures are uploaded as they are added; GetHtmlAsync returns the HTML to clean and save. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject SupportFiles Files
+
+<div class="rt-editor">
+    <div class="rt-toolbar">
+        <MudTooltip Text="Bold"><MudIconButton Icon="@Icons.Material.Filled.FormatBold" Size="Size.Small" @onmousedown:preventDefault="true" OnClick="@(() => FormatAsync("bold"))" /></MudTooltip>
+        <MudTooltip Text="Italic"><MudIconButton Icon="@Icons.Material.Filled.FormatItalic" Size="Size.Small" @onmousedown:preventDefault="true" OnClick="@(() => FormatAsync("italic"))" /></MudTooltip>
+        <MudTooltip Text="Underline"><MudIconButton Icon="@Icons.Material.Filled.FormatUnderlined" Size="Size.Small" @onmousedown:preventDefault="true" OnClick="@(() => FormatAsync("underline"))" /></MudTooltip>
+        <MudTooltip Text="Bulleted list"><MudIconButton Icon="@Icons.Material.Filled.FormatListBulleted" Size="Size.Small" @onmousedown:preventDefault="true" OnClick="@(() => FormatAsync("insertUnorderedList"))" /></MudTooltip>
+        <MudTooltip Text="Numbered list"><MudIconButton Icon="@Icons.Material.Filled.FormatListNumbered" Size="Size.Small" @onmousedown:preventDefault="true" OnClick="@(() => FormatAsync("insertOrderedList"))" /></MudTooltip>
+        <MudTooltip Text="Add a picture (you can also paste or drop one)"><MudIconButton Icon="@Icons.Material.Filled.AddPhotoAlternate" Size="Size.Small" @onmousedown:preventDefault="true" OnClick="PickImageAsync" /></MudTooltip>
+        <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple style="display:none" @ref="fileInput" />
+    </div>
+    <div class="rt-body" contenteditable="true" @ref="body" data-placeholder="@Placeholder" style="@($"min-height:{MinHeight}px")"></div>
+</div>
+
+@code {
+    [Parameter] public string Placeholder { get; set; } = "Write your message. Paste or drop pictures straight in.";
+    [Parameter] public int MinHeight { get; set; } = 140;
+
+    private ElementReference body, fileInput;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<SupportUploader>? uploader;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Rtisan.Shared/support.js");
+        uploader = DotNetObjectReference.Create(new SupportUploader(Files));
+        await module.InvokeVoidAsync("init", body, uploader);
+    }
+
+    private async Task FormatAsync(string command) { if (module is not null) await module.InvokeVoidAsync("format", body, command); }
+    private async Task PickImageAsync() { if (module is not null) await module.InvokeVoidAsync("pickImage", body, uploader, fileInput); }
+
+    /// <summary>The message as HTML (not yet cleaned).</summary>
+    public async Task<string> GetHtmlAsync() => module is null ? "" : await module.InvokeAsync<string>("getHtml", body);
+
+    public async Task ClearAsync() { if (module is not null) await module.InvokeVoidAsync("setHtml", body, ""); }
+
+    /// <summary>Puts a picture already uploaded (the screenshot) into the message, with a line above it.</summary>
+    public async Task InsertUploadedAsync(string objectUrl, string serverUrl, string caption)
+    {
+        if (module is not null) await module.InvokeVoidAsync("insertUploaded", body, objectUrl, serverUrl, caption);
+    }
+
+    /// <summary>Waits until the editor's script is ready (the dialog adds the screenshot straight after it opens).</summary>
+    public async Task ReadyAsync() { for (var i = 0; module is null && i < 50; i++) await Task.Delay(50); }
+
+    public async ValueTask DisposeAsync()
+    {
+        uploader?.Dispose();
+        if (module is not null) { try { await module.DisposeAsync(); } catch (JSDisconnectedException) { } }
+    }
+}

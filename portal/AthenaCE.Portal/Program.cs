@@ -17,6 +17,8 @@ builder.Services.AddRtisanShared<AceConnections>(p =>
     p.Name = "Athena-CE";
     p.CommunityName = "Athena-CE";
     p.DefaultSchema = "ACE";       // premium clients have schemas of their own (ACE_RVER ...), so any valid schema name is accepted
+    p.TokenCookie = AccountService.TokenCookie;      // the session cookies, for shared endpoints outside a circuit (support pictures)
+    p.SchemaCookie = AccountService.SchemaCookie;
 });
 builder.Services.AddScoped<AccountService>();
 
@@ -40,6 +42,7 @@ app.UseHttpsRedirection();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
+app.MapRtisanShared();                                // shared endpoints: support pictures
 // organisation logos (shown in the header, so not secret); only names LogoStore made are served
 app.MapGet(LogoStore.UrlPrefix + "{name}", (string name, LogoStore logos) =>
     logos.Find(name) is { } logo ? Results.File(logo.Path, logo.ContentType) : Results.NotFound());

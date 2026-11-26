@@ -1,0 +1,118 @@
+@* Top right of every portal's header: the notification bell (support tickets with something new for you) and the
+   Help menu (Getting started, Get help, Your tickets). The count refreshes every minute and on every page change. *@
+@implements IAsyncDisposable
+@inject AceDb Db
+@inject UserSession Session
+@inject NavigationManager Nav
+@inject IDialogService Dialogs
+@inject IJSRuntime JS
+@inject SupportFiles Files
+
+<MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Class="ht-menu" Dense="true">
+    <ActivatorContent>
+        <MudTooltip Text="@(unread.Count == 0 ? "No new notifications" : $"{unread.Count} ticket(s) with something new")">
+            <MudBadge Content="@unread.Count" Visible="@(unread.Count > 0)" Color="Color.Error" Overlap="true" Dot="false" Class="ht-badge">
+                <MudIconButton Icon="@(unread.Count > 0 ? Icons.Material.Filled.Notifications : Icons.Material.Outlined.Notifications)" Color="Color.Inherit" aria-label="Notifications" />
+            </MudBadge>
+        </MudTooltip>
+    </ActivatorContent>
+    <ChildContent>
+        @if (unread.Count == 0)
+        {
+            <MudMenuItem Disabled="true">Nothing new</MudMenuItem>
+        }
+        @foreach (var t in unread.Take(8))
+        {
+            <MudMenuItem Icon="@Icons.Material.Filled.MarkChatUnread" OnClick="@(() => Nav.NavigateTo($"/support/{t.Support_TicketsID}"))">
+                <div class="ht-item"><strong>#@t.TicketNumber @t.Subject</strong>
+                    <span class="ace-muted">@(t.IsMine ? "Support replied" : $"{t.RaisedBy} · {t.Organisation}") · @t.LastMessageDate.ToString("d MMM HH:mm")</span></div>
+            </MudMenuItem>
+        }
+        <MudDivider />
+        <MudMenuItem Icon="@Icons.Material.Filled.SupportAgent" OnClick="@(() => Nav.NavigateTo("/support"))">@(isSupport ? "All tickets" : "Your tickets")</MudMenuItem>
+    </ChildContent>
+</MudMenu>
+
+<MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Class="ht-menu" Dense="true">
+    <ActivatorContent>
+        <MudButton Variant="Variant.Text" Color="Color.Inherit" StartIcon="@Icons.Material.Outlined.HelpOutline" EndIcon="@Icons.Material.Filled.ArrowDropDown" Class="ht-help">Help</MudButton>
+    </ActivatorContent>
+    <ChildContent>
+        <MudMenuItem Icon="@Icons.Material.Filled.MenuBook" OnClick="@(() => Nav.NavigateTo("/help"))">Getting started</MudMenuItem>
+        <MudMenuItem Icon="@Icons.Material.Filled.ContactSupport" OnClick="GetHelpAsync">Get help</MudMenuItem>
+        <MudMenuItem Icon="@Icons.Material.Filled.SupportAgent" OnClick="@(() => Nav.NavigateTo("/support"))">@(isSupport ? "All tickets" : "Your tickets")</MudMenuItem>
+    </ChildContent>
+</MudMenu>
+
+@code {
+    private List<SupportTicketRow> unread = [];
+    private bool isSupport;
+    private PeriodicTimer? timer;
+    private CancellationTokenSource stop = new();
+    private IJSObjectReference? module;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+        await RefreshAsync();
+        _ = PollAsync();
+    }
+
+    private async Task PollAsync()
+    {
+        timer = new PeriodicTimer(TimeSpan.FromSeconds(60));
+        try { while (await timer.WaitForNextTickAsync(stop.Token)) await InvokeAsync(RefreshAndRenderAsync); }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task RefreshAndRenderAsync() { await RefreshAsync(); StateHasChanged(); }
+
+    private async Task RefreshAsync()
+    {
+        try
+        {
+            unread = await Db.QueryAsync<SupportTicketRow>("select * from {S}.Portal_Support_Tickets where IsUnread = 1 order by LastMessageDate desc");
+            isSupport = Session.Current?.SignedInRole == "PortalAdmin";
+        }
+        catch (Exception e) when (e is AceUserException or SessionExpiredException) { unread = []; }
+        catch (Microsoft.Data.SqlClient.SqlException) { unread = []; }   // e.g. the module not installed yet: the header still works
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
+        _ = InvokeAsync(RefreshAndRenderAsync);
+
+    private async Task GetHelpAsync()
+    {
+        // the screen as it is now (after the menu has closed), before the dialog covers it
+        await Task.Delay(200);
+        string? objectUrl = null, serverUrl = null, page = null;
+        var failed = false;
+        DotNetObjectReference<SupportUploader>? uploader = null;
+        try
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Rtisan.Shared/support.js");
+            page = await module.InvokeAsync<string>("pageUrl");
+            uploader = DotNetObjectReference.Create(new SupportUploader(Files));
+            var shot = await module.InvokeAsync<Shot?>("captureScreen", TimeSpan.FromSeconds(30), uploader);
+            if (shot is null) failed = true; else { objectUrl = shot.ObjectUrl; serverUrl = shot.ServerUrl; }
+        }
+        catch (Exception e) when (e is JSException or TaskCanceledException) { failed = true; }
+        finally { uploader?.Dispose(); }
+
+        var d = await Dialogs.ShowAsync<GetHelpDialog>("Get help", new DialogParameters<GetHelpDialog>
+        {
+            { x => x.PageUrl, page ?? new Uri(Nav.Uri).PathAndQuery }, { x => x.ScreenshotObjectUrl, objectUrl },
+            { x => x.ScreenshotServerUrl, serverUrl }, { x => x.ScreenshotFailed, failed }
+        }, new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = false, BackdropClick = false });
+        if (await d.Result is { Canceled: false, Data: string id }) Nav.NavigateTo($"/support/{id}");
+    }
+
+    private sealed class Shot { public string ObjectUrl { get; set; } = ""; public string ServerUrl { get; set; } = ""; }
+
+    public async ValueTask DisposeAsync()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        stop.Cancel(); timer?.Dispose();
+        if (module is not null) { try { await module.DisposeAsync(); } catch (JSDisconnectedException) { } }
+    }
+}

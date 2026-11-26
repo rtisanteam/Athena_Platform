@@ -18,6 +18,11 @@ public sealed class PortalProduct
     /// <summary>Whether a schema named by the session cookie belongs to this product. Null = any valid schema name
     /// (Athena-CE's premium schemas). CFGC accepts only its own, so another product's cookie is ignored.</summary>
     public Func<string, bool>? IsOwnSchema { get; set; }
+
+    /// <summary>The portal's session cookies (HttpOnly), e.g. ace_session / ace_schema. Read by the shared endpoints that
+    /// are not part of a Blazor circuit (support pictures), so they can check who is asking.</summary>
+    public string TokenCookie { get; set; } = "session";
+    public string SchemaCookie { get; set; } = "schema";
 }
 
 /// <summary>What the shared database access needs from a portal's connection settings.</summary>

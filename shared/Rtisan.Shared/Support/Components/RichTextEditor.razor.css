@@ -1,0 +1,6 @@
+.rt-editor { border: 1px solid var(--mud-palette-lines-inputs); border-radius: 6px; background: var(--mud-palette-surface); }
+.rt-toolbar { display: flex; gap: 2px; padding: 2px 4px; border-bottom: 1px solid var(--mud-palette-lines-default); }
+.rt-body { padding: 10px 12px; outline: none; overflow-y: auto; max-height: 420px; line-height: 1.45; }
+.rt-body:empty::before { content: attr(data-placeholder); color: var(--mud-palette-text-disabled); }
+.rt-body ::deep img { max-width: 100%; height: auto; border: 1px solid var(--mud-palette-lines-default); border-radius: 4px; margin: 4px 0; }
+.rt-body ::deep p { margin: 0 0 6px; }

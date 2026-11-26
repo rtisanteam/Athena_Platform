@@ -1,0 +1,74 @@
+@page "/support"
+@* Support tickets: your own; support staff (Portal Admins) see every ticket in the product; Org Admins also follow
+   their organisation's. The standard: status, then actions, then what the row is. *@
+@inherits AcePage
+@inject IDialogService Dialogs
+
+<PageTitle>@(isSupport ? "All tickets" : "Your tickets") · @Product.Name</PageTitle>
+<PageHeading Title="@(isSupport ? "Support tickets" : "Your tickets")"
+             Subtitle="@(isSupport ? "Every ticket raised in this portal. Open one to reply or change its status." : "What you've asked us, and our replies.")" />
+
+@if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else
+{
+    <SectionHeader Title="Tickets" Class="cfg-first">
+        <Actions>
+            <MudSwitch T="bool" Value="showClosed" ValueChanged="ShowClosedChanged" Color="Color.Primary" Label="Show closed" />
+        </Actions>
+    </SectionHeader>
+    @if (rows.Count == 0)
+    {
+        <MudText Class="ace-muted">@(showClosed ? "No tickets yet." : "No open tickets.") Use <strong>Help ▸ Get help</strong> at the top of any page to raise one.</MudText>
+    }
+    else
+    {
+        <div class="cfg-scroll-x"><MudSimpleTable Dense="true" Bordered="true" Hover="true">
+            <thead>
+                <tr>
+                    <th style="width:120px">Status</th>
+                    <th style="width:90px">Actions</th>
+                    <th style="width:60px">#</th>
+                    <th>Subject</th>
+                    <th style="width:180px">Type</th>
+                    @if (isSupport || showOthers) { <th>Raised by</th> }
+                    <th style="width:150px">Last update</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var t in rows)
+                {
+                    <tr class="ace-row-link @(t.Status == "Closed" ? "ace-muted" : "")" @onclick="@(() => Nav.NavigateTo($"/support/{t.Support_TicketsID}"))">
+                        <td><StateChip State="@t.StatusLabel" /></td>
+                        <td @onclick:stopPropagation="true"><MudButton Size="Size.Small" Variant="Variant.Outlined" Href="@($"/support/{t.Support_TicketsID}")">Open</MudButton></td>
+                        <td>@t.TicketNumber</td>
+                        <td>
+                            @if (t.IsUnread) { <span class="st-new" title="Something new">●</span> }
+                            <strong>@t.Subject</strong>
+                        </td>
+                        <td>@t.TypeLabel · @t.CategoryLabel</td>
+                        @if (isSupport || showOthers) { <td>@t.RaisedBy<div class="ace-muted" style="font-size:12px">@t.Organisation</div></td> }
+                        <td class="ace-muted">@t.LastMessageDate.ToString("d MMM yyyy HH:mm")@(t.LastFromSupport ? " · support" : "")</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable></div>
+    }
+}
+
+@code {
+    private List<SupportTicketRow> all = [], rows = [];
+    private bool showClosed, isSupport, showOthers;
+
+    protected override Task OnInitializedAsync() => LoadAsync(ReadAsync);
+
+    private async Task ReadAsync()
+    {
+        all = await Db.QueryAsync<SupportTicketRow>("select * from {S}.Portal_Support_Tickets order by case when Status = 'Closed' then 1 else 0 end, LastMessageDate desc");
+        isSupport = all.FirstOrDefault()?.ViewerIsSupport ?? Session.Current?.SignedInRole == "PortalAdmin";
+        showOthers = all.Any(t => !t.IsMine);
+        Filter();
+    }
+
+    private void Filter() => rows = showClosed ? all : all.Where(t => t.Status != "Closed").ToList();
+    private void ShowClosedChanged(bool on) { showClosed = on; Filter(); }
+}

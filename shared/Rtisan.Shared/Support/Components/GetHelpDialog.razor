@@ -1,0 +1,102 @@
+@* Get Help: raise a support ticket. What it is (Feedback or Issue) and then the second list for that type come from
+   keywords (SupportType, Support<Type>); the status is shown but set by the system (Submitted). The screenshot of the
+   page the person was on goes into the message first; they can delete it. *@
+@inject AceDb Db
+
+<MudDialog>
+    <TitleContent><MudText Typo="Typo.h6">Get help</MudText></TitleContent>
+    <DialogContent>
+        <MudText Class="mb-3 ace-muted">Tell us what you think, or what went wrong. We reply here, and you'll see a notification when we do.</MudText>
+        <MudGrid Spacing="2">
+            <MudItem xs="12" sm="4">
+                <MudSelect T="string" Label="What is this?" Value="type" ValueChanged="TypeChanged" Variant="Variant.Outlined" Dense="true">
+                    @foreach (var c in Choices("SupportType")) { <MudSelectItem Value="@c.Value">@c.Label</MudSelectItem> }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudSelect T="string" Label="@(type == "Issue" ? "Priority" : "Kind")" @bind-Value="category" Variant="Variant.Outlined" Dense="true" Disabled="@(type is null)">
+                    @foreach (var c in Choices($"Support{type}")) { <MudSelectItem Value="@c.Value">@c.Label</MudSelectItem> }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudTextField T="string" Label="Status" Value="@submittedLabel" ReadOnly="true" Disabled="true" Variant="Variant.Outlined" Margin="Margin.Dense"
+                              HelperText="Set by support" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="subject" Label="Subject" Variant="Variant.Outlined" MaxLength="200" Immediate="true" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="12">
+                <RichTextEditor @ref="editor" Placeholder="What happened, or what would you like? Paste or drop pictures straight in." MinHeight="180" />
+                @if (!string.IsNullOrEmpty(PageUrl)) { <MudText Typo="Typo.caption" Class="ace-muted">Page: @PageUrl</MudText> }
+                @if (screenshotFailed) { <MudText Typo="Typo.caption" Class="ace-muted d-block">A screenshot could not be taken. You can paste one (Windows: Win + Shift + S, then Ctrl + V).</MudText> }
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(saving || type is null || category is null || string.IsNullOrWhiteSpace(subject))"
+                   OnClick="SubmitAsync">@(saving ? "Sending…" : "Submit")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Inject] private ISnackbar Snackbar { get; set; } = default!;
+    [Parameter] public string? PageUrl { get; set; }
+    /// <summary>The screenshot, already uploaded: the browser's copy (shown) and the server's address (saved).</summary>
+    [Parameter] public string? ScreenshotObjectUrl { get; set; }
+    [Parameter] public string? ScreenshotServerUrl { get; set; }
+    [Parameter] public bool ScreenshotFailed { get; set; }
+
+    private List<SupportChoice> choices = [];
+    private string? type, category, subject, submittedLabel = "Submitted";
+    private RichTextEditor? editor;
+    private bool saving, screenshotFailed, shotInserted;
+
+    private IEnumerable<SupportChoice> Choices(string cat) => choices.Where(c => c.Category == cat).OrderBy(c => c.SortOrder);
+
+    protected override async Task OnInitializedAsync()
+    {
+        screenshotFailed = ScreenshotFailed;
+        try
+        {
+            choices = await Db.QueryAsync<SupportChoice>("select * from {S}.Portal_Support_Choices");
+            submittedLabel = choices.FirstOrDefault(c => c.Category == "SupportStatus" && c.Value == "Submitted")?.Label ?? "Submitted";
+        }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (shotInserted || editor is null || ScreenshotServerUrl is null || ScreenshotObjectUrl is null) return;
+        shotInserted = true;
+        await editor.ReadyAsync();
+        await editor.InsertUploadedAsync(ScreenshotObjectUrl, ScreenshotServerUrl, "The screen I was on (delete it if you'd rather not send it):");
+    }
+
+    private void TypeChanged(string value)
+    {
+        type = value;
+        category = Choices($"Support{type}").FirstOrDefault(c => c.Value is "Medium" or "Information")?.Value;
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (editor is null) return;
+        var body = SupportHtml.Clean(await editor.GetHtmlAsync());
+        if (SupportHtml.IsEmpty(body)) { Snackbar.Add("Describe what you'd like to tell us.", Severity.Warning); return; }
+        saving = true;
+        try
+        {
+            var made = await Db.ProcAsync<SupportCreated>("Support_Manage", new
+            {
+                inCmd = "CREATE", inType = type, inCategory = category, inSubject = subject?.Trim(), inPageUrl = PageUrl, inBody = body
+            });
+            var t = made.FirstOrDefault();
+            Snackbar.Add($"Thank you. Ticket #{t?.TicketNumber} has been sent.", Severity.Success);
+            Dialog.Close(DialogResult.Ok(t?.Support_TicketsID));
+        }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
+        finally { saving = false; }
+    }
+}

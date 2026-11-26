@@ -1,0 +1,80 @@
+@page "/help"
+@page "/help/{Topic}"
+@* Getting started: a short guide with its topics as bookmarks on the left. The words are the same in every product;
+   the product's own names come from its settings (PortalProduct). *@
+@inherits AcePage
+
+<PageTitle>Getting started · @Product.Name</PageTitle>
+<PageHeading Title="Getting started" Subtitle="@($"How {Product.Name} works, in a few minutes.")" />
+
+<div class="gs-layout">
+    <nav class="gs-nav" aria-label="Topics">
+        @foreach (var t in topics)
+        {
+            <a class="@(t.Key == Current ? "gs-link gs-active" : "gs-link")" href="/help/@t.Key">@t.Title</a>
+        }
+    </nav>
+    <article class="gs-body">
+        @switch (Current)
+        {
+            case "introduction":
+                <h2>Introduction</h2>
+                <p>@Product.Name turns checklists and know-how into <strong>playbooks</strong>: a set of questions, the answers to choose from, and what each answer asks for next. A playbook moves through three places.</p>
+                <div class="gs-cards">
+                    <div class="gs-card"><MudIcon Icon="@Icons.Material.Filled.Storefront" Color="Color.Primary" /><h3>Store</h3>
+                        <p>Where playbooks are shared with the @Product.CommunityName community. An author submits a playbook; the Store's owner reviews it and publishes it (or rejects it, with a reason). Other organisations download what they need.</p></div>
+                    <div class="gs-card"><MudIcon Icon="@Icons.Material.Filled.LocalLibrary" Color="Color.Primary" /><h3>Library</h3>
+                        <p>Your organisation's own playbooks: the ones you write, and the ones you download from the Store. Downloaded playbooks stay linked to the Store, so you hear about new versions.</p></div>
+                    <div class="gs-card"><MudIcon Icon="@Icons.Material.Filled.MenuBook" Color="Color.Primary" /><h3>Workbooks</h3>
+                        <p>A playbook in use: you create a workbook from a Library playbook and work through it. A workbook keeps the version it was made with, so finished work never changes underneath you.</p></div>
+                </div>
+                <h3>The journey</h3>
+                <ol>
+                    <li><strong>Write</strong> a playbook in your Library (or download one from the Store).</li>
+                    <li><strong>Submit</strong> it to the Store, choosing whether others may only configure it or customise their own copy.</li>
+                    <li>The Store's owner <strong>publishes</strong> it, or rejects it with a reason you can act on.</li>
+                    <li>Other organisations <strong>download</strong> it to their Library and create <strong>workbooks</strong> from it.</li>
+                    <li>When it changes, you make a <strong>new version</strong>. Libraries can accept it, and workbooks not yet started can move up.</li>
+                </ol>
+                <p>Every change is written in the record's <strong>notes</strong>, with who made it and when.</p>
+                break;
+
+            case "playbooks":
+                <h2>Playbooks</h2>
+                <p>A playbook is built from a few parts, each inside the one before.</p>
+                <table class="gs-table">
+                    <tr><th>Part</th><th>What it is</th><th>Example</th></tr>
+                    <tr><td><strong>Playbook</strong></td><td>The whole thing, with a name, a version (1.0, 1.1, 2.0) and a status (Draft, Submitted, Published…).</td><td>Cyber Essentials Readiness Check</td></tr>
+                    <tr><td><strong>Questions</strong></td><td>What is asked, in order and in sections. Each can say why it matters and what it is based on.</td><td>Do you keep software up to date?</td></tr>
+                    <tr><td><strong>Answers</strong></td><td>The choices for a question, each with a score if the playbook is scored.</td><td>Yes / Partly / No</td></tr>
+                    <tr><td><strong>Answer data</strong></td><td>What an answer asks for next: a date, a number, some text, a choice, a link or a file to upload.</td><td>If Yes: upload the patching policy</td></tr>
+                    <tr><td><strong>Rules</strong></td><td>What is checked and worked out from the data.</td><td>See below</td></tr>
+                </table>
+                <h3>Kinds of rule</h3>
+                <ul>
+                    <li><strong>Field:</strong> a value the data must (or should) hold.</li>
+                    <li><strong>Check:</strong> a test on each row, which rejects or warns.</li>
+                    <li><strong>Duplicate:</strong> no two rows with the same key fields.</li>
+                    <li><strong>Calculation:</strong> a value worked out from others, e.g. days overdue.</li>
+                    <li><strong>Band:</strong> puts a value into named bands, e.g. Small, Medium, Large. Band limits can be fixed numbers or your own answers.</li>
+                    <li><strong>Score:</strong> the overall score and risk.</li>
+                </ul>
+                <h3>Configure or customise</h3>
+                <p>When a playbook is submitted, its author chooses what downloaders may do. <strong>Configure only</strong>: include or exclude items and set values such as band limits. <strong>Customise</strong>: a copy of their own to change freely (it stays linked to the Store for counts).</p>
+                break;
+
+            default:
+                <h2>More</h2>
+                <p>More guides are on the way: answering a workbook, uploading data, reports and charts, and building your own playbooks.</p>
+                <p>Can't find what you need? Choose <strong>Help ▸ Get help</strong> at the top of the page and tell us. We reply in the same place.</p>
+                break;
+        }
+    </article>
+</div>
+
+@code {
+    [Parameter] public string? Topic { get; set; }
+    private static readonly (string Key, string Title)[] topics = [("introduction", "Introduction"), ("playbooks", "Playbooks"), ("more", "More")];
+    private string Current => topics.Any(t => t.Key == Topic?.ToLowerInvariant()) ? Topic!.ToLowerInvariant() : "introduction";
+    protected override void OnInitialized() => Loading = false;
+}
