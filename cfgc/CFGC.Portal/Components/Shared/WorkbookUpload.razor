@@ -82,7 +82,8 @@
             <span class="ace-muted" style="font-size:12px">This data set already holds earlier files for @Session.Current?.Organisation; a file uploaded here joins them (one with the same name or data date replaces it).</span>
         }
     </div>
-    @if (showHarvester)
+    @* not while a file is being imported: the panels read the tables the import is writing *@
+    @if (showHarvester && !uploading)
     {
         <MudPaper Outlined="true" Class="pa-3 mt-2">
             <DataImportPanel @key="refresh" Scope="Scope" @bind-Selected="selected" Changed_="RefreshAsync" />
@@ -202,6 +203,7 @@
         finally
         {
             StopClock(); uploading = false; busy = false; step = null; refresh++; selected = null; showHarvester = true;
+            StateHasChanged();
             await TryAsync(ReadAsync);
             await Context.Changed();
         }

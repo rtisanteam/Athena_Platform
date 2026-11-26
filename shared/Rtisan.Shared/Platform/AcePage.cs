@@ -37,6 +37,12 @@ public abstract class AcePage : ComponentBase
             Nav.NavigateTo("/account/signin?expired=1", forceLoad: true);
             return false;
         }
+        catch (Microsoft.Data.SqlClient.SqlException e)
+        {
+            // e.g. a timeout or a deadlock while a long import or check runs: say so, instead of the page stopping
+            Snackbar.Add($"The database did not finish that ({(e.Number is -2 ? "it took too long" : e.Number is 1205 ? "it was busy with another step" : e.Message)}). Try again in a moment.", Severity.Error);
+            return false;
+        }
     }
 
     /// <summary>The page's first load, with the loading indicator.</summary>
