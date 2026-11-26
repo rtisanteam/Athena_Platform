@@ -28,9 +28,13 @@
                     @switch (d.ResponseType)
                     {
                         case "Date":
-                            <MudDatePicker Date="@Date(d)" DateChanged="@(v => SaveAsync(d, date: v))" Label="@Label(d)" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                           DateFormat="dd/MM/yyyy" Editable="true" Placeholder="dd/mm/yyyy" PickerVariant="PickerVariant.Dialog" Style="max-width:260px"
-                                           ReadOnly="@(!CanAnswer || busy)" HelperText="@d.HelpText" Error="@(d.IsRequired == true && d.ValueDate is null)" ErrorText="Required" />
+                            @* typed, not picked: dd/mm/yyyy or 26112026 (any separator, or none); saved when you leave the box or press Enter *@
+                            <MudTextField T="string" Value="@DateText(d)" ValueChanged="@(v => DateTypedAsync(d, v))" Label="@Label(d)" Variant="Variant.Outlined"
+                                          Margin="Margin.Dense" Placeholder="dd/mm/yyyy" Style="max-width:260px" ReadOnly="@(!CanAnswer || busy)"
+                                          Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Outlined.CalendarMonth"
+                                          Error="@(dateErrors.ContainsKey(d.Playbooks_AnswerDataID!) || (d.IsRequired == true && d.ValueDate is null))"
+                                          ErrorText="@(dateErrors.GetValueOrDefault(d.Playbooks_AnswerDataID!) ?? "Required")"
+                                          HelperText="@(d.ValueDate is { } saved ? $"Saved: {saved:d MMMM yyyy}" : d.HelpText ?? "Day, month, year: e.g. 31/10/2026 or 31102026")" />
                             break;
                         case "Text":
                         case "TextLong":
@@ -103,6 +107,39 @@
     private string? chosen;
     private bool busy;
     private readonly Dictionary<string, string?> texts = [];     // text typed and not saved yet, by item
+    private readonly Dictionary<string, string> dateTyped = [];  // a date as typed (kept while it is wrong, so it can be corrected)
+    private readonly Dictionary<string, string> dateErrors = [];
+
+    private string DateText(PbContent d) =>
+        dateTyped.TryGetValue(d.Playbooks_AnswerDataID!, out var t) ? t : d.ValueDate?.ToString("dd/MM/yyyy") ?? "";
+
+    /// <summary>A date as people type it: day, month, year (UK order), with any separator or none (31102026, 311026);
+    /// a two-digit year is 20xx. Also yyyy-mm-dd.</summary>
+    public static DateTime? ParseDate(string? text)
+    {
+        var s = (text ?? "").Trim();
+        if (s.Length == 0) return null;
+        var uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+        string[] formats = ["d/M/yyyy", "d/M/yy", "d-M-yyyy", "d-M-yy", "d.M.yyyy", "d.M.yy", "d M yyyy", "ddMMyyyy", "ddMMyy", "yyyy-M-d", "d MMM yyyy", "d MMMM yyyy"];
+        return DateTime.TryParseExact(s, formats, uk, System.Globalization.DateTimeStyles.AllowWhiteSpaces, out var d) && d.Year is >= 1990 and <= 2100 ? d.Date : null;
+    }
+
+    private async Task DateTypedAsync(PbContent d, string? text)
+    {
+        var id = d.Playbooks_AnswerDataID!;
+        dateTyped[id] = text ?? "";
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            dateErrors.Remove(id);
+            if (d.ValueDate is not null) await SaveAsync(d, date: null);
+            dateTyped.Remove(id);
+            return;
+        }
+        if (ParseDate(text) is not { } date) { dateErrors[id] = "Not a date: type day, month, year, e.g. 31/10/2026 or 31102026"; return; }
+        dateErrors.Remove(id);
+        if (date != d.ValueDate?.Date) await SaveAsync(d, date: date);
+        dateTyped.Remove(id);
+    }
 
     private PbContent First => Rows.First();
     private bool CanAnswer => Session.CanEdit && !Completed;

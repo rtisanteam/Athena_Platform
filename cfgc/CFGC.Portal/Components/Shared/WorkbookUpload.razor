@@ -77,6 +77,10 @@
                    StartIcon="@(showHarvester ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)">
             @(showHarvester ? "Hide" : "Show") the @Context.FileKind.ToLowerInvariant() data: files, column map, checks and load
         </MudButton>
+        @if (current is null)
+        {
+            <span class="ace-muted" style="font-size:12px">This data set already holds earlier files for @Session.Current?.Organisation; a file uploaded here joins them (one with the same name or data date replaces it).</span>
+        }
     </div>
     @if (showHarvester)
     {
@@ -94,7 +98,7 @@
     private CFGC.Portal.Services.DataUploader.DataScope Scope => new(Context.PlaybookId, Context.FileKind);
     private DataUploadRow? current, failed, selected;
     private string? pending, uploadName, step, loadedFor;
-    private bool uploading, busy, hasSet, showHarvester = true;
+    private bool uploading, busy, hasSet, showHarvester, harvesterSet;
     private double progress;
     private int refresh;
 
@@ -110,6 +114,8 @@
     {
         hasSet = await Uploader.DataSetAsync(Context.FileKind) is not null;
         current = Context.UploadId is null ? null : await Uploader.UploadAsync(Context.UploadId);
+        // open on the data set once this item has a file of its own; before that it shows only earlier files, so it starts closed
+        if (!harvesterSet) { showHarvester = current is not null; harvesterSet = true; }
         // a file of this item still waiting for its columns to be mapped (e.g. after leaving the page)
         pending ??= (await Db.FirstAsync<DataUploadRow>(
             "select top 1 * from {S}.Portal_Data_Uploads where Playbooks_AnswerDataID = @d and UploadStatus in ('Profiled', 'Needs mapping', 'Mapped') order by UploadedDate desc",
@@ -195,7 +201,7 @@
         catch (Exception e) { Snackbar.Add($"The upload stopped: {e.Message}", Severity.Error); }
         finally
         {
-            StopClock(); uploading = false; busy = false; step = null; refresh++; selected = null;
+            StopClock(); uploading = false; busy = false; step = null; refresh++; selected = null; showHarvester = true;
             await TryAsync(ReadAsync);
             await Context.Changed();
         }
@@ -206,7 +212,7 @@
     {
         if (r?.UploadStatus is "Imported" or "Rejected")
         {
-            pending = null; failed = null; refresh++;
+            pending = null; failed = null; refresh++; showHarvester = true;
             await TryAsync(ReadAsync);
             await Context.Changed();
         }
