@@ -32,9 +32,9 @@
                             <MudTextField T="string" Value="@DateText(d)" ValueChanged="@(v => DateTypedAsync(d, v))" Label="@Label(d)" Variant="Variant.Outlined"
                                           Margin="Margin.Dense" Placeholder="dd/mm/yyyy" Style="max-width:260px" ReadOnly="@(!CanAnswer || busy)"
                                           Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Outlined.CalendarMonth"
-                                          Error="@(dateErrors.ContainsKey(d.Playbooks_AnswerDataID!) || (d.IsRequired == true && d.ValueDate is null))"
+                                          Error="@(dateErrors.ContainsKey(d.Playbooks_AnswerDataID!) || (d.IsRequired == true && d.ValueDate is null && !FileInHand))"
                                           ErrorText="@(dateErrors.GetValueOrDefault(d.Playbooks_AnswerDataID!) ?? "Required")"
-                                          HelperText="@(d.ValueDate is { } saved ? $"Saved: {saved:d MMMM yyyy}" : d.HelpText ?? "Day, month, year: e.g. 31/10/2026 or 31102026")" />
+                                          HelperText="@(d.ValueDate is { } saved ? $"Saved: {saved:d MMMM yyyy}" : FileInHand ? "The file below has its own date. For another file, give its data date here first." : d.HelpText ?? "Day, month, year: e.g. 31/10/2026 or 31102026")" />
                             break;
                         case "Text":
                         case "TextLong":
@@ -145,6 +145,8 @@
     private bool CanAnswer => Session.CanEdit && !Completed;
     private IEnumerable<PbContent> Answers => Rows.Where(r => r.Playbooks_AnswersID is not null).GroupBy(r => r.Playbooks_AnswersID).Select(g => g.First()).OrderBy(a => a.AnswerOrder);
     private List<PbContent> Items => Rows.Where(r => r.Playbooks_AnswersID == chosen && r.Playbooks_AnswerDataID is not null).OrderBy(r => r.DataOrder).ToList();
+    /// <summary>The answer's upload holds a file that is imported but not loaded yet (its data date was cleared on import).</summary>
+    private bool FileInHand => Items.Any(x => x.ResponseType == "Upload" && x.UploadID is not null);
     private string Caption => Completed ? "The workbook is complete: its answers can no longer change."
         : !Session.CanEdit ? "Your access here is read only."
         : chosen is null ? "Choose the answer that fits; it then asks for anything it needs." : "What the answer asks for is below. Each change is kept in the notes history.";

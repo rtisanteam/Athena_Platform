@@ -1,4 +1,4 @@
--- Code: Procedure  Data_Upload  v2.4  A client's data file, from the workbook upload to the Data Harvester store
+-- Code: Procedure  Data_Upload  v2.5  A client's data file, from the workbook upload to the Data Harvester store
 /*  The portal reads the file itself (CSV or Excel) and works by column NAME; DHS_ImportFile still works by position, but
     the portal always sends the columns in the column map's own order, so the order in the client's file does not matter.
     PROFILE     records the upload and its columns (header as it is, a unique key, longest value, samples) with the field
@@ -60,6 +60,7 @@ as
 --[                                              Transactions, Supplier ...), each with its own tables, column map and checks
 --[2.3              26/11/26    Rab / Claude    REJECTFILE also clears the workbook's upload item (the question can take a new file)
 --[2.4              26/11/26    Rab / Claude    LOAD: a workbook question whose file was loaded is cleared for the next file (date, file, comment)
+--[2.5              26/11/26    Rab / Claude    IMPORT: the workbook question's data date is cleared, so a file cannot be uploaded over it by accident
 set nocount on
 declare @Org nvarchar(20), @OrgName nvarchar(200), @Owner varchar(50), @Type varchar(70), @Sep varchar(1), @Header int,
         @Raw nvarchar(300), @Temp nvarchar(300), @RawPlain varchar(100), @ViewPlain varchar(100), @sql nvarchar(max), @n int,
@@ -422,6 +423,20 @@ if @inCmd = 'IMPORT' BEGIN
                           else N'No rows were imported: see the Data Harvester event log (DHS_LogEvents).' end,
            Modified = @Now, ModifiedBy = @inBy
     where  Data_UploadsID = @UploadID
+    -- imported: the workbook question's data date is cleared, so another file cannot be uploaded over this one by
+    -- accident - a new date has to be given first. The file keeps its own data date (Data_Uploads.DataDate). (2.5)
+    if @n > 0 BEGIN
+        declare @ImpQ nvarchar(20), @ImpA nvarchar(20)
+        select top 1 @ImpQ = a.Playbooks_QuestionsID, @ImpA = a.Playbooks_AnswersID
+        from   {[SchemaName]}.Playbooks_AnswerData d join {[SchemaName]}.Playbooks_Answers a on a.Playbooks_AnswersID = d.Playbooks_AnswersID
+        where  d.UploadID = @UploadID
+        if @ImpA is not null BEGIN
+            update {[SchemaName]}.Playbooks_AnswerData set ValueDate = null, AnsweredBy = null, AnsweredDate = null, Modified = @Now, ModifiedBy = @inBy
+            where  Playbooks_AnswersID = @ImpA and {[SchemaName]}.KWName(ResponseTypeID) = 'Date' and ValueDate is not null
+            declare @ImpText nvarchar(500) = concat(N'Imported: ', @inFileName, N' (', format(@n, 'N0'), N' rows). The data date was cleared: give a new one before uploading another file.')
+            exec {[SchemaName]}.Notes_Log @inTable = 'Playbooks_Questions', @inID = @ImpQ, @inText = @ImpText, @inBy = @inBy
+        END
+    END
     select * from {[SchemaName]}.Portal_Data_Uploads where Data_UploadsID = @UploadID
     goto Done
 END
