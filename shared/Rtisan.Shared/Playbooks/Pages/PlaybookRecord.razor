@@ -70,34 +70,15 @@ else
                         {
                             <MudText Typo="Typo.caption" Class="d-block mb-2">Responsible: @first.ResponsibleGroup · Accountable: @first.AccountableGroup@(first.ConsultedGroup is null ? "" : $" · Consulted: {first.ConsultedGroup}")@(first.InformedGroup is null ? "" : $" · Informed: {first.InformedGroup}")</MudText>
                         }
-                        <div class="cfg-scroll-x"><MudSimpleTable Dense="true" Bordered="true">
-                            <thead><tr><th style="width:140px">Answer</th><th>Meaning</th><th style="width:90px" class="text-right">Score</th><th>Then asks for</th></tr></thead>
-                            <tbody>
-                                @foreach (var a in q.Where(x => x.Playbooks_AnswersID is not null).GroupBy(x => x.Playbooks_AnswersID).OrderBy(g => g.First().AnswerOrder))
-                                {
-                                    var ans = a.First();
-                                    <tr>
-                                        <td><strong>@ans.AnswerFormal</strong></td>
-                                        <td>@ans.Answer@if (!string.IsNullOrEmpty(ans.AnswerDescription)) { <div class="ace-muted" style="font-size:12px">@ans.AnswerDescription</div> }</td>
-                                        <td class="text-right">@(ans.AnswerScore?.ToString("0.##") ?? "—")</td>
-                                        <td>
-                                            @foreach (var d in a.Where(x => x.Playbooks_AnswerDataID is not null).OrderBy(x => x.DataOrder))
-                                            {
-                                                <div>
-                                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@d.ResponseType</MudChip>
-                                                    @d.Prompt@(d.IsRequired == true ? " (required)" : "")
-                                                    @if (!string.IsNullOrEmpty(d.Options)) { <div class="ace-muted" style="font-size:11px;margin-left:4px">@string.Join(" · ", d.Options.Split('|'))</div> }
-                                                    @if (d.Rules > 0)
-                                                    {
-                                                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => tab = 1)">@d.Rules rules</MudButton>
-                                                    }
-                                                </div>
-                                            }
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </MudSimpleTable></div>
+                        @if (p.Level == "Workbook")
+                        {
+                            <details class="ace-details mb-1"><summary>Every answer and what it asks for</summary>@AnswersTable(q)</details>
+                            @if (first.QuestionIncluded)
+                            {
+                                <WorkbookAnswer Rows="q" PlaybookId="@p.PlaybooksID" Started="@(p.StartedDate is not null)" Completed="@(p.CompletedDate is not null)" Changed="AnsweredAsync" />
+                            }
+                        }
+                        else { @AnswersTable(q) }
                     </MudPaper>
                 }
             }
@@ -283,6 +264,41 @@ else
         "Band" => "A value put into a named band: the first line that matches wins. A Configure organisation may change the values.",
         _ => "How the file as a whole is scored: the answer's score and risk."
     };
+
+    /// <summary>A question's answers, their scores and what each asks for next (the reference table).</summary>
+    private RenderFragment AnswersTable(IGrouping<string, PbContent> q) =>
+        @<div class="cfg-scroll-x"><MudSimpleTable Dense="true" Bordered="true">
+                                <thead><tr><th style="width:140px">Answer</th><th>Meaning</th><th style="width:90px" class="text-right">Score</th><th>Then asks for</th></tr></thead>
+                                <tbody>
+                                    @foreach (var a in q.Where(x => x.Playbooks_AnswersID is not null).GroupBy(x => x.Playbooks_AnswersID).OrderBy(g => g.First().AnswerOrder))
+                                    {
+                                        var ans = a.First();
+                                        <tr>
+                                            <td><strong>@ans.AnswerFormal</strong></td>
+                                            <td>@ans.Answer@if (!string.IsNullOrEmpty(ans.AnswerDescription)) { <div class="ace-muted" style="font-size:12px">@ans.AnswerDescription</div> }</td>
+                                            <td class="text-right">@(ans.AnswerScore?.ToString("0.##") ?? "—")</td>
+                                            <td>
+                                                @foreach (var d in a.Where(x => x.Playbooks_AnswerDataID is not null).OrderBy(x => x.DataOrder))
+                                                {
+                                                    <div>
+                                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@d.ResponseType</MudChip>
+                                                        @d.Prompt@(d.IsRequired == true ? " (required)" : "")
+                                                        @if (!string.IsNullOrEmpty(d.Options)) { <div class="ace-muted" style="font-size:11px;margin-left:4px">@string.Join(" · ", d.Options.Split('|'))</div> }
+                                                        @if (d.Rules > 0)
+                                                        {
+                                                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => tab = 1)">@d.Rules rules</MudButton>
+                                                        }
+                                                    </div>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </MudSimpleTable></div>
+    ;
+
+    /// <summary>An answer or value was saved: read the workbook again (its status and history change too).</summary>
+    private Task AnsweredAsync() => TryAsync(ReadAsync);
 
     protected override Task OnParametersSetAsync() => LoadAsync(ReadAsync);
 

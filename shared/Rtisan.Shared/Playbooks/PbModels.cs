@@ -102,6 +102,19 @@ public sealed class PbContent
     public string? LinkUrl { get; set; }
     public string? Options { get; set; }               // a Choice item: the options, separated by |
     public int? Rules { get; set; }
+    // a workbook: what has been given
+    public string? ChosenAnswerID { get; set; }        // the answer chosen for the question
+    public string? QuestionAnsweredBy { get; set; }
+    public DateTime? QuestionAnsweredDate { get; set; }
+    public decimal? QuestionScore { get; set; }
+    public string? ResponseStatus { get; set; }        // Not started | Answered ...
+    public string? DataSetKind { get; set; }           // an Upload item: the kind of file (Transactions, Supplier ...)
+    public string? ValueText { get; set; }
+    public decimal? ValueNumber { get; set; }
+    public DateTime? ValueDate { get; set; }
+    public string? UploadID { get; set; }
+    public string? DataAnsweredBy { get; set; }
+    public DateTime? DataAnsweredDate { get; set; }
 }
 
 /// <summary>A rule as people read it (Portal_Playbook_Rules): field names, not keys.</summary>

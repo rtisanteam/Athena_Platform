@@ -1,0 +1,3 @@
+.cfg-answer { margin-top: 12px; padding-top: 4px; border-top: 1px solid var(--mud-palette-lines-default); }
+.cfg-answer-items { margin: 12px 0 0 12px; padding-left: 14px; border-left: 3px solid var(--mud-palette-primary); display: flex; flex-direction: column; gap: 14px; }
+.cfg-answer-item { max-width: 900px; }

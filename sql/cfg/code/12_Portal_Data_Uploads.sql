@@ -1,6 +1,6 @@
--- Code: View  Portal_Data_Uploads  v1.3  The files uploaded into the signed-in organisation's data set
+-- Code: View  Portal_Data_Uploads  v1.4  The files uploaded into the signed-in organisation's data set
 CREATE OR ALTER VIEW {[SchemaName]}.Portal_Data_Uploads AS
-SELECT u.Data_UploadsID, u.WorkbooksID, w.WorkBookName, u.Workbooks_QuestionsID, u.ReportOwner, u.ReportType, u.SourceFileName,
+SELECT u.Data_UploadsID, u.WorkbooksID, w.WorkBookName, u.Workbooks_QuestionsID, u.PlaybooksID, u.Playbooks_AnswerDataID, u.FileKind, u.ReportOwner, u.ReportType, u.SourceFileName,
        u.StorageURI, u.FileFormat, u.DataDate, u.FileDate, u.ColumnIssues, u.PeriodStart, u.PeriodEnd, u.LinesStaged, u.RowsImported, u.UploadStatus, u.Message, u.UploadedBy, u.UploadedDate,
        u.SupersededByID, SupersededByFile = s.SourceFileName, SupersededByDate = s.UploadedDate, u.SupersededDate, u.RowsHeld, u.RowsLoaded, u.LoadedDate,
        -- the earlier uploads this one replaces (or replaced) when it is loaded

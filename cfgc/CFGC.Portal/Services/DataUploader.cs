@@ -38,11 +38,19 @@ public sealed class DataUploader(AceDb db, FileStorage files)
         public string ForHubAutoDetect { get; set; } = "YES";
     }
 
-    public Task<DataSetRow?> DataSetAsync() => db.FirstAsync<DataSetRow>("select * from {S}.Portal_Data_Set");
+    /// <summary>Which workbook and which kind of file (Transactions, Supplier ...): each kind has its own data set.</summary>
+    public sealed record DataScope(string PlaybookId, string FileKind);
+
+    /// <summary>The signed-in organisation's data set for a kind of file (none until its first file is uploaded).</summary>
+    public Task<DataSetRow?> DataSetAsync(string fileKind) =>
+        db.FirstAsync<DataSetRow>("select * from {S}.Portal_Data_Set where FileKind = @k", new { k = fileKind });
+
+    public Task<DataSetRow?> DataSetOfTypeAsync(string reportType) =>
+        db.FirstAsync<DataSetRow>("select * from {S}.Portal_Data_Set where ReportType = @t", new { t = reportType });
 
     /// <summary>The data set's fields (the column map, without the harvester's own System rows), in map order.</summary>
-    public Task<List<ColumnMapRow>> FieldsAsync() =>
-        db.QueryAsync<ColumnMapRow>("select * from {S}.Portal_Data_ColumnMap where IsSystem = 0 order by SourceColumnNumber");
+    public Task<List<ColumnMapRow>> FieldsAsync(string reportType) =>
+        db.QueryAsync<ColumnMapRow>("select * from {S}.Portal_Data_ColumnMap where IsSystem = 0 and ReportType = @t order by SourceColumnNumber", new { t = reportType });
 
     public Task<DataUploadRow?> UploadAsync(string uploadId) =>
         db.FirstAsync<DataUploadRow>("select * from {S}.Portal_Data_Uploads where Data_UploadsID = @id", new { id = uploadId });
@@ -53,12 +61,12 @@ public sealed class DataUploader(AceDb db, FileStorage files)
 
     /// <summary>The uploads a new file would replace when it is loaded: the same file name or the same data date (not those
     /// rejected, replaced already, or already being replaced by another upload).</summary>
-    public Task<List<DataUploadRow>> WouldReplaceAsync(string fileName, DateTime dataDate) =>
+    public Task<List<DataUploadRow>> WouldReplaceAsync(string reportType, string fileName, DateTime dataDate) =>
         db.QueryAsync<DataUploadRow>("""
             select * from {S}.Portal_Data_Uploads
-            where  (SourceFileName = @f or DataDate = @d) and UploadStatus not in ('Rejected', 'Superseded') and SupersededByID is null
+            where  ReportType = @t and (SourceFileName = @f or DataDate = @d) and UploadStatus not in ('Rejected', 'Superseded') and SupersededByID is null
             order  by UploadedDate
-            """, new { f = fileName, d = dataDate.Date });
+            """, new { t = reportType, f = fileName, d = dataDate.Date });
 
     public Task<List<UploadColumnRow>> UploadColumnsAsync(string uploadId) =>
         db.QueryAsync<UploadColumnRow>("select * from {S}.Portal_Data_Upload_Columns where Data_UploadsID = @id order by FilePosition", new { id = uploadId });
@@ -68,13 +76,13 @@ public sealed class DataUploader(AceDb db, FileStorage files)
         db.QueryAsync<ChoiceKeyword>("select Category, Value, Label, SortOrder from {S}.Portal_Choices where Category like 'DHS[_]Map[_]%' order by Category, SortOrder");
 
     // ------------------------------------------------------------------ 1. profile
-    public async Task<DataUploadRow?> ProfileAsync(string workbookId, string? questionId, string fileName, string storageUri, string fullPath,
+    public async Task<DataUploadRow?> ProfileAsync(DataScope scope, string answerDataId, string fileName, string storageUri, string fullPath,
                                                    DateTime dataDate, DateTime? fileDate)
     {
-        var set = await DataSetAsync();
+        var set = await DataSetAsync(scope.FileKind);
         var parsed = DataFileReader.Read(fullPath, set?.HeaderLine ?? 1, set?.CodePage ?? 1252);
         if (parsed.Rows.Count == 0) throw new AceUserException("The file has a header but no data rows.");
-        var fields = set is null ? [] : await FieldsAsync();
+        var fields = set is null ? [] : await FieldsAsync(set.ReportType!);
         var json = JsonSerializer.Serialize(Match(parsed.Columns, fields).Select(m => new
         {
             m.Column.Position, m.Column.Header, Key = m.Column.Key, m.Column.MaxLength, Samples = string.Join("\n", m.Column.Samples),
@@ -82,7 +90,7 @@ public sealed class DataUploader(AceDb db, FileStorage files)
         }));
         return (await db.ProcAsync<DataUploadRow>("Data_Upload", new
         {
-            inCmd = "PROFILE", inWorkbookID = workbookId, inQuestionID = questionId, inFileName = fileName, inStorageURI = storageUri,
+            inCmd = "PROFILE", inPlaybookID = scope.PlaybookId, inAnswerDataID = answerDataId, inFileKind = scope.FileKind, inFileName = fileName, inStorageURI = storageUri,
             inFormat = parsed.Format, inRows = parsed.Rows.Count, inDataDate = dataDate.Date, inFileDate = fileDate, inJson = json
         }, LongSeconds)).FirstOrDefault();
     }
@@ -142,12 +150,12 @@ public sealed class DataUploader(AceDb db, FileStorage files)
     {
         var up = await UploadAsync(uploadId) ?? throw new AceUserException("Upload not found.");
         if (up.UploadStatus is "Profiled" or "Needs mapping") throw new AceUserException("Map the columns of the file first.");
-        var set = await DataSetAsync();
+        var set = await DataSetOfTypeAsync(up.ReportType!);
         progress?.Report(new Step("Reading the file", 0));
         var parsed = DataFileReader.Read(await files.PathOfAsync(up.StorageURI!), set?.HeaderLine ?? 1, set?.CodePage ?? 1252);
         var columns = await UploadColumnsAsync(uploadId);
         if (parsed.Columns.Count != columns.Count) throw new AceUserException("The saved file no longer matches this upload: upload it again.");
-        var Line = StagedLine(parsed, columns, await FieldsAsync());
+        var Line = StagedLine(parsed, columns, await FieldsAsync(up.ReportType!));
         var count = parsed.Rows.Count + 1;
         for (var start = 0; start < count; start += BatchLines)
         {
@@ -181,28 +189,28 @@ public sealed class DataUploader(AceDb db, FileStorage files)
     }
 
     // ------------------------------------------------------------------ checks, map changes, load, row decisions
-    public Task<List<DataValidationRow>> CheckAsync(string workbookId, bool rebuildStore = false) =>
-        db.ProcAsync<DataValidationRow>("Data_Upload", new { inCmd = "BUILD", inWorkbookID = workbookId, inRebuild = rebuildStore }, LongSeconds);
+    public Task<List<DataValidationRow>> CheckAsync(DataScope s, bool rebuildStore = false) =>
+        db.ProcAsync<DataValidationRow>("Data_Upload", new { inCmd = "BUILD", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind, inRebuild = rebuildStore }, LongSeconds);
 
     /// <summary>Saves the column map's changes, then checks again with the store rebuilt.</summary>
-    public Task<List<DataValidationRow>> SaveMapAsync(string workbookId, IEnumerable<ColumnMapRow> changed) =>
+    public Task<List<DataValidationRow>> SaveMapAsync(DataScope s, IEnumerable<ColumnMapRow> changed) =>
         db.ProcAsync<DataValidationRow>("Data_Upload", new
         {
-            inCmd = "MAP", inWorkbookID = workbookId,
+            inCmd = "MAP", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind,
             inJson = JsonSerializer.Serialize(changed.Select(c => new
             {
                 c.DataKey, c.ForDataHub, c.DesiredTitle, c.DesiredType, c.DesiredLength, c.DeDuplicateField, c.LoadIfNotNULL, c.ForHubAutoDetect
             }))
         }, LongSeconds);
 
-    public async Task<DataLoadRow?> LoadAsync(string workbookId) =>
-        (await db.ProcAsync<DataLoadRow>("Data_Upload", new { inCmd = "LOAD", inWorkbookID = workbookId }, LongSeconds)).FirstOrDefault();
+    public async Task<DataLoadRow?> LoadAsync(DataScope s) =>
+        (await db.ProcAsync<DataLoadRow>("Data_Upload", new { inCmd = "LOAD", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind }, LongSeconds)).FirstOrDefault();
 
     /// <summary>Every row a rule flagged: Exclude (its warnings), Include (its rejections) or Clear (undo those decisions).</summary>
-    public Task OverrideRuleAsync(string workbookId, string ruleCode, string action, string? reason) =>
-        db.ProcAsync<object>("Data_Upload", new { inCmd = "OVERRIDERULE", inWorkbookID = workbookId, inRuleCode = ruleCode, inAction = action, inReason = reason }, 300);
+    public Task OverrideRuleAsync(DataScope s, string ruleCode, string action, string? reason) =>
+        db.ProcAsync<object>("Data_Upload", new { inCmd = "OVERRIDERULE", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind, inRuleCode = ruleCode, inAction = action, inReason = reason }, 300);
 
     /// <summary>Include (load it although a check flagged it), Exclude (keep it out) or Clear (undo) a row.</summary>
-    public Task OverrideAsync(string workbookId, int rawRowId, string action, string? reason) =>
-        db.ProcAsync<object>("Data_Upload", new { inCmd = "OVERRIDE", inWorkbookID = workbookId, inRowID = rawRowId, inAction = action, inReason = reason }, 120);
+    public Task OverrideAsync(DataScope s, int rawRowId, string action, string? reason) =>
+        db.ProcAsync<object>("Data_Upload", new { inCmd = "OVERRIDE", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind, inRowID = rawRowId, inAction = action, inReason = reason }, 120);
 }

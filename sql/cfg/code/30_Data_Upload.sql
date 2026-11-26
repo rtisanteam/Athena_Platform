@@ -1,4 +1,4 @@
--- Code: Procedure  Data_Upload  v2.1  A client's data file, from the workbook upload to the Data Harvester store
+-- Code: Procedure  Data_Upload  v2.2  A client's data file, from the workbook upload to the Data Harvester store
 /*  The portal reads the file itself (CSV or Excel) and works by column NAME; DHS_ImportFile still works by position, but
     the portal always sends the columns in the column map's own order, so the order in the client's file does not matter.
     PROFILE     records the upload and its columns (header as it is, a unique key, longest value, samples) with the field
@@ -21,8 +21,13 @@
 */
 CREATE OR ALTER PROCEDURE {[SchemaName]}.Data_Upload (
         @inCmd          varchar(12),                            -- PROFILE | MAPCOLUMNS | REJECTFILE | STAGE | IMPORT | MAP | BUILD | OVERRIDE | OVERRIDERULE | LOAD
-        @inWorkbookID   nvarchar(20)    = null,                 -- the workbook (its organisation's data set is used)
-        @inQuestionID   nvarchar(20)    = null,                 -- PROFILE: the upload question
+        @inWorkbookID   nvarchar(20)    = null,                 -- the workbook (its organisation's data set is used) - the old engine
+        @inQuestionID   nvarchar(20)    = null,                 -- PROFILE: the upload question - the old engine
+        @inPlaybookID   nvarchar(20)    = null,                 -- the workbook (Playbooks, Workbook level) - the restructured engine
+        @inAnswerDataID nvarchar(20)    = null,                 -- PROFILE: the workbook's upload item (Playbooks_AnswerData)
+        @inFileKind     varchar(30)     = null,                 -- which file (DataFileKind): Transactions (default) | Supplier ... - each
+                                                                -- kind has its own data set, tables and column map; the upload item's
+                                                                -- own kind, or the upload's, when those are given
         @inUploadID     nvarchar(20)    = null,                 -- MAPCOLUMNS, REJECTFILE, IMPORT: the upload (Data_Uploads)
         @inLines        {[SchemaName]}.Data_Upload_Lines READONLY,  -- STAGE: the lines
         @inAppend       bit             = 0,                    -- STAGE: 0 = the first batch (starts the staging table again)
@@ -51,6 +56,8 @@ as
 --[                                              row decisions are Include / Exclude (were Accept / Reject)
 --[2.1              21/11/26    Rab / Claude    replace by file name or data date at LOAD (Superseded); rows set aside meanwhile;
 --[                                              a loaded file is read-only; each file's history (Data_Upload_Events)
+--[2.2              26/11/26    Rab / Claude    the restructured engine (@inPlaybookID, @inAnswerDataID); a data set per kind of file (@inFileKind:
+--[                                              Transactions, Supplier ...), each with its own tables, column map and checks
 set nocount on
 declare @Org nvarchar(20), @OrgName nvarchar(200), @Owner varchar(50), @Type varchar(70), @Sep varchar(1), @Header int,
         @Raw nvarchar(300), @Temp nvarchar(300), @RawPlain varchar(100), @ViewPlain varchar(100), @sql nvarchar(max), @n int,
@@ -64,21 +71,36 @@ declare @CurID nvarchar(20), @CurFile varchar(200)
 if @inCmd not in ('PROFILE', 'MAPCOLUMNS', 'REJECTFILE', 'STAGE', 'IMPORT', 'MAP', 'BUILD', 'OVERRIDE', 'OVERRIDERULE', 'LOAD')
 BEGIN raiserror('Use PROFILE, MAPCOLUMNS, REJECTFILE, STAGE, IMPORT, MAP, BUILD, OVERRIDE, OVERRIDERULE or LOAD.', 16, 1); return 1; END
 if @inQuestionID is not null and @inWorkbookID is null select @inWorkbookID = WorkbooksID from {[SchemaName]}.Workbooks_Questions where Workbooks_QuestionsID = @inQuestionID
-if @inUploadID is not null and @inWorkbookID is null select @inWorkbookID = WorkbooksID from {[SchemaName]}.Data_Uploads where Data_UploadsID = @inUploadID
-select @Org = w.OrganisationsID, @OrgName = o.oName
-from   {[SchemaName]}.Workbooks w join {[SchemaName]}.Organisations o on o.OrganisationsID = w.OrganisationsID where w.WorkbooksID = @inWorkbookID
+if @inAnswerDataID is not null
+    select @inPlaybookID = coalesce(@inPlaybookID, PlaybooksID), @inFileKind = coalesce(DataSetKind, @inFileKind)
+    from   {[SchemaName]}.Playbooks_AnswerData where Playbooks_AnswerDataID = @inAnswerDataID
+if @inUploadID is not null and @inWorkbookID is null and @inPlaybookID is null
+    select @inWorkbookID = WorkbooksID, @inPlaybookID = PlaybooksID, @inFileKind = coalesce(@inFileKind, FileKind)
+    from   {[SchemaName]}.Data_Uploads where Data_UploadsID = @inUploadID
+set @inFileKind = coalesce(nullif(trim(@inFileKind), ''), 'Transactions')
+if {[SchemaName]}.GETKeywordID('GETID', '/System', 'DataFileKind', @inFileKind) is null
+BEGIN raiserror('%s is not a kind of data file (keywords DataFileKind).', 16, 1, @inFileKind); return 1; END
+if @inPlaybookID is not null
+    select @Org = w.OrganisationsID, @OrgName = o.oName
+    from   {[SchemaName]}.Playbooks w join {[SchemaName]}.Organisations o on o.OrganisationsID = w.OrganisationsID
+    where  w.PlaybooksID = @inPlaybookID and {[SchemaName]}.KWName(w.LevelID) = 'Workbook'
+else
+    select @Org = w.OrganisationsID, @OrgName = o.oName
+    from   {[SchemaName]}.Workbooks w join {[SchemaName]}.Organisations o on o.OrganisationsID = w.OrganisationsID where w.WorkbooksID = @inWorkbookID
 if @Org is null BEGIN raiserror('Workbook not found.', 16, 1); return 1; END
 declare @SecError varchar(400) = {[SchemaName]}.Session_Check('Data_Upload', @inCmd, @Org, null)
 if @SecError is not null BEGIN raiserror('%s', 16, 1, @SecError); return 1; END
 if {[SchemaName]}.Session_IsPortal() = 1 set @inBy = coalesce(cast(SESSION_CONTEXT(N'{[SchemaName]}.UserID') as varchar(60)), @inBy)
 
--- the organisation's data set (made on its first upload: <name>_AR)
-if not exists (select 1 from {[SchemaName]}.Data_Sets where OrganisationsID = @Org) BEGIN
-    if @inCmd not in ('PROFILE', 'STAGE') BEGIN raiserror('No data has been uploaded for %s yet.', 16, 1, @OrgName); return 1; END
-    insert into {[SchemaName]}.Data_Sets (StatusID, OrganisationsID, ReportOwner, ReportType, Created, CreatedBy)
-    values (@Active, @Org, 'CFGC', concat(left(translate(trim(@OrgName), ' -.&''/', '______'), 60), '_AR'), @Now, @inBy)
+-- the organisation's data set for this kind of file (made on its first upload: <name>_AR for Transactions, <name>_<kind> otherwise)
+if not exists (select 1 from {[SchemaName]}.Data_Sets where OrganisationsID = @Org and FileKind = @inFileKind) BEGIN
+    if @inCmd not in ('PROFILE', 'STAGE') BEGIN raiserror('No %s file has been uploaded for %s yet.', 16, 1, @inFileKind, @OrgName); return 1; END
+    insert into {[SchemaName]}.Data_Sets (StatusID, OrganisationsID, FileKind, ReportOwner, ReportType, Created, CreatedBy)
+    values (@Active, @Org, @inFileKind, 'CFGC',
+            concat(left(translate(trim(@OrgName), ' -.&''/', '______'), 50), '_', case @inFileKind when 'Transactions' then 'AR' else left(@inFileKind, 18) end), @Now, @inBy)
 END
-select @Owner = ReportOwner, @Type = ReportType, @Sep = FieldSeparator, @Header = HeaderLine from {[SchemaName]}.Data_Sets where OrganisationsID = @Org
+select @Owner = ReportOwner, @Type = ReportType, @Sep = FieldSeparator, @Header = HeaderLine
+from   {[SchemaName]}.Data_Sets where OrganisationsID = @Org and FileKind = @inFileKind
 select @Raw       = concat('{[SchemaName]}.', quotename(concat('DHS_AData_Raw_Data_', @Owner, '_', @Type))),
        @Temp      = concat('{[SchemaName]}.', quotename(concat('DHS_AData_Raw_Data_', @Owner, '_', @Type, '_Temp'))),
        @RawPlain  = concat('{[SchemaName]}.DHS_AData_Raw_Data_', @Owner, '_', @Type),
@@ -112,12 +134,24 @@ if @inCmd = 'PROFILE' BEGIN
     if isjson(@inJson) <> 1 throw 50000, N'No columns were given.', 1
     declare @PStart date = isnull(@inPeriodStart, @inDataDate)
     BEGIN TRAN
-    insert into {[SchemaName]}.Data_Uploads (StatusID, OrganisationsID, WorkbooksID, Workbooks_QuestionsID, ReportOwner, ReportType, SourceFileName,
+    insert into {[SchemaName]}.Data_Uploads (StatusID, OrganisationsID, WorkbooksID, Workbooks_QuestionsID, PlaybooksID, Playbooks_AnswerDataID, FileKind,
+           ReportOwner, ReportType, SourceFileName,
            StorageURI, FileFormat, DataDate, FileDate, PeriodStart, PeriodEnd, LinesStaged, UploadStatus, UploadedBy, UploadedDate, Created, CreatedBy)
-    values (@Active, @Org, @inWorkbookID, @inQuestionID, @Owner, @Type, @inFileName, @inStorageURI, @inFormat, @inDataDate, @inFileDate,
+    values (@Active, @Org, @inWorkbookID, @inQuestionID, @inPlaybookID, @inAnswerDataID, @inFileKind, @Owner, @Type, @inFileName, @inStorageURI, @inFormat, @inDataDate, @inFileDate,
             @PStart, isnull(@inPeriodEnd, @PStart), @inRows, 'Profiled', @inBy, @Now, @Now, @inBy)
     select top 1 @UploadID = Data_UploadsID from {[SchemaName]}.Data_Uploads
     where  ReportOwner = @Owner and ReportType = @Type and SourceFileName = @inFileName order by ID desc
+    -- the restructured engine: the workbook's upload item shows the file, and the upload starts the workbook
+    if @inAnswerDataID is not null BEGIN
+        update {[SchemaName]}.Playbooks_AnswerData
+        set    UploadID = @UploadID, ValueText = @inFileName, AnsweredBy = @inBy, AnsweredDate = @Now, Modified = @Now, ModifiedBy = @inBy
+        where  Playbooks_AnswerDataID = @inAnswerDataID
+        update {[SchemaName]}.Playbooks set StartedDate = @Now, Modified = @Now, ModifiedBy = @inBy where PlaybooksID = @inPlaybookID and StartedDate is null
+        declare @UpQ nvarchar(20) = (select a.Playbooks_QuestionsID from {[SchemaName]}.Playbooks_AnswerData d
+                                     join {[SchemaName]}.Playbooks_Answers a on a.Playbooks_AnswersID = d.Playbooks_AnswersID where d.Playbooks_AnswerDataID = @inAnswerDataID)
+        declare @UpText nvarchar(500) = concat(@inFileKind, N' file uploaded: ', @inFileName, N' (', format(@inRows, 'N0'), N' rows, data date ', format(@inDataDate, 'dd/MM/yyyy'), N')')
+        exec {[SchemaName]}.Notes_Log @inTable = 'Playbooks_Questions', @inID = @UpQ, @inText = @UpText, @inBy = @inBy
+    END
     insert @Ev (UploadID, EventType, Detail, Rows)
     values (@UploadID, 'Uploaded', concat(format(@inRows, 'N0'), N' rows, data date ', format(@inDataDate, 'dd/MM/yyyy'), N' (', @inFormat, N')'), @inRows)
 

@@ -10,7 +10,7 @@
 @if (set is null && !Loading)
 {
     <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
-        No client data yet for @Session.Current?.Organisation. Upload the transaction file on its question (Data request); it is imported as it is uploaded.
+        No @Scope.FileKind.ToLowerInvariant() file uploaded yet for @Session.Current?.Organisation. Upload it above; it is imported as it is uploaded.
     </MudAlert>
 }
 else if (set is not null)
@@ -170,11 +170,17 @@ else if (set is not null)
         }
         @if (busy) { <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" /> <span class="ace-muted">@busyText</span> }
         @if (lastLoad is not null) { <span class="ace-muted">Last load: <strong>@lastLoad.RowsLoaded?.ToString("N0")</strong> rows, @lastLoad.LoadedDate?.ToString("d MMM HH:mm")</span> }
+        @if (lastLoad?.RowsLoaded > 0 || setSummary.FirstOrDefault()?.RowsLoaded > 0)
+        {
+            @* the loaded data, every column, to check by hand (CFGC.Portal.Services.DataStoreExport) *@
+            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Download" Href="@(CFGC.Portal.Services.DataStoreExport.UrlPrefix + Scope.FileKind)"
+                       Target="_blank" Disabled="busy">Download the data store (CSV)</MudButton>
+        }
     </div>
 }
 
 @code {
-    [Parameter, EditorRequired] public string WorkbookId { get; set; } = "";
+    [Parameter, EditorRequired] public CFGC.Portal.Services.DataUploader.DataScope Scope { get; set; } = default!;
     /// <summary>Called after a check or load, so the page can refresh the results below.</summary>
     [Parameter] public EventCallback Changed_ { get; set; }
     /// <summary>The file chosen (the checks and rows below show only it), or null for all files.</summary>
@@ -254,16 +260,17 @@ else if (set is not null)
 
     private async Task ReadAsync()
     {
-        set = await Uploader.DataSetAsync();
-        files = await Db.QueryAsync<DataUploadRow>("select * from {S}.Portal_Data_Uploads order by UploadedDate desc");
-        setSummary = await Db.QueryAsync<DataValidationRow>("select * from {S}.Portal_Data_Validation where Step = 'Summary'");
+        set = await Uploader.DataSetAsync(Scope.FileKind);
+        var rt = set?.ReportType ?? "";
+        files = await Db.QueryAsync<DataUploadRow>("select * from {S}.Portal_Data_Uploads where ReportType = @rt order by UploadedDate desc", new { rt });
+        setSummary = await Db.QueryAsync<DataValidationRow>("select * from {S}.Portal_Data_Validation where Step = 'Summary' and ReportType = @rt", new { rt });
         if (selected is not null)
         {
             selected = files.FirstOrDefault(f => f.Data_UploadsID == selected.Data_UploadsID);
             events = selected is null ? [] : await Uploader.EventsAsync(selected.Data_UploadsID!);
         }
         choices = await Uploader.ChoicesAsync();
-        original = await Db.QueryAsync<ColumnMapRow>("select * from {S}.Portal_Data_ColumnMap order by SourceColumnNumber");
+        original = await Db.QueryAsync<ColumnMapRow>("select * from {S}.Portal_Data_ColumnMap where ReportType = @rt order by SourceColumnNumber", new { rt });
         map = original.Select(m => m.Copy()).ToList();
     }
 
@@ -305,14 +312,14 @@ else if (set is not null)
     }
 
     private Task SaveMapAsync() => RunAsync("Saving the map and checking the data (a few minutes for a large data set)…",
-        async () => "Column map saved. " + Summary(await Uploader.SaveMapAsync(WorkbookId, map.Where(Changed).ToList())) + " Load to refill the store.");
+        async () => "Column map saved. " + Summary(await Uploader.SaveMapAsync(Scope, map.Where(Changed).ToList())) + " Load to refill the store.");
 
     private Task CheckAsync() => RunAsync("Checking the data (a few minutes for a large data set)…",
-        async () => Summary(await Uploader.CheckAsync(WorkbookId)));
+        async () => Summary(await Uploader.CheckAsync(Scope)));
 
     private Task LoadStoreAsync() => RunAsync("Loading the data store…", async () =>
     {
-        lastLoad = await Uploader.LoadAsync(WorkbookId);
+        lastLoad = await Uploader.LoadAsync(Scope);
         return $"{lastLoad?.RowsLoaded ?? 0:N0} rows loaded into the data store.";
     });
 }

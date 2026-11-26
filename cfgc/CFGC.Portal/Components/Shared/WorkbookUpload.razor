@@ -1,0 +1,237 @@
+@* CFGC's Upload item in a workbook (PortalProduct.UploadComponent): a client data file into the Data Harvester.
+   Each kind of file (Transactions, Supplier ...) goes into the organisation's own data set for that kind, with its own
+   column map and checks. The file is saved (SharePoint or this server, per App settings), its columns are matched by
+   name (mapped by hand when they do not all match), then imported; below, the files, the column map, the checks and the
+   load for that data set (DataImportPanel), and the rows the checks flagged (DataPanel). *@
+@inherits AcePage
+@inject CFGC.Portal.Services.FileStorage Files
+@inject CFGC.Portal.Services.DataUploader Uploader
+@inject IDialogService DialogService
+@implements IDisposable
+
+@if (current is not null && !uploading)
+{
+    <div class="d-flex align-center gap-2 flex-wrap mb-1">
+        <StateChip State="@current.UploadStatus" />
+        <MudIcon Icon="@Icons.Material.Filled.Description" Size="Size.Small" Color="Color.Secondary" />
+        <strong>@current.SourceFileName</strong>
+        <span class="ace-muted">
+            data date @current.DataDate?.ToString("dd/MM/yyyy") · @(current.RowsImported?.ToString("N0") ?? "no") rows imported · uploaded @current.UploadedDate?.ToString("d MMM HH:mm") by @current.UploadedBy
+        </span>
+    </div>
+    @if (!string.IsNullOrEmpty(current.Message)) { <MudText Typo="Typo.body2" Class="ace-muted mb-1">@current.Message</MudText> }
+}
+@if (uploading)
+{
+    <div class="d-flex align-center gap-2 mb-1 flex-wrap">
+        <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Secondary" />
+        <strong>Processing</strong> · @(step ?? "Uploading") <strong>@uploadName</strong>
+        <MudSpacer />
+        <span class="ace-muted" title="Time since the upload started">@Elapsed</span>
+    </div>
+    <MudProgressLinear Value="@progress" Indeterminate="@(step is "Importing into the Data Harvester" or "Reading the file and matching its columns")"
+                       Color="Color.Secondary" Rounded="true" Size="Size.Medium" />
+    <MudText Typo="Typo.caption" Class="ace-muted d-block mt-1">Still working: keep this page open. A file of about 60,000 rows takes a minute or two.</MudText>
+}
+@if (failed is not null && !uploading)
+{
+    <MudAlert Severity="Severity.Error" Class="mt-2">
+        <strong>@failed.SourceFileName was not imported.</strong> @failed.Message
+        @if (!string.IsNullOrEmpty(failed.ColumnIssues))
+        {
+            <ul class="mt-1 mb-0">@foreach (var line in failed.ColumnIssues.Split('\n', StringSplitOptions.RemoveEmptyEntries)) { <li>@line</li> }</ul>
+            <div class="mt-1">Correct the file (or the column map below) and upload it again.</div>
+        }
+    </MudAlert>
+}
+@if (pending is not null && !uploading)
+{
+    <div class="mt-2"><DataColumnMapping UploadId="@pending" Done="PendingDoneAsync" /></div>
+}
+@if (Context.CanEdit)
+{
+    @if (Context.DataDate is null && !uploading)
+    {
+        <MudText Typo="Typo.body2" Class="ace-muted mt-1">Give the data date above first: the date the data in the file relates to.</MudText>
+    }
+    @* kept on the page (only hidden) while uploading: removing the file input cuts the browser's link to the file and the read never finishes *@
+    <div class="d-flex gap-2 mt-2 flex-wrap align-center" style="@(uploading ? "display:none" : null)">
+        <MudFileUpload T="IBrowserFile" FilesChanged="UploadAsync" Accept=".csv,.xlsx,.xls,.txt">
+            <CustomContent Context="upload">
+                <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.CloudUpload" Disabled="@(busy || Context.DataDate is null)"
+                           OnClick="@(() => upload.OpenFilePickerAsync())">@(current is null ? $"Upload the {Context.FileKind.ToLowerInvariant()} file" : "Upload a new file")</MudButton>
+            </CustomContent>
+            <SelectedTemplate Context="chosen"></SelectedTemplate>
+        </MudFileUpload>
+        <MudText Typo="Typo.caption" Class="ace-muted" Style="max-width:520px">
+            Excel (.xlsx) or CSV. Its columns are matched to your @Context.FileKind.ToLowerInvariant() data set by name: when they all match it is imported straight
+            away, otherwise you map them first. A file with the same name or data date as an earlier one replaces it when it is loaded.
+        </MudText>
+    </div>
+}
+
+@if (hasSet)
+{
+    <div class="mt-3">
+        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" OnClick="@(() => showHarvester = !showHarvester)"
+                   StartIcon="@(showHarvester ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)">
+            @(showHarvester ? "Hide" : "Show") the @Context.FileKind.ToLowerInvariant() data: files, column map, checks and load
+        </MudButton>
+    </div>
+    @if (showHarvester)
+    {
+        <MudPaper Outlined="true" Class="pa-3 mt-2">
+            <DataImportPanel @key="refresh" Scope="Scope" @bind-Selected="selected" Changed_="RefreshAsync" />
+            <SectionHeader Title="Checks and rows" Caption="What the checks found in this data set, and the rows: include or exclude a flagged row before loading." />
+            <DataPanel @key="refresh" Scope="Scope" ShowRows="true" AllowAccept="Context.CanEdit" @bind-Upload="selected" />
+        </MudPaper>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public WorkbookUploadContext Context { get; set; } = default!;
+
+    private CFGC.Portal.Services.DataUploader.DataScope Scope => new(Context.PlaybookId, Context.FileKind);
+    private DataUploadRow? current, failed, selected;
+    private string? pending, uploadName, step, loadedFor;
+    private bool uploading, busy, hasSet, showHarvester = true;
+    private double progress;
+    private int refresh;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = $"{Context.AnswerDataId}|{Context.UploadId}";
+        if (loadedFor == key) return;
+        loadedFor = key;
+        await TryAsync(ReadAsync);
+    }
+
+    private async Task ReadAsync()
+    {
+        hasSet = await Uploader.DataSetAsync(Context.FileKind) is not null;
+        current = Context.UploadId is null ? null : await Uploader.UploadAsync(Context.UploadId);
+        // a file of this item still waiting for its columns to be mapped (e.g. after leaving the page)
+        pending ??= (await Db.FirstAsync<DataUploadRow>(
+            "select top 1 * from {S}.Portal_Data_Uploads where Playbooks_AnswerDataID = @d and UploadStatus in ('Profiled', 'Needs mapping', 'Mapped') order by UploadedDate desc",
+            new { d = Context.AnswerDataId }))?.Data_UploadsID;
+    }
+
+    private async Task RefreshAsync()
+    {
+        await TryAsync(ReadAsync);
+        await Context.Changed();
+    }
+
+    private async Task UploadAsync(IBrowserFile? file)
+    {
+        if (file is null || Context.DataDate is not { } dataDate) return;
+        if (Files.Validate(file.Name, file.Size) is { } problem) { Snackbar.Add(problem, Severity.Warning); return; }
+        if (Path.GetExtension(file.Name).ToLowerInvariant() is not (".csv" or ".txt" or ".xlsx" or ".xls"))
+        {
+            Snackbar.Add("Upload the file as Excel (.xlsx) or CSV.", Severity.Warning);
+            return;
+        }
+        var set = await Uploader.DataSetAsync(Context.FileKind);
+        // a file with the name or the data date of one already uploaded replaces it when it is loaded: ask first
+        if (set?.ReportType is { } reportType)
+        {
+            List<DataUploadRow> earlier = [];
+            try { earlier = await Uploader.WouldReplaceAsync(reportType, file.Name, dataDate); }
+            catch (Exception) { /* no list to check against: the upload goes ahead */ }
+            if (earlier.Count > 0)
+            {
+                var list = string.Join("", earlier.Select(e =>
+                    $"<li><strong>{System.Net.WebUtility.HtmlEncode(e.SourceFileName)}</strong>: data date {e.DataDate:dd/MM/yyyy}, uploaded {e.UploadedDate:d MMM yyyy HH:mm} by " +
+                    $"{System.Net.WebUtility.HtmlEncode(e.UploadedBy)}, {e.RowsImported?.ToString("N0") ?? "no"} rows, {e.UploadStatus}" +
+                    $"{(e.SourceFileName == file.Name ? " (same file name)" : "")}{(e.DataDate == dataDate.Date ? " (same data date)" : "")}</li>"));
+                var replace = await DialogService.ShowMessageBoxAsync(
+                    earlier.Count == 1 ? "Replace an earlier file?" : $"Replace {earlier.Count} earlier files?",
+                    (MarkupString)($"<p>This file has the same name or data date as:</p><ul>{list}</ul>" +
+                    "<p>Replace takes you on to import and check this file as usual. The earlier file's rows are set aside while you check it, " +
+                    "and stay in the loaded data until you <strong>load</strong> this file; then they are removed and the earlier file is marked " +
+                    "<strong>Superseded</strong>. If you reject this file before loading it, the earlier file is put back as it was.</p>"),
+                    yesText: "Replace", cancelText: "Cancel");
+                if (replace != true) return;
+            }
+        }
+        uploading = true; busy = true; uploadName = file.Name; progress = 0; failed = null; StartClock(); StateHasChanged();
+        try
+        {
+            var size = Math.Max(1, file.Size);
+            var shown = 0.0;
+            var report = new Progress<long>(done =>
+            {
+                progress = Math.Min(100, done * 100.0 / size);
+                if (progress - shown >= 5) { shown = progress; _ = InvokeAsync(StateHasChanged); }
+            });
+            step = "Uploading";
+            var folder = set?.ReportType ?? $"{(Session.Current?.Organisation ?? "Client").Replace(' ', '_')}_{(Context.FileKind == "Transactions" ? "AR" : Context.FileKind)}";
+            CFGC.Portal.Services.FileStorage.Saved saved;
+            await using (var stream = file.OpenReadStream(Files.MaxBytes))
+                saved = await Files.SaveAsync(new("Data", folder, $"{dataDate:yyyy-MM-dd}"), file.Name, stream, report);
+            if (saved.Note is not null) Snackbar.Add(saved.Note, Severity.Warning);
+
+            step = "Reading the file and matching its columns"; progress = 100; StateHasChanged();
+            var profiled = await Uploader.ProfileAsync(Scope, Context.AnswerDataId, file.Name, saved.StorageUri, saved.FullPath, dataDate, file.LastModified.LocalDateTime);
+            if (profiled?.UploadStatus != "Mapped")
+            {
+                pending = profiled?.Data_UploadsID;
+                Snackbar.Add($"{file.Name} saved to {saved.Where}. {profiled?.Message}", Severity.Info);
+                return;
+            }
+            var steps = new Progress<CFGC.Portal.Services.DataUploader.Step>(s => { step = s.Text; progress = s.Percent; _ = InvokeAsync(StateHasChanged); });
+            var imported = await Uploader.ImportAsync(profiled.Data_UploadsID!, steps);
+            if (imported?.UploadStatus != "Imported")
+            {
+                failed = imported;
+                Snackbar.Add($"{file.Name} was saved but not imported: {imported?.Message}", Severity.Error);
+                return;
+            }
+            Snackbar.Add($"{file.Name}: {imported.RowsImported:N0} rows imported. Next: run the checks, then load.", Severity.Success);
+        }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
+        catch (IOException e) { Snackbar.Add($"The file could not be saved: {e.Message}", Severity.Error); }
+        catch (Microsoft.Data.SqlClient.SqlException e) { Snackbar.Add($"The import stopped: {e.Message}", Severity.Error); }
+        catch (Exception e) { Snackbar.Add($"The upload stopped: {e.Message}", Severity.Error); }
+        finally
+        {
+            StopClock(); uploading = false; busy = false; step = null; refresh++; selected = null;
+            await TryAsync(ReadAsync);
+            await Context.Changed();
+        }
+    }
+
+    /// <summary>The mapping screen imported (or rejected) the pending upload.</summary>
+    private async Task PendingDoneAsync(DataUploadRow? r)
+    {
+        if (r?.UploadStatus is "Imported" or "Rejected")
+        {
+            pending = null; failed = null; refresh++;
+            await TryAsync(ReadAsync);
+            await Context.Changed();
+        }
+    }
+
+    // the time since the upload started, shown while it is processing (the page is redrawn every second)
+    private DateTime clockStarted;
+    private CancellationTokenSource? clock;
+    private string Elapsed => (DateTime.Now - clockStarted).ToString(@"m\:ss");
+
+    private void StartClock()
+    {
+        StopClock();
+        clockStarted = DateTime.Now;
+        clock = new CancellationTokenSource();
+        var token = clock.Token;
+        _ = Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+            try { while (await timer.WaitForNextTickAsync(token)) await InvokeAsync(StateHasChanged); }
+            catch (Exception) { /* stopped, or the page was closed */ }
+        });
+    }
+
+    private void StopClock() { clock?.Cancel(); clock?.Dispose(); clock = null; }
+
+    public void Dispose() => StopClock();
+}

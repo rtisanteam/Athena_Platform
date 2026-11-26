@@ -1,0 +1,64 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using CFGC.Portal.Data;
+using Rtisan.Shared.Platform;
+
+namespace CFGC.Portal.Services;
+
+/// <summary>Downloads the signed-in organisation's data store for one kind of file (Transactions, Supplier ...) as CSV,
+/// so the loaded data can be checked by hand, e.g. in Excel: <c>/data-store/{kind}</c>.
+/// Only the organisation's own data set is found (Portal_Data_Set reads the session), so nobody can download another's.
+/// <code>app.MapDataStoreExport();</code></summary>
+public static class DataStoreExport
+{
+    public const string UrlPrefix = "/data-store/";
+
+    public static WebApplication MapDataStoreExport(this WebApplication app)
+    {
+        app.MapGet(UrlPrefix + "{kind}", async (string kind, HttpContext http, IServiceProvider services) =>
+        {
+            await using var scope = services.CreateAsyncScope();
+            var session = scope.ServiceProvider.GetRequiredService<UserSession>();
+            session.Start(http.Request.Cookies[AccountService.TokenCookie], http.Request.Cookies[AccountService.SchemaCookie]);
+            var db = scope.ServiceProvider.GetRequiredService<AceDb>();
+            DataSetRow? set;
+            try { set = await db.FirstAsync<DataSetRow>("select * from {S}.Portal_Data_Set where FileKind = @k", new { k = kind }); }
+            catch (SessionExpiredException) { return Results.Unauthorized(); }
+            // the table is named from the data set; only letters, digits and _ are ever used in a table name here
+            var table = $"DHS_AData_Store_{set?.ReportOwner}_{set?.ReportType}";
+            if (set is null || !Regex.IsMatch(table, "^[A-Za-z0-9_]+$")) return Results.NotFound();
+            if (await db.CountAsync("select count(*) from sys.tables where name = @t and schema_id = schema_id(@s)", new { t = table, s = db.Session.Schema }) == 0)
+                return Results.Problem($"Nothing has been loaded into the {kind.ToLowerInvariant()} data store yet.", statusCode: 404);
+
+            http.Response.ContentType = "text/csv; charset=utf-8";
+            http.Response.Headers.ContentDisposition = $"attachment; filename=\"{set.ReportType}_data_store_{DateTime.Now:yyyyMMdd_HHmm}.csv\"";
+            await using var w = new StreamWriter(http.Response.Body, new UTF8Encoding(true), 1 << 16);   // with the BOM, so Excel reads it as UTF-8
+            await db.StreamAsync($"select * from {{S}}.[{table}]", null, async r =>
+            {
+                await w.WriteLineAsync(string.Join(",", Enumerable.Range(0, r.FieldCount).Select(i => Csv(r.GetName(i)))));
+                var values = new object[r.FieldCount];
+                while (await r.ReadAsync(http.RequestAborted))
+                {
+                    r.GetValues(values);
+                    await w.WriteLineAsync(string.Join(",", values.Select(Cell)));
+                }
+            });
+            await w.FlushAsync();
+            return Results.Empty;
+        });
+        return app;
+    }
+
+    private static string Cell(object v) => v switch
+    {
+        DBNull or null => "",
+        DateTime d => d.TimeOfDay == TimeSpan.Zero ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : d.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+        DateOnly d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        IFormattable f => Csv(f.ToString(null, CultureInfo.InvariantCulture)),
+        _ => Csv(v.ToString() ?? "")
+    };
+
+    private static string Csv(string s) =>
+        s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
+}

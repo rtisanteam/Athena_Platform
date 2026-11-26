@@ -177,7 +177,7 @@
     private async Task ReadAsync()
     {
         up = await Uploader.UploadAsync(UploadId);
-        fields = await Uploader.FieldsAsync();
+        fields = up is null ? [] : await Uploader.FieldsAsync(up.ReportType!);
         choices = await Uploader.ChoicesAsync();
         var cols = await Uploader.UploadColumnsAsync(UploadId);
         rows = cols.Select(c => new Row { Col = c, D = Decide(c) }).ToList();

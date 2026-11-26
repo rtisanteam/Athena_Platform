@@ -193,6 +193,8 @@ public sealed class WorkbookRow
     public string? PlaybookVersion { get; set; }
     public string? WorkbooksID { get; set; }
     public string? WorkBookName { get; set; }
+    public string? PlaybooksID { get; set; }
+    public string? Playbooks_AnswerDataID { get; set; }
     public string? PlayBooks_CollectionID { get; set; }
     public string? CollectionTitle { get; set; }
     public DateTime? StartDate { get; set; }
@@ -325,6 +327,7 @@ public sealed class LibraryRow
 public sealed class DataValidationRow
 {
     public string? ReportType { get; set; }
+    public string? FileKind { get; set; }           // Transactions, Supplier ...
     public DateTime? ProcessDate { get; set; }
     public string? Step { get; set; }
     public string? RuleCode { get; set; }
@@ -354,6 +357,7 @@ public sealed class DataSetRow
     public string? Organisation { get; set; }
     public string? ReportOwner { get; set; }
     public string? ReportType { get; set; }
+    public string? FileKind { get; set; }           // Transactions, Supplier ...
     public string? FieldSeparator { get; set; }
     public int HeaderLine { get; set; } = 1;
     public int CodePage { get; set; } = 850;
@@ -364,7 +368,10 @@ public sealed class DataUploadRow
     public string? Data_UploadsID { get; set; }
     public string? WorkbooksID { get; set; }
     public string? WorkBookName { get; set; }
+    public string? PlaybooksID { get; set; }
+    public string? Playbooks_AnswerDataID { get; set; }
     public string? ReportType { get; set; }
+    public string? FileKind { get; set; }           // Transactions, Supplier ...
     public string? SourceFileName { get; set; }
     public string? StorageURI { get; set; }
     public string? FileFormat { get; set; }

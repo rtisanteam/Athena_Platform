@@ -21,6 +21,7 @@ builder.Services.AddRtisanShared<AceConnections>(p =>
     p.TokenCookie = AccountService.TokenCookie;      // the session cookies, for shared endpoints outside a circuit (support pictures)
     p.SchemaCookie = AccountService.SchemaCookie;
     p.IsOwnSchema = s => s == "CFG" || s.StartsWith("CFG_", StringComparison.Ordinal);   // another product's cookie is ignored
+    p.UploadComponent = typeof(CFGC.Portal.Components.Shared.WorkbookUpload);          // a workbook's upload: into the Data Harvester
 });
 builder.Services.AddScoped<AccountService>();
 
@@ -57,6 +58,7 @@ app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapRtisanShared();                                // shared endpoints: support pictures
+app.MapDataStoreExport();                             // CFGC: a data store as CSV, to check the loaded data by hand
 // organisation logos (shown in the header, so not secret); only names LogoStore made are served
 app.MapGet(LogoStore.UrlPrefix + "{name}", (string name, LogoStore logos) =>
     logos.Find(name) is { } logo ? Results.File(logo.Path, logo.ContentType) : Results.NotFound());

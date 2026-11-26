@@ -1,4 +1,4 @@
--- Code: Procedure  Playbook_CopyTree  v1.4  Internal: copies a playbook's content (questions, answers, answer data, rules, rule lines) into another playbook
+-- Code: Procedure  Playbook_CopyTree  v1.5  Internal: copies a playbook's content (questions, answers, answer data, rules, rule lines) into another playbook
 CREATE OR ALTER PROCEDURE {[SchemaName]}.Playbook_CopyTree (
         @inFromID       nvarchar(20),           -- the playbook copied
         @inToID         nvarchar(20),           -- the playbook it goes into (its own row made by the caller; any content it has is replaced)
@@ -10,6 +10,7 @@ as
 --[          Called by Playbook_Manage only.
 --[1.0              23/11/26    Rab / Claude    Initial release
 --[1.4              24/11/26    Rab / Claude    answer data matched by question and answer key (answer keys repeat across questions)
+--[1.5              26/11/26    Rab / Claude    an upload item's file kind (DataSetKind)
 set nocount on
 set xact_abort on
 if @@NESTLEVEL < 2 BEGIN raiserror('Playbook_CopyTree is run by Playbook_Manage only.', 16, 1); return 1; END
@@ -42,8 +43,8 @@ join   {[SchemaName]}.Playbooks_Questions nq on nq.PlaybooksID = @inToID and nq.
 where  a.PlaybooksID = @inFromID order by a.AnswerOrder, a.ID
 
 insert into {[SchemaName]}.Playbooks_AnswerData (StatusID, OrganisationsID, PlaybooksID, Playbooks_AnswersID, DataKey, DataOrder, Prompt, Name, ResponseTypeID,
-       IsRequired, HelpText, LinkUrl, Options, IsIncluded, ChangedInVersion, Notes, Created, CreatedBy)
-select @Active, @Org, @inToID, na.Playbooks_AnswersID, d.DataKey, d.DataOrder, d.Prompt, d.Name, d.ResponseTypeID, d.IsRequired, d.HelpText, d.LinkUrl, d.Options,
+       IsRequired, HelpText, LinkUrl, Options, DataSetKind, IsIncluded, ChangedInVersion, Notes, Created, CreatedBy)
+select @Active, @Org, @inToID, na.Playbooks_AnswersID, d.DataKey, d.DataOrder, d.Prompt, d.Name, d.ResponseTypeID, d.IsRequired, d.HelpText, d.LinkUrl, d.Options, d.DataSetKind,
        d.IsIncluded, d.ChangedInVersion, d.Notes, @Now, @inBy
 from   {[SchemaName]}.Playbooks_AnswerData d
 join   {[SchemaName]}.Playbooks_Answers oa on oa.Playbooks_AnswersID = d.Playbooks_AnswersID

@@ -23,6 +23,11 @@ public sealed class PortalProduct
     /// are not part of a Blazor circuit (support pictures), so they can check who is asking.</summary>
     public string TokenCookie { get; set; } = "session";
     public string SchemaCookie { get; set; } = "schema";
+
+    /// <summary>The component that handles an Upload item when a workbook is answered (CFGC: the Data Harvester import), or
+    /// null when the product has none (the item then says uploads are not available here). It is given
+    /// <see cref="WorkbookUploadContext"/> as its <c>Context</c> parameter.</summary>
+    public Type? UploadComponent { get; set; }
 }
 
 /// <summary>What the shared database access needs from a portal's connection settings.</summary>
@@ -51,3 +56,14 @@ public sealed class AceUserException(string message) : Exception(message);
 
 /// <summary>The session token is missing, ended or timed out.</summary>
 public sealed class SessionExpiredException() : Exception("Your session has ended. Please sign in again.");
+
+/// <summary>What a portal's upload component (<see cref="PortalProduct.UploadComponent"/>) is given for one Upload item.</summary>
+public sealed record WorkbookUploadContext(
+    string PlaybookId,          // the workbook
+    string AnswerDataId,        // the Upload item
+    string FileKind,            // Transactions, Supplier ... (each kind has its own data set)
+    string Prompt,              // e.g. Upload the file
+    DateTime? DataDate,         // the date the data relates to (the answer's Date item), needed before a file can be uploaded
+    string? UploadId,           // the last file uploaded on this item
+    bool CanEdit,
+    Func<Task> Changed);        // call after an upload so the page reloads the workbook

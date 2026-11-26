@@ -35,6 +35,15 @@ public sealed class AceDb(IPortalConnections connections, UserSession session)
     /// <summary>A user-defined table type in the schema, for a table-valued parameter.</summary>
     public string TypeName(string name) => $"[{Schema}].[{name}]";
 
+    /// <summary>Reads a large result row by row (e.g. a download), without holding it all in memory.</summary>
+    public Task StreamAsync(string sql, object? args, Func<System.Data.Common.DbDataReader, Task> read, int timeoutSeconds = 600) =>
+        RunAsync(async c =>
+        {
+            await using var r = await c.ExecuteReaderAsync(Sql(sql), args, commandTimeout: timeoutSeconds);
+            await read(r);
+            return 0;
+        });
+
     /// <summary>Load the session (and the header) without running anything else.</summary>
     public Task<PortalHeader?> HeaderAsync() =>
         RunAsync(c => c.QueryFirstOrDefaultAsync<PortalHeader>(Sql("select * from {S}.Portal_Header")));

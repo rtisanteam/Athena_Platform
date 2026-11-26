@@ -1,0 +1,163 @@
+@* Answering one question of a workbook (Workbook_Respond): choose the answer, then give what it asks for next - a date,
+   text, a number, a choice, an upload (the portal's own upload component, e.g. CFGC's Data Harvester import) or a link
+   to follow. The first answer starts the workbook. Every change is kept in the question's notes history. *@
+@inherits AcePage
+@inject IDialogService DialogService
+
+<div class="cfg-answer">
+    <SubHeader Title="Your answer" Caption="@Caption" />
+    <MudRadioGroup T="string" Value="chosen" ValueChanged="AnswerAsync" ReadOnly="@(!CanAnswer || busy)">
+        @foreach (var a in Answers)
+        {
+            <MudRadio T="string" Value="@a.Playbooks_AnswersID" Dense="true" Color="Color.Primary">
+                <strong>@a.AnswerFormal</strong>@if (!string.IsNullOrEmpty(a.Answer) && a.Answer != a.AnswerFormal) { <span class="ace-muted"> · @a.Answer</span> }
+            </MudRadio>
+        }
+    </MudRadioGroup>
+    @if (First.QuestionAnsweredBy is not null && chosen is not null)
+    {
+        <MudText Typo="Typo.caption" Class="ace-muted d-block">Answered by @First.QuestionAnsweredBy, @First.QuestionAnsweredDate?.ToString("d MMM yyyy HH:mm")</MudText>
+    }
+
+    @if (Items.Count > 0)
+    {
+        <div class="cfg-answer-items">
+            @foreach (var d in Items)
+            {
+                <div class="cfg-answer-item">
+                    @switch (d.ResponseType)
+                    {
+                        case "Date":
+                            <MudDatePicker Date="@Date(d)" DateChanged="@(v => SaveAsync(d, date: v))" Label="@Label(d)" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                           DateFormat="dd/MM/yyyy" Editable="true" Placeholder="dd/mm/yyyy" PickerVariant="PickerVariant.Dialog" Style="max-width:260px"
+                                           ReadOnly="@(!CanAnswer || busy)" HelperText="@d.HelpText" Error="@(d.IsRequired == true && d.ValueDate is null)" ErrorText="Required" />
+                            break;
+                        case "Text":
+                        case "TextLong":
+                            <MudTextField T="string" Value="@Text(d)" ValueChanged="@(v => texts[d.Playbooks_AnswerDataID!] = v)" Label="@Label(d)" Variant="Variant.Outlined"
+                                          Lines="@(d.ResponseType == "TextLong" ? 3 : 1)" Sizing="@(d.ResponseType == "TextLong" ? InputSizing.Auto : InputSizing.Fixed)" MaxLines="10"
+                                          Immediate="true" ReadOnly="@(!CanAnswer || busy)" HelperText="@d.HelpText" Margin="Margin.Dense" />
+                            @if (CanAnswer && Text(d) != (d.ValueText ?? ""))
+                            {
+                                <div class="d-flex gap-2 mt-1">
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="busy"
+                                               OnClick="@(() => SaveAsync(d, text: Text(d)))">Save</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="busy" OnClick="@(() => texts.Remove(d.Playbooks_AnswerDataID!))">Undo</MudButton>
+                                </div>
+                            }
+                            break;
+                        case "Number":
+                            <MudNumericField T="decimal?" Value="@d.ValueNumber" ValueChanged="@(v => SaveAsync(d, number: v))" Label="@Label(d)" Variant="Variant.Outlined"
+                                             Margin="Margin.Dense" ReadOnly="@(!CanAnswer || busy)" HelperText="@d.HelpText" Style="max-width:260px" />
+                            break;
+                        case "Choice":
+                            <MudSelect T="string" Value="@d.ValueText" ValueChanged="@(v => SaveAsync(d, text: v))" Label="@Label(d)" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                       ReadOnly="@(!CanAnswer || busy)" Clearable="true" Style="max-width:360px">
+                                @foreach (var o in (d.Options ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                                {
+                                    <MudSelectItem T="string" Value="@o">@o</MudSelectItem>
+                                }
+                            </MudSelect>
+                            break;
+                        case "Link":
+                            <div class="d-flex align-center gap-2">
+                                @if (!string.IsNullOrWhiteSpace(d.LinkUrl))
+                                {
+                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.OpenInNew" Href="@d.LinkUrl" Target="_blank">@d.Prompt</MudButton>
+                                }
+                                else
+                                {
+                                    <MudIcon Icon="@Icons.Material.Outlined.LinkOff" Size="Size.Small" /> <span>@d.Prompt</span>
+                                    <span class="ace-muted">: the link has not been set up yet. Ask us through Help → Get help.</span>
+                                }
+                            </div>
+                            break;
+                        case "Upload":
+                            <MudText Typo="Typo.subtitle2" Class="mb-1">@Label(d)</MudText>
+                            @if (Product.UploadComponent is { } upload)
+                            {
+                                <DynamicComponent Type="upload" Parameters="@(new Dictionary<string, object?> { ["Context"] = UploadContext(d) })" />
+                            }
+                            else
+                            {
+                                <MudText Class="ace-muted">Files cannot be uploaded in @Product.Name yet.</MudText>
+                            }
+                            break;
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The question's rows from Portal_Playbook_Content (one per answer data item, answer or question).</summary>
+    [Parameter, EditorRequired] public IEnumerable<PbContent> Rows { get; set; } = [];
+    [Parameter, EditorRequired] public string PlaybookId { get; set; } = "";
+    /// <summary>The workbook has had its first answer (from then on its rules are fixed).</summary>
+    [Parameter] public bool Started { get; set; }
+    [Parameter] public bool Completed { get; set; }
+    /// <summary>Raised after any change, so the page reloads the workbook.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private string? chosen;
+    private bool busy;
+    private readonly Dictionary<string, string?> texts = [];     // text typed and not saved yet, by item
+
+    private PbContent First => Rows.First();
+    private bool CanAnswer => Session.CanEdit && !Completed;
+    private IEnumerable<PbContent> Answers => Rows.Where(r => r.Playbooks_AnswersID is not null).GroupBy(r => r.Playbooks_AnswersID).Select(g => g.First()).OrderBy(a => a.AnswerOrder);
+    private List<PbContent> Items => Rows.Where(r => r.Playbooks_AnswersID == chosen && r.Playbooks_AnswerDataID is not null).OrderBy(r => r.DataOrder).ToList();
+    private string Caption => Completed ? "The workbook is complete: its answers can no longer change."
+        : !Session.CanEdit ? "Your access here is read only."
+        : chosen is null ? "Choose the answer that fits; it then asks for anything it needs." : "What the answer asks for is below. Each change is kept in the notes history.";
+
+    protected override void OnParametersSet()
+    {
+        chosen = First.ChosenAnswerID;
+        texts.Clear();
+    }
+
+    private static string Label(PbContent d) => d.Prompt + (d.IsRequired == true ? " *" : "");
+    private static DateTime? Date(PbContent d) => d.ValueDate;
+    private string Text(PbContent d) => texts.TryGetValue(d.Playbooks_AnswerDataID!, out var t) ? t ?? "" : d.ValueText ?? "";
+
+    private WorkbookUploadContext UploadContext(PbContent d) => new(
+        PlaybookId, d.Playbooks_AnswerDataID!, d.DataSetKind ?? "Transactions", d.Prompt ?? "Upload the file",
+        // the date the data relates to: the same answer's Date item
+        Items.FirstOrDefault(x => x.ResponseType == "Date")?.ValueDate,
+        d.UploadID, CanAnswer, () => Changed.InvokeAsync());
+
+    private async Task AnswerAsync(string? answerId)
+    {
+        if (answerId == chosen) return;
+        if (!Started)
+        {
+            var ok = await DialogService.ShowMessageBoxAsync("Start the workbook?",
+                "Your first answer starts the workbook. From then on its rules are fixed: they can no longer be included or excluded.",
+                yesText: "Answer and start", cancelText: "Cancel");
+            if (ok != true) { StateHasChanged(); return; }
+        }
+        busy = true;
+        var previous = chosen;
+        chosen = answerId;
+        if (await TryAsync(() => Db.ProcAsync("Workbook_Respond", new { inCmd = "ANSWER", inPlaybookID = PlaybookId, inQuestionID = First.Playbooks_QuestionsID, inAnswerID = answerId })))
+            await Changed.InvokeAsync();
+        else chosen = previous;
+        busy = false;
+    }
+
+    private async Task SaveAsync(PbContent d, string? text = null, DateTime? date = null, decimal? number = null)
+    {
+        busy = true;
+        if (await TryAsync(() => Db.ProcAsync("Workbook_Respond", new
+            {
+                inCmd = "VALUE", inPlaybookID = PlaybookId, inDataID = d.Playbooks_AnswerDataID, inText = text, inDate = date?.Date, inNumber = number
+            }), "Saved."))
+        {
+            texts.Remove(d.Playbooks_AnswerDataID!);
+            await Changed.InvokeAsync();
+        }
+        busy = false;
+    }
+}

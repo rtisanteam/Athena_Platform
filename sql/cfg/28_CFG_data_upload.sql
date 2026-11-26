@@ -37,12 +37,16 @@ INSERT @T VALUES
     [FieldSeparator] varchar(1) NOT NULL DEFAULT (`~`),
     [HeaderLine] int NOT NULL DEFAULT (1),
     [CodePage] int NOT NULL DEFAULT (1252),             -- a text file that is not UTF-8 is read as this (Windows-1252: the euro sign is 0x80)
+    [FileKind] varchar(30) NOT NULL DEFAULT (`Transactions`), -- the kind of file (keyword DataFileKind): an organisation has a data set per kind
 {@AuditColumns}
 );'),
 ('Data_Uploads', 'Client data files uploaded in a workbook', N'CREATE TABLE {[SchemaName]}.{@TableName} (
 {@KeyColumns}
     [WorkbooksID] nvarchar(20) NULL,
     [Workbooks_QuestionsID] nvarchar(20) NULL,
+    [PlaybooksID] nvarchar(20) NULL,                    -- the workbook (restructured engine: Playbooks at the Workbook level)
+    [Playbooks_AnswerDataID] nvarchar(20) NULL,         -- its upload item
+    [FileKind] varchar(30) NULL,                        -- the kind of file (DataFileKind), so the data set it went into
     [ReportOwner] varchar(50) NOT NULL,
     [ReportType] varchar(70) NOT NULL,
     [SourceFileName] varchar(200) NOT NULL,
@@ -128,7 +132,6 @@ WHILE @@FETCH_STATUS = 0 BEGIN
     FETCH NEXT FROM t INTO @n, @d, @c;
 END
 CLOSE t; DEALLOCATE t;
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Data_Sets_Org') CREATE UNIQUE INDEX UX_Data_Sets_Org ON CFG.Data_Sets (OrganisationsID);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Data_Uploads_Set') CREATE INDEX IX_Data_Uploads_Set ON CFG.Data_Uploads (ReportOwner, ReportType, SourceFileName);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Data_Upload_Events_Upload') CREATE INDEX IX_Data_Upload_Events_Upload ON CFG.Data_Upload_Events (Data_UploadsID, EventDate);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Data_Row_Overrides_Set') CREATE INDEX IX_Data_Row_Overrides_Set ON CFG.Data_Row_Overrides (ReportOwner, ReportType, SourceFileName);
@@ -139,6 +142,11 @@ SELECT @Active, o.OrganisationsID, 'CFGC', v.ReportType, GETDATE(), 'Setup'
 FROM   (VALUES ('Nova Forge', 'Nova_Forge_AR'), ('EXN', 'EXN_AR'), ('Seismic', 'Seismic_AR')) v (Org, ReportType)
 JOIN   CFG.Organisations o ON o.oName = v.Org
 WHERE  NOT EXISTS (SELECT 1 FROM CFG.Data_Sets s WHERE s.OrganisationsID = o.OrganisationsID);
+GO
+-- a data set per organisation and kind of file (6.11.13.025: was one per organisation); a separate batch, as the column may be new
+UPDATE CFG.Data_Sets SET FileKind = 'Transactions' WHERE FileKind IS NULL;
+IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Data_Sets_Org') DROP INDEX UX_Data_Sets_Org ON CFG.Data_Sets;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Data_Sets_OrgKind') CREATE UNIQUE INDEX UX_Data_Sets_OrgKind ON CFG.Data_Sets (OrganisationsID, FileKind);
 GO
 
 ---------------------------------------------------------------------------------------------- 2. the staged lines (table-valued parameter)

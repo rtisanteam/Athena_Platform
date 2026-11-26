@@ -1,4 +1,4 @@
--- Table: Playbooks_AnswerData  v2.1  What an answer asks for next (a date, an upload, a comment), and in a workbook what was given
+-- Table: Playbooks_AnswerData  v2.2  What an answer asks for next (a date, an upload, a comment), and in a workbook what was given
 CREATE TABLE {[SchemaName]}.{@TableName} (
 {@KeyColumns}
     [PlaybooksID] nvarchar(20) NOT NULL,
@@ -12,6 +12,7 @@ CREATE TABLE {[SchemaName]}.{@TableName} (
     [HelpText] nvarchar(1000) NULL,
     [LinkUrl] nvarchar(1000) NULL,                      -- a Link item: where it goes (e.g. the template)
     [Options] nvarchar(1000) NULL,                      -- a Choice item: the options, separated by |
+    [DataSetKind] varchar(30) NULL,                     -- an Upload item: the kind of file (keyword DataFileKind: Transactions | Supplier); each kind is imported into its own data set
     [IsIncluded] bit NOT NULL DEFAULT (1),
     [ChangedInVersion] varchar(10) NULL,
     [ValueText] nvarchar(max) NULL,                     -- workbook: what was given

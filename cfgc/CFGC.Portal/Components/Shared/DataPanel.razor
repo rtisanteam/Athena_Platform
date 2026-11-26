@@ -214,8 +214,9 @@ else
 @code {
     [Parameter] public bool ShowRows { get; set; }
     [Parameter] public bool AllowAccept { get; set; }
-    /// <summary>The workbook the data belongs to (needed to accept or exclude rows).</summary>
-    [Parameter] public string? WorkbookId { get; set; }
+    /// <summary>The workbook and kind of file: which data set is shown (and where rows are accepted or excluded).</summary>
+    [Parameter, EditorRequired] public CFGC.Portal.Services.DataUploader.DataScope Scope { get; set; } = default!;
+    private string rt = "";             // the data set (ReportType) of that kind of file
 
     private List<DataValidationRow>? summary;
     private List<DataValidationRow> rules = [];
@@ -225,7 +226,7 @@ else
     private bool rowsLoading, busy;
     private int changedSinceCheck;
     private int notChecked;             // files imported since the last check (Data_Upload BUILD turns Imported into Checked)
-    private bool CanOverride => AllowAccept && WorkbookId is not null && Session.CanEdit;
+    private bool CanOverride => AllowAccept && Session.CanEdit;
 
     /// <summary>One file only (its checks and rows), or null for every file in the data set.</summary>
     [Parameter] public DataUploadRow? Upload { get; set; }
@@ -252,11 +253,12 @@ else
         fileCounts = null; fileRules = [];
         await TryAsync(async () =>
         {
-            var all = await Db.QueryAsync<DataValidationRow>("select * from {S}.Portal_Data_Validation order by SortOrder, RuleCode");
+            rt = (await Uploader.DataSetAsync(Scope.FileKind))?.ReportType ?? "";
+            var all = await Db.QueryAsync<DataValidationRow>("select * from {S}.Portal_Data_Validation where ReportType = @rt order by SortOrder, RuleCode", new { rt });
             summary = all.Where(r => r.Step == "Summary").ToList();
             rules = all.Where(r => r.Step == "Rule").ToList();
-            notChecked = (await Db.QueryAsync<int>("select count(*) from {S}.Portal_Data_Uploads where UploadStatus = 'Imported'")).FirstOrDefault();
-            live = await Db.QueryAsync<DataUploadRow>("select * from {S}.Portal_Data_Uploads where IsLive = 1 order by SourceFileName");
+            notChecked = (await Db.QueryAsync<int>("select count(*) from {S}.Portal_Data_Uploads where UploadStatus = 'Imported' and ReportType = @rt", new { rt })).FirstOrDefault();
+            live = await Db.QueryAsync<DataUploadRow>("select * from {S}.Portal_Data_Uploads where IsLive = 1 and ReportType = @rt order by SourceFileName", new { rt });
             // the chosen file as it is now (rejected or replaced since: its rows are gone)
             if (chosen is not null)
                 chosen = live.FirstOrDefault(f => f.Data_UploadsID == chosen.Data_UploadsID)
@@ -272,13 +274,13 @@ else
                            Excluded = isnull(sum(iif(DataValidationStatus = 'Excluded', 1, 0)), 0),
                            Passed   = isnull(sum(iif(isnull(DataValidationStatus, '') = '', 1, 0)), 0)
                     from   {S}.Portal_Data_Rows where SourceFileName = @f
-                    """, new { f = file });
+                    """, new { f = file, rt });
                 fileRules = (await Db.QueryAsync<RuleCount>("""
                     select RuleCode = r.value, Rows = count(*)
                     from   {S}.Portal_Data_Rows d cross apply string_split(@codes, ',') r
-                    where  d.SourceFileName = @f and charindex(concat('[', r.value, ']'), d.DataValidation) > 0
+                    where  d.ReportType = @rt and d.SourceFileName = @f and charindex(concat('[', r.value, ']'), d.DataValidation) > 0
                     group  by r.value
-                    """, new { f = file, codes = string.Join(",", rules.Select(r => r.RuleCode)) })).ToDictionary(x => x.RuleCode, x => x.Rows);
+                    """, new { f = file, rt, codes = string.Join(",", rules.Select(r => r.RuleCode)) })).ToDictionary(x => x.RuleCode, x => x.Rows);
             }
         });
         summary ??= [];
@@ -304,7 +306,7 @@ else
     private int? gotoRow, highlight;
 
     private const string RowFilter = """
-        where  (   @Status = 'All'
+        where  ReportType = @RT and (   @Status = 'All'
                 or (@Status = 'Flagged' and DataValidationStatus in ('Rejected', 'Warned', 'Included', 'Excluded'))
                 or (@Status = 'Passed'  and isnull(DataValidationStatus, '') = '')
                 or  DataValidationStatus = @Status)
@@ -316,7 +318,7 @@ else
     private object RowArgs(object? extra = null) => new
     {
         Status = status, Rule = rule, Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(), File = file, Skip = skip,
-        Row = gotoRow
+        Row = gotoRow, RT = rt
     };
 
     /// <summary>One page (500 rows) in file order: the file, then its row number.</summary>
@@ -388,7 +390,7 @@ else
             if (string.IsNullOrWhiteSpace(reason)) return;
         }
         busy = true;
-        if (await TryAsync(() => Uploader.OverrideAsync(WorkbookId!, r.RawRowID!.Value, action, reason),
+        if (await TryAsync(() => Uploader.OverrideAsync(Scope, r.RawRowID!.Value, action, reason),
                            action switch { "Include" => "Row included.", "Exclude" => "Row excluded.", _ => "Decision undone." }))
         {
             changedSinceCheck++;
@@ -407,7 +409,7 @@ else
             if (string.IsNullOrWhiteSpace(reason)) return;
         }
         busy = true;
-        if (await TryAsync(() => Uploader.OverrideRuleAsync(WorkbookId!, r.RuleCode!, action, reason),
+        if (await TryAsync(() => Uploader.OverrideRuleAsync(Scope, r.RuleCode!, action, reason),
                            action == "Exclude" ? $"Rows flagged by {r.RuleCode} excluded." : $"Decisions on {r.RuleCode} undone."))
         {
             changedSinceCheck++;
