@@ -63,7 +63,7 @@ public sealed record WorkbookUploadContext(
     string AnswerDataId,        // the Upload item
     string FileKind,            // Transactions, Supplier ... (each kind has its own data set)
     string Prompt,              // e.g. Upload the file
-    DateTime? DataDate,         // the date the data relates to (the answer's Date item), needed before a file can be uploaded
+    DateTime? DataDate,         // the data date of the file in hand (the answer's Date item); the upload asks for it once a file is chosen
     string? UploadId,           // the last file uploaded on this item
     bool CanEdit,
     Func<Task> Changed);        // call after an upload so the page reloads the workbook

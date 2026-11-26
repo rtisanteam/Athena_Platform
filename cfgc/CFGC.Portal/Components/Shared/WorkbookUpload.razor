@@ -17,7 +17,7 @@
         <span>Last loaded: <strong>@lastLoaded.SourceFileName</strong></span>
         <span class="ace-muted">data date @lastLoaded.DataDate?.ToString("dd/MM/yyyy") · @lastLoaded.RowsLoaded?.ToString("N0") rows · loaded @lastLoaded.LoadedDate?.ToString("d MMM HH:mm")</span>
     </div>
-    <MudText Typo="Typo.body2" Class="ace-muted mb-1">For the next file: give its data date above, then upload it.</MudText>
+    <MudText Typo="Typo.body2" Class="ace-muted mb-1">For the next file: choose it, then give its data date.</MudText>
 }
 @if (current is not null && !uploading)
 {
@@ -64,26 +64,49 @@
 {
     <div class="mt-2"><DataColumnMapping UploadId="@pending" Done="PendingDoneAsync" /></div>
 }
-@if (Context.CanEdit)
+@if (Context.CanEdit && !InHand)
 {
-    @if (Context.DataDate is null && !uploading)
-    {
-        <MudText Typo="Typo.body2" Class="ace-muted mt-1">Give the data date above first: the date the data in the file relates to.</MudText>
-    }
-    @* kept on the page (only hidden) while uploading: removing the file input cuts the browser's link to the file and the read never finishes *@
-    <div class="d-flex gap-2 mt-2 flex-wrap align-center" style="@(uploading ? "display:none" : null)">
-        <MudFileUpload T="IBrowserFile" FilesChanged="UploadAsync" Accept=".csv,.xlsx,.xls,.txt">
+    @* 1. choose the file; 2. give its data date; 3. upload and import. The file input stays on the page (only hidden) from the
+       choice to the end of the upload: removing it cuts the browser's link to the file and the read never finishes *@
+    <div class="d-flex gap-2 mt-2 flex-wrap align-center" style="@(uploading || picked is not null ? "display:none" : null)">
+        <MudFileUpload T="IBrowserFile" FilesChanged="Picked" Accept=".csv,.xlsx,.xls,.txt">
             <CustomContent Context="upload">
-                <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.CloudUpload" Disabled="@(busy || Context.DataDate is null)"
-                           OnClick="@(() => upload.OpenFilePickerAsync())">@(current is null ? $"Upload the {Context.FileKind.ToLowerInvariant()} file" : "Upload a new file")</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.FileOpen" Disabled="busy"
+                           OnClick="@(() => upload.OpenFilePickerAsync())">Choose the @Context.FileKind.ToLowerInvariant() file</MudButton>
             </CustomContent>
             <SelectedTemplate Context="chosen"></SelectedTemplate>
         </MudFileUpload>
         <MudText Typo="Typo.caption" Class="ace-muted" Style="max-width:520px">
-            Excel (.xlsx) or CSV. Its columns are matched to your @Context.FileKind.ToLowerInvariant() data set by name: when they all match it is imported straight
-            away, otherwise you map them first. A file with the same name or data date as an earlier one replaces it when it is loaded.
+            Excel (.xlsx) or CSV. After choosing it, give the date its data relates to, then upload it. Its columns are matched to your
+            @Context.FileKind.ToLowerInvariant() data set by name: when they all match it is imported straight away, otherwise you map them first.
         </MudText>
     </div>
+    @if (picked is not null && !uploading)
+    {
+        <MudPaper Outlined="true" Class="pa-3 mt-2" Style="max-width:720px">
+            <div class="d-flex align-center gap-2 flex-wrap mb-2">
+                <MudIcon Icon="@Icons.Material.Filled.Description" Color="Color.Secondary" />
+                <strong>@picked.Name</strong>
+                <span class="ace-muted">@(picked.Size / 1024.0 / 1024.0 < 1 ? $"{picked.Size / 1024.0:N0} KB" : $"{picked.Size / 1024.0 / 1024.0:N1} MB") · saved @picked.LastModified.LocalDateTime.ToString("d MMM yyyy HH:mm")</span>
+            </div>
+            <div class="d-flex gap-3 flex-wrap align-start">
+                <MudTextField T="string" @bind-Value="dateText" Label="Data date for this file *" Variant="Variant.Outlined" Margin="Margin.Dense"
+                              Placeholder="dd/mm/yyyy" Immediate="true" Style="max-width:240px" AutoFocus="true"
+                              Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Outlined.CalendarMonth"
+                              Error="@(!string.IsNullOrWhiteSpace(dateText) && PickedDate is null)" ErrorText="Not a date: day, month, year, e.g. 31/10/2026 or 31102026"
+                              HelperText="@(PickedDate is { } d ? d.ToString("d MMMM yyyy") : "The date the data relates to, e.g. the extract date")" />
+                <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.CloudUpload" Class="mt-1"
+                           Disabled="@(busy || PickedDate is null)" OnClick="UploadAsync">Upload and import</MudButton>
+                <MudButton Variant="Variant.Text" Class="mt-1" Disabled="busy" OnClick="CancelPick">Cancel</MudButton>
+            </div>
+        </MudPaper>
+    }
+}
+@if (Context.CanEdit && InHand && !uploading)
+{
+    <MudText Typo="Typo.body2" Class="ace-muted mt-1">
+        Run the checks and load this file in the panel below, or remove it, before another file can be uploaded here.
+    </MudText>
 }
 
 @if (hasSet)
@@ -93,7 +116,7 @@
                    StartIcon="@(showHarvester ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)">
             @(showHarvester ? "Hide" : "Show") the @Context.FileKind.ToLowerInvariant() data: files, column map, checks and load
         </MudButton>
-        @if (current is null)
+        @if (current is null && setHasFiles)
         {
             <span class="ace-muted" style="font-size:12px">This data set already holds earlier files for @Session.Current?.Organisation; a file uploaded here joins them (one with the same name or data date replaces it).</span>
         }
@@ -115,9 +138,33 @@
     private CFGC.Portal.Services.DataUploader.DataScope Scope => new(Context.PlaybookId, Context.FileKind);
     private DataUploadRow? current, failed, selected, lastLoaded;
     private string? pending, uploadName, step, loadedFor;
-    private bool uploading, busy, hasSet, showHarvester, harvesterSet;
+    private bool uploading, busy, hasSet, setHasFiles, showHarvester, harvesterSet;
     private double progress;
     private int refresh;
+
+    // the file chosen and the date typed for it, before it is uploaded
+    private IBrowserFile? picked;
+    private string? dateText;
+    private DateTime? PickedDate => Rtisan.Shared.Playbooks.Components.WorkbookAnswer.ParseDate(dateText);
+    /// <summary>A file of this question is being worked on (not loaded, rejected or replaced yet): one at a time, so no
+    /// other file can be uploaded over it by accident.</summary>
+    private bool InHand => current is { UploadStatus: not ("Loaded" or "Rejected" or "Superseded") };
+
+    private void Picked(IBrowserFile? file)
+    {
+        if (file is null) return;
+        if (Files.Validate(file.Name, file.Size) is { } problem) { Snackbar.Add(problem, Severity.Warning); return; }
+        if (Path.GetExtension(file.Name).ToLowerInvariant() is not (".csv" or ".txt" or ".xlsx" or ".xls"))
+        {
+            Snackbar.Add("Choose an Excel (.xlsx) or CSV file.", Severity.Warning);
+            return;
+        }
+        picked = file;
+        dateText = null;
+        failed = null;
+    }
+
+    private void CancelPick() { picked = null; dateText = null; }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -129,7 +176,9 @@
 
     private async Task ReadAsync()
     {
-        hasSet = await Uploader.DataSetAsync(Context.FileKind) is not null;
+        var set = await Uploader.DataSetAsync(Context.FileKind);
+        hasSet = set is not null;
+        setHasFiles = hasSet && await Db.CountAsync("select count(*) from {S}.Portal_Data_Uploads where ReportType = @t and IsLive = 1", new { t = set!.ReportType }) > 0;
         current = Context.UploadId is null ? null : await Uploader.UploadAsync(Context.UploadId);
         lastLoaded = await Db.FirstAsync<DataUploadRow>(
             "select top 1 * from {S}.Portal_Data_Uploads where Playbooks_AnswerDataID = @d and UploadStatus = 'Loaded' order by LoadedDate desc", new { d = Context.AnswerDataId });
@@ -147,15 +196,9 @@
         await Context.Changed();
     }
 
-    private async Task UploadAsync(IBrowserFile? file)
+    private async Task UploadAsync()
     {
-        if (file is null || Context.DataDate is not { } dataDate) return;
-        if (Files.Validate(file.Name, file.Size) is { } problem) { Snackbar.Add(problem, Severity.Warning); return; }
-        if (Path.GetExtension(file.Name).ToLowerInvariant() is not (".csv" or ".txt" or ".xlsx" or ".xls"))
-        {
-            Snackbar.Add("Upload the file as Excel (.xlsx) or CSV.", Severity.Warning);
-            return;
-        }
+        if (picked is not { } file || PickedDate is not { } dataDate) return;
         var set = await Uploader.DataSetAsync(Context.FileKind);
         // a file with the name or the data date of one already uploaded replaces it when it is loaded: ask first
         if (set?.ReportType is { } reportType)
@@ -220,7 +263,7 @@
         catch (Exception e) { Snackbar.Add($"The upload stopped: {e.Message}", Severity.Error); }
         finally
         {
-            StopClock(); uploading = false; busy = false; step = null; refresh++; selected = null; showHarvester = true;
+            StopClock(); uploading = false; busy = false; step = null; refresh++; selected = null; showHarvester = true; picked = null; dateText = null;
             StateHasChanged();
             await TryAsync(ReadAsync);
             await Context.Changed();

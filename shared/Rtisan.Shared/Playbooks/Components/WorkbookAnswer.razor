@@ -144,7 +144,10 @@
     private PbContent First => Rows.First();
     private bool CanAnswer => Session.CanEdit && !Completed;
     private IEnumerable<PbContent> Answers => Rows.Where(r => r.Playbooks_AnswersID is not null).GroupBy(r => r.Playbooks_AnswersID).Select(g => g.First()).OrderBy(a => a.AnswerOrder);
-    private List<PbContent> Items => Rows.Where(r => r.Playbooks_AnswersID == chosen && r.Playbooks_AnswerDataID is not null).OrderBy(r => r.DataOrder).ToList();
+    private List<PbContent> AllItems => Rows.Where(r => r.Playbooks_AnswersID == chosen && r.Playbooks_AnswerDataID is not null).OrderBy(r => r.DataOrder).ToList();
+    /// <summary>What the chosen answer asks for, as shown: when it has an upload handled by the portal, its Date item is the
+    /// file's data date, asked for by the upload itself once a file is chosen (so it is not shown here).</summary>
+    private List<PbContent> Items => AllItems.Where(r => !(r.ResponseType == "Date" && Product.UploadComponent is not null && AllItems.Any(x => x.ResponseType == "Upload"))).ToList();
     /// <summary>The answer's upload holds a file that is imported but not loaded yet (its data date was cleared on import).</summary>
     private bool FileInHand => Items.Any(x => x.ResponseType == "Upload" && x.UploadID is not null);
     private string Caption => Completed ? "The workbook is complete: its answers can no longer change."
@@ -164,7 +167,7 @@
     private WorkbookUploadContext UploadContext(PbContent d) => new(
         PlaybookId, d.Playbooks_AnswerDataID!, d.DataSetKind ?? "Transactions", d.Prompt ?? "Upload the file",
         // the date the data relates to: the same answer's Date item
-        Items.FirstOrDefault(x => x.ResponseType == "Date")?.ValueDate,
+        AllItems.FirstOrDefault(x => x.ResponseType == "Date")?.ValueDate,
         d.UploadID, CanAnswer, () => Changed.InvokeAsync());
 
     private async Task AnswerAsync(string? answerId)
