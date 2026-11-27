@@ -1,11 +1,12 @@
-// 27 Nov 2026: a second, sideways scroll bar at the TOP of every table wider than its box (MudBlazor's .mud-table-container),
-// kept in step with the table's own one at the bottom, so the columns to the right can be reached without scrolling down.
+// rtisan-ux.js: the behaviour every Rtisan portal shares (with rtisan-ux.css). 27 Nov 2026: a second, sideways scroll bar at the
+// TOP of every table wider than its box (.mud-table-container), kept in step with the one at the bottom, so the columns to the
+// right can be reached without scrolling down.
 (function () {
     function attach(box) {
         if (box.dataset.topScroll) return;
         box.dataset.topScroll = "1";
         var bar = document.createElement("div");
-        bar.className = "cfg-topscroll";
+        bar.className = "rt-topscroll";
         var inner = document.createElement("div");
         bar.appendChild(inner);
         box.parentNode.insertBefore(bar, box);
@@ -30,9 +31,9 @@
             if (!b.dataset.topScroll) attach(b);
             else if (b._topScrollSize) b._topScrollSize();
             // Blazor may re-render the table without the bar above it: put it back
-            if (!(b.previousElementSibling && b.previousElementSibling.classList.contains("cfg-topscroll"))) { delete b.dataset.topScroll; attach(b); }
+            if (!(b.previousElementSibling && b.previousElementSibling.classList.contains("rt-topscroll"))) { delete b.dataset.topScroll; attach(b); }
         });
-        document.querySelectorAll(".cfg-topscroll").forEach(function (bar) {
+        document.querySelectorAll(".rt-topscroll").forEach(function (bar) {
             var n = bar.nextElementSibling;
             if (!n || !n.classList.contains("mud-table-container")) bar.remove();
         });

@@ -25,8 +25,8 @@ else if (set is not null)
         <div class="d-flex gap-2 align-center mb-2"><MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" /> <span class="ace-muted">@busyText</span></div>
     }
 
-    <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-3" @bind-ActivePanelIndex="tab" Class="cfg-data-tabs">
-    <MudTabPanel Text="1. Files" TabContent="@TabHead(1, Icons.Material.Outlined.Description, "Files", files.Count(f => f.UploadStatus is not ("Superseded" or "Rejected")).ToString(), false)">
+    <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-3" @bind-ActivePanelIndex="tab">
+    <MudTabPanel Text="1. Files" TabContent="@RtTabs.Head(1, Icons.Material.Outlined.Description, "Files", files.Count(f => f.UploadStatus is not ("Superseded" or "Rejected")).ToString(), false)">
 
     <SectionHeader Title="1. Files" Class="cfg-first" Caption="The files imported into this data set, and where each is in the flow. Select one to see its details and history (tab 2 then shows only its checks and rows); select it again for all files. Next: the checks (tab 2).">
         <Actions>
@@ -106,7 +106,7 @@ else if (set is not null)
     }
 
     </MudTabPanel>
-    <MudTabPanel Text="2. Checks and rows" TabContent="@TabHead(2, Icons.Material.Outlined.FactCheck, "Checks and rows", null, false)">
+    <MudTabPanel Text="2. Checks and rows" TabContent="@RtTabs.Head(2, Icons.Material.Outlined.FactCheck, "Checks and rows", null, false)">
     <SectionHeader Title="2. Checks and rows" Class="cfg-first"
                    Caption="Run the checks on the imported data. Look at what they found: include a rejected row that is right, or exclude a warned row that should be left out. Next: review the column map and load (tab 3)." />
     @if (Session.CanEdit)
@@ -129,7 +129,7 @@ else if (set is not null)
     }
     @ChecksContent
     </MudTabPanel>
-    <MudTabPanel Text="3. Column map and load" TabContent="@TabHead(3, Icons.Material.Outlined.TableChart, "Column map and load", MapBadge?.ToString(), true)">
+    <MudTabPanel Text="3. Column map and load" TabContent="@RtTabs.Head(3, Icons.Material.Outlined.TableChart, "Column map and load", MapBadge?.ToString(), true)">
     <SectionHeader Title="3. Column map and load" Class="cfg-first"
                    Caption="Before loading, confirm where every loaded column of the file goes. In the file: the heading as found. Load: whether it goes into the store. Stored as: the store field it was matched to; tick the box to agree, or choose a closer field from the list, then tick. If none fits, choose ADD this FIELD (the last in the list), check the suggested name and tick it. To start a column again, untick Load and tick it again.">
         <Actions><MudSwitch T="bool" @bind-Value="showSystem" Color="Color.Primary" Label="Show the harvester's own columns" Size="Size.Small" /></Actions>
@@ -170,7 +170,7 @@ else if (set is not null)
                             else if (!m.Load) { <span class="ace-muted">Not loaded</span> }
                             else
                             {
-                                <div class="cfg-storeas @(m.Confirmed ? "cfg-storeas-ok" : "cfg-storeas-todo")">
+                                <div class="rt-confirm @(m.Confirmed ? "rt-confirm-ok" : "rt-confirm-todo")">
                                     <div class="d-flex align-center gap-1">
                                         <MudCheckBox T="bool" Value="@(m.Confirmed && !m.Adding)" ValueChanged="@(v => Confirm(m, v))" Color="Color.Success" Size="Size.Small" Dense="true"
                                                      Disabled="@(!edit || !CanTick(m))" title="Tick to agree with the match" />
@@ -283,7 +283,7 @@ else if (set is not null)
         </MudAlert>
     }
     </MudTabPanel>
-    <MudTabPanel Text="4. File summary" TabContent="@TabHead(4, Icons.Material.Outlined.Storage, "File summary", null, false)">
+    <MudTabPanel Text="4. File summary" TabContent="@RtTabs.Head(4, Icons.Material.Outlined.Storage, "File summary", null, false)">
     @* the whole data set as it is now: every file in it together (the checks run across all of them) *@
     <SectionHeader Title="4. File summary" Class="cfg-first">
         What is in data set <strong>@set.ReportType</strong> now, every file together; download the loaded data to check it by hand.
@@ -312,7 +312,7 @@ else if (set is not null)
     </div>
 
     </MudTabPanel>
-    <MudTabPanel Text="5. Processed data" TabContent="@TabHead(5, Icons.Material.Outlined.Calculate, "Processed data", processed?.Stale == true ? "!" : null, true)">
+    <MudTabPanel Text="5. Processed data" TabContent="@RtTabs.Head(5, Icons.Material.Outlined.Calculate, "Processed data", processed?.Stale == true ? "!" : null, true)">
     <SectionHeader Title="5. Processed data" Class="cfg-first"
                    Caption="The loaded data with the workbook's calculations worked out on every row: the fields under the playbook's names, then term, term taken, delinquent days, when paid, overdue days, aged debt and the other bands, then the file's other columns. This is the file to download for the analysis." />
     <MudAlert Severity="Severity.Normal" Dense="true" Variant="Variant.Outlined" Icon="@Icons.Material.Outlined.Event" Class="mb-3">
@@ -527,20 +527,6 @@ else if (set is not null)
     /// <summary>The tabs, in the order of the flow (Rab, 27 Nov 2026): 1. Files, 2. Checks and rows, 3. Column map and load (the decisions
     /// on columns that are not workbook fields come before the load), 4. File summary, 5. Processed data.</summary>
     private int tab;
-
-    /// <summary>A tab's head, the same on every tab: the step number, its icon and (when there is one) its count on the first line,
-    /// the name below (it wraps to fit the tab). A count to act on (warn) is orange, a plain count green.</summary>
-    private static RenderFragment TabHead(int step, string icon, string name, string? count, bool warn) => __builder =>
-    {
-        <div class="cfg-tab-head">
-            <div class="cfg-tab-top">
-                <span class="cfg-tab-step">@step</span>
-                <MudIcon Icon="@icon" Size="Size.Small" />
-                @if (!string.IsNullOrEmpty(count) && count != "0") { <span class="cfg-tab-count @(warn ? "cfg-tab-count-warn" : "")">@count</span> }
-            </div>
-            <div class="cfg-tab-name">@name</div>
-        </div>
-    };
 
     private const int ChecksTab = 1, MapTab = 2, DataSetTab = 3, ProcessedTab = 4;
 

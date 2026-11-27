@@ -1,0 +1,51 @@
+/* rtisan-ux.css: the look every Rtisan portal shares (CFGC, Athena-CE, QwikWins), loaded before each portal's own app.css.
+   Agreed with Rab, 27 Nov 2026, on the CFGC data import; the default for every component of its kind. */
+
+/* ---------------------------------------------------------------- tables (every MudTable, MudSimpleTable, MudDataGrid)
+   A table taller than the window scrolls inside its own box (at most 70% of the window), so its sideways scroll bar is in
+   view; a table wider than its box also gets a sideways scroll bar at the top (rtisan-ux.js), kept in step with the one
+   at the bottom; the headings stay at the top while it scrolls. Columns that stay in view while it scrolls sideways
+   (e.g. # and the name) need a solid background and a z-index above the cells that scroll under them. */
+.mud-table-container { max-height: 70vh; overflow: auto; }
+.mud-table-container thead th { position: sticky; top: 0; z-index: 4; background: var(--mud-palette-surface, #fff); }
+.rt-topscroll { overflow-x: auto; overflow-y: hidden; height: 14px; }
+.rt-topscroll > div { height: 1px; }
+.rt-scroll-x { overflow-x: auto; }
+
+/* ---------------------------------------------------------------- tabs (every horizontal MudTabs)
+   They stand out from the text around them: each a light tab in the portal colour, the selected one dark (the portal
+   colour, white text), on a line of the portal colour that joins it to its content. The tabs share the width, each at
+   least 128px and two lines deep (icon above the name, which wraps, centred), so the text always fits. */
+.mud-tabs:not(.mud-tabs-vertical) .mud-tabs-tabbar { background: transparent; border-bottom: 3px solid var(--mud-palette-primary); }
+.mud-tabs:not(.mud-tabs-vertical) .mud-tabs-tabbar-inner { gap: 4px; }
+.mud-tabs:not(.mud-tabs-vertical) .mud-tabs-tabbar-wrapper { width: 100%; }
+.mud-tabs:not(.mud-tabs-vertical) .mud-tab {
+    background: color-mix(in srgb, var(--mud-palette-primary) 12%, var(--mud-palette-surface, #fff));
+    color: var(--mud-palette-primary-darken, var(--mud-palette-primary)); border-radius: 8px 8px 0 0; font-weight: 600; opacity: 1;
+    flex: 1 1 0; width: auto; min-width: 128px; min-height: 64px; flex-direction: column; gap: 2px; position: relative;
+    padding: 8px 10px; white-space: normal; line-height: 1.2; font-size: .8rem; text-align: center; }
+.mud-tabs:not(.mud-tabs-vertical) .mud-tab:hover { background: color-mix(in srgb, var(--mud-palette-primary) 24%, var(--mud-palette-surface, #fff)); }
+.mud-tabs:not(.mud-tabs-vertical) .mud-tab.mud-tab-active { background: var(--mud-palette-primary); color: var(--mud-palette-primary-text, #fff); }
+.mud-tabs:not(.mud-tabs-vertical) .mud-tab .mud-icon-root { color: inherit; }
+.mud-tabs:not(.mud-tabs-vertical) .mud-tab .mud-tab-icon-text { margin: 0; }
+.mud-tabs:not(.mud-tabs-vertical) .mud-tab-slider { display: none; }
+.mud-tabs:not(.mud-tabs-vertical) .mud-tab .mud-badge-root { display: inline-block; }
+
+/* a step tab's head (RtTabs.Head): the step number and its icon the same size, centred, the name below (wrapping to fit), and
+   a count in the tab's top right corner: a white circle, green for a count, orange for something to do */
+.rt-tab-head { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
+.rt-tab-top { display: flex; align-items: center; justify-content: center; gap: 6px; height: 22px; }
+.rt-tab-top .mud-icon-root { width: 20px; height: 20px; font-size: 20px; }
+.rt-tab-step { font-size: 20px; font-weight: 700; line-height: 20px; height: 20px; }
+.rt-tab-count { position: absolute; top: 5px; right: 5px; display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px;
+                padding: 0 5px; border-radius: 11px; background: #fff; color: var(--mud-palette-primary-darken, var(--mud-palette-primary));
+                border: 2px solid currentColor; font-size: .72rem; font-weight: 700; line-height: 1; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.rt-tab-count.rt-tab-count-warn { color: var(--mud-palette-warning-darken, #b26a00); }
+.rt-tab-name { font-size: .74rem; line-height: 1.2; min-height: 2.4em; display: flex; align-items: center; justify-content: center;
+               text-align: center; white-space: normal; overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- confirming a choice (e.g. the column map's Stored as)
+   an orange edge until it is confirmed (ticked), green once it is */
+.rt-confirm { border-left: 3px solid transparent; padding-left: 6px; }
+.rt-confirm-todo { border-left-color: var(--mud-palette-warning); }
+.rt-confirm-ok { border-left-color: var(--mud-palette-success); }

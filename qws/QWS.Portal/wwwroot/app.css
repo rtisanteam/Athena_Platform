@@ -64,7 +64,6 @@ html, body {
 .ace-row-link { cursor: pointer; }
 .ace-search { max-width: 280px; }
 .ace-search-wide { max-width: 520px; }
-.ace-tabs .mud-tabs-tabbar { border-bottom: 1px solid var(--ace-line); }
 .ace-price { font-weight: 600; color: var(--ace-navy); font-size: .85rem; }
 .ace-store-card { height: 100%; }
 .ace-listing { white-space: pre-line; line-height: 1.6; }

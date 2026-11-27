@@ -1,0 +1,16 @@
+@* RtTabs: the head of a step tab, the same in every portal (rtisan-ux.css): the step number and its icon on the first line,
+   the name below (it wraps to fit the tab), and a count in the tab's top right corner (orange when it is something to do).
+   Use: <MudTabPanel TabContent="@RtTabs.Head(3, Icons.Material.Outlined.TableChart, "Column map and load", count, true)"> *@
+@code {
+    public static RenderFragment Head(int? step, string icon, string name, string? count = null, bool warn = false) => __builder =>
+    {
+        <div class="rt-tab-head">
+            <div class="rt-tab-top">
+                @if (step is not null) { <span class="rt-tab-step">@step</span> }
+                <MudIcon Icon="@icon" Size="Size.Small" />
+                @if (!string.IsNullOrEmpty(count) && count != "0") { <span class="rt-tab-count @(warn ? "rt-tab-count-warn" : "")">@count</span> }
+            </div>
+            <div class="rt-tab-name">@name</div>
+        </div>
+    };
+}
