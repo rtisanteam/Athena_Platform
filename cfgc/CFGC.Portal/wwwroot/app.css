@@ -269,6 +269,11 @@ html, body {
 @media (max-width: 1100px) { .cfg-grid-split { grid-template-columns: 1fr; } .cfg-grid-editor { position: static; max-height: none; } }
 .ace-split > *, .cfg-grid-split > * { min-width: 0; }
 .cfg-scroll-x { overflow-x: auto; }
+/* 27 Nov 2026: a table taller than the screen scrolls inside itself (at most 75% of the window), so its sideways scroll bar is
+   always in view, and its headings stay at the top while it scrolls */
+.mud-table-container { max-height: 75vh; overflow: auto; }
+.mud-table-container thead th { position: sticky; top: 0; z-index: 4; background: var(--mud-palette-surface, #fff); }
+.cfg-map thead th.cfg-map-no, .cfg-map thead th.cfg-map-file { z-index: 5; }
 
 /* 6.11.11.005: playbook grids (spreadsheet style) */
 .cfg-sheet .mud-table-cell { white-space: nowrap; font-size: .82rem; padding: 4px 10px; vertical-align: top; }
@@ -363,10 +368,10 @@ html, body {
                 text-align: center; white-space: normal; overflow-wrap: anywhere; }
 .cfg-warn-text { color: var(--mud-palette-warning-darken, #b26a00); }
 .cfg-map th { white-space: nowrap; }
-.cfg-map .cfg-map-no, .cfg-map .cfg-map-file { position: sticky; z-index: 1; background: var(--mud-palette-surface, #fff); }
+.cfg-map .cfg-map-no, .cfg-map .cfg-map-file { position: sticky; z-index: 3; background: var(--mud-palette-surface, #fff); }
 .cfg-map .cfg-map-no { left: 0; }
 .cfg-map .cfg-map-file { left: 44px; box-shadow: inset -1px 0 0 var(--mud-palette-table-lines, #e0e0e0); }
-.cfg-map tr.cfg-changed .cfg-map-no, .cfg-map tr.cfg-changed .cfg-map-file { background: var(--mud-palette-warning-hover, #fff8e1); }
+.cfg-map tr.cfg-changed .cfg-map-no, .cfg-map tr.cfg-changed .cfg-map-file { background: linear-gradient(var(--mud-palette-warning-hover, #fff8e1), var(--mud-palette-warning-hover, #fff8e1)), var(--mud-palette-surface, #fff); }
 .cfg-map .cfg-map-file div { overflow-wrap: anywhere; }
 .cfg-map .mud-input-control { margin-top: 0; }
 tr.cfg-changed td { background: var(--mud-palette-warning-hover, #fff8e1); }
