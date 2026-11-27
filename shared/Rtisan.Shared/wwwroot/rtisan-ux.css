@@ -29,7 +29,15 @@
 .mud-tabs:not(.mud-tabs-vertical) .mud-tab .mud-icon-root { color: inherit; }
 .mud-tabs:not(.mud-tabs-vertical) .mud-tab .mud-tab-icon-text { margin: 0; }
 .mud-tabs:not(.mud-tabs-vertical) .mud-tab-slider { display: none; }
-.mud-tabs:not(.mud-tabs-vertical) .mud-tab .mud-badge-root { display: inline-block; }
+/* a tab's own count (MudTabPanel BadgeData) goes in the tab's top right corner like the step tabs' count, never over the name */
+.mud-tabs:not(.mud-tabs-vertical) .mud-tab .mud-badge-root { display: contents; }
+.mud-tabs:not(.mud-tabs-vertical) .mud-tab .mud-badge-root .mud-badge-wrapper { position: static; width: 0; height: 0; }
+.mud-tabs:not(.mud-tabs-vertical) .mud-tab .mud-badge.mud-badge {
+    position: absolute; inset: 5px 5px auto auto; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; transform: none;
+    background: #fff; color: var(--mud-palette-primary-darken, var(--mud-palette-primary)); border: 2px solid currentColor;
+    font-size: .72rem; font-weight: 700; line-height: 1; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.mud-tabs:not(.mud-tabs-vertical) .mud-tab .mud-badge[class*="warning"], .mud-tabs:not(.mud-tabs-vertical) .mud-tab .mud-badge[class*="error"] {
+    color: var(--mud-palette-warning-darken, #b26a00); }
 
 /* a step tab's head (RtTabs.Head): the step number and its icon the same size, centred, the name below (wrapping to fit), and
    a count in the tab's top right corner: a white circle, green for a count, orange for something to do */
