@@ -323,6 +323,17 @@ html, body {
 /* 27 Nov 2026: the column map keeps its columns readable and scrolls sideways (it was squeezed to the panel's width);
    # and "In the file" stay in view while it scrolls */
 .cfg-map table { min-width: 1450px; table-layout: fixed; }
+/* 27 Nov 2026: the data panel's tabs stand out from the text around them - each a light tab in the portal colour, the
+   selected one dark (the portal colour, white text), on a line of the portal colour that joins it to its content */
+.cfg-data-tabs .mud-tabs-tabbar { background: transparent; border-bottom: 3px solid var(--mud-palette-primary); }
+.cfg-data-tabs .mud-tabs-tabbar-inner { gap: 4px; }
+.cfg-data-tabs .mud-tab { background: color-mix(in srgb, var(--mud-palette-primary) 12%, var(--mud-palette-surface, #fff));
+                          color: var(--mud-palette-primary-darken, var(--mud-palette-primary)); border-radius: 8px 8px 0 0; font-weight: 600;
+                          opacity: 1; min-height: 44px; }
+.cfg-data-tabs .mud-tab:hover { background: color-mix(in srgb, var(--mud-palette-primary) 24%, var(--mud-palette-surface, #fff)); }
+.cfg-data-tabs .mud-tab.mud-tab-active { background: var(--mud-palette-primary); color: var(--mud-palette-primary-text, #fff); }
+.cfg-data-tabs .mud-tab .mud-icon-root { color: inherit; }
+.cfg-data-tabs .mud-tab-slider { display: none; }
 .cfg-warn-text { color: var(--mud-palette-warning-darken, #b26a00); }
 .cfg-map th { white-space: nowrap; }
 .cfg-map .cfg-map-no, .cfg-map .cfg-map-file { position: sticky; z-index: 1; background: var(--mud-palette-surface, #fff); }
