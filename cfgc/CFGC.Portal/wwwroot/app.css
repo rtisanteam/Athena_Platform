@@ -269,9 +269,12 @@ html, body {
 @media (max-width: 1100px) { .cfg-grid-split { grid-template-columns: 1fr; } .cfg-grid-editor { position: static; max-height: none; } }
 .ace-split > *, .cfg-grid-split > * { min-width: 0; }
 .cfg-scroll-x { overflow-x: auto; }
-/* 27 Nov 2026: a table taller than the screen scrolls inside itself (at most 75% of the window), so its sideways scroll bar is
+/* 27 Nov 2026: a table taller than the screen scrolls inside itself (at most 70% of the window), so its sideways scroll bar is
    always in view, and its headings stay at the top while it scrolls */
-.mud-table-container { max-height: 75vh; overflow: auto; }
+.mud-table-container { max-height: 70vh; overflow: auto; }
+/* the second sideways scroll bar, at the top of a table wider than its box (js/table-topscroll.js) */
+.cfg-topscroll { overflow-x: auto; overflow-y: hidden; height: 14px; }
+.cfg-topscroll > div { height: 1px; }
 .mud-table-container thead th { position: sticky; top: 0; z-index: 4; background: var(--mud-palette-surface, #fff); }
 .cfg-map thead th.cfg-map-no, .cfg-map thead th.cfg-map-file { z-index: 5; }
 
