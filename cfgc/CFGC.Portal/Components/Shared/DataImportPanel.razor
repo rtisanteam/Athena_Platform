@@ -173,13 +173,13 @@ else if (set is not null)
                                 <div class="cfg-storeas @(m.Confirmed ? "cfg-storeas-ok" : "cfg-storeas-todo")">
                                     <div class="d-flex align-center gap-1">
                                         <MudCheckBox T="bool" Value="@(m.Confirmed && !m.Adding)" ValueChanged="@(v => Confirm(m, v))" Color="Color.Success" Size="Size.Small" Dense="true"
-                                                     Disabled="@(!edit || m.Adding || field is null)" title="Tick to agree with the match" />
-                                        <MudSelect T="string" Value="@(m.Adding ? AddOption : field is null ? null : StoreName(field.Name))" ValueChanged="@(v => Choose(m, v))"
+                                                     Disabled="@(!edit || !CanTick(m))" title="Tick to agree with the match" />
+                                        <MudSelect T="string" Value="@ChosenTitle(m)" ValueChanged="@(v => Choose(m, v))"
                                                    Label="Matched to store field" Placeholder="Choose a store field" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
                                                    Disabled="@(!edit || m.Adding)" MaxHeight="360" Class="flex-grow-1">
                                             @foreach (var c in Choosable(m))
                                             {
-                                                <MudSelectItem T="string" Value="@c.Title">@c.Title<span class="ace-muted" style="font-size:12px"> · @c.Field.Name@(c.Field.IsMandatory ? " (must have)" : "")</span></MudSelectItem>
+                                                <MudSelectItem T="string" Value="@c.Title">@c.Title<span class="ace-muted" style="font-size:12px"> · @(c.Field is null ? "in the store" : c.Field.Name + (c.Field.IsMandatory ? " (must have)" : ""))</span></MudSelectItem>
                                             }
                                             <MudSelectItem T="string" Value="@AddOption"><strong>ADD this FIELD</strong></MudSelectItem>
                                         </MudSelect>
@@ -480,8 +480,8 @@ else if (set is not null)
         workbookFields = await Uploader.WorkbookFieldsAsync(Scope);
         original = await Db.QueryAsync<ColumnMapRow>("select * from {S}.Portal_Data_ColumnMap where ReportType = @rt order by SourceColumnNumber", new { rt });
         // as saved: confirmed when it was; a confirmed column that is not a workbook field was added to the store as a new field
-        foreach (var m in original) { m.Confirmed = m.Load && m.MapConfirmed is not null; m.Adding = m.Confirmed && FieldOf(m) is null; }
-        map = original.Select(m => m.Copy()).ToList();
+        foreach (var m in original) { m.Confirmed = m.Load && m.MapConfirmed is not null; m.Adding = false; }
+        Undo();
     }
 
     private bool Changed(ColumnMapRow m) => original.FirstOrDefault(x => x.DataKey == m.DataKey) is { } o && (Structural(o, m) || o.Confirmed != m.Confirmed);
@@ -504,7 +504,7 @@ else if (set is not null)
         await Changed_.InvokeAsync();
     }
 
-    private void Undo() => map = original.Select(m => m.Copy()).ToList();
+    private void Undo() { map = original.Select(m => m.Copy()).ToList(); TickMatches(map); }
 
     private async Task RunAsync(string text, Func<Task<string>> work)
     {
@@ -570,19 +570,43 @@ else if (set is not null)
     /// <summary>A workbook field's store field name: Supply date -> SupplyDate.</summary>
     private static string StoreName(string field) => CFGC.Portal.Services.DataFileReader.TitleOf(field);
 
-    /// <summary>A column's list: the workbook fields no other loaded column provides (and its own), sorted by store field name.</summary>
-    private List<(string Title, WorkbookFieldRow Field)> Choosable(ColumnMapRow m)
+    /// <summary>The column's own field in the store that is not a workbook field (e.g. BusinessType), as saved: it is in its list too.</summary>
+    private string? OwnStoreField(ColumnMapRow m) =>
+        original.FirstOrDefault(x => x.DataKey == m.DataKey) is { } o && !string.IsNullOrWhiteSpace(o.DesiredTitle)
+        && workbookFields.All(f => CFGC.Portal.Services.DataUploader.MatchName(f.Name) != CFGC.Portal.Services.DataUploader.MatchName(o.DesiredTitle))
+        && System.Text.RegularExpressions.Regex.IsMatch(o.DesiredTitle, "^[A-Za-z][A-Za-z0-9_]*$") ? o.DesiredTitle : null;
+
+    /// <summary>What the column's list shows as chosen: ADD this FIELD, its workbook field (under the name it is stored as), or its own store field.</summary>
+    private string? ChosenTitle(ColumnMapRow m) =>
+        m.Adding ? AddOption : FieldOf(m) is not null ? m.DesiredTitle : OwnStoreField(m) is { } s && s == m.DesiredTitle ? s : null;
+
+    /// <summary>A column's list: its own store field, and the workbook fields no other loaded column provides (and its own), sorted
+    /// by store field name. Field is null for its own store field that is not a workbook field.</summary>
+    private List<(string Title, WorkbookFieldRow? Field)> Choosable(ColumnMapRow m)
     {
         var own = FieldOf(m);
-        return workbookFields.Where(f => f == own || !map.Any(x => x != m && FieldOf(x) == f))
-                             .Select(f => (StoreName(f.Name), f)).OrderBy(x => x.Item1, StringComparer.OrdinalIgnoreCase).ToList();
+        var list = workbookFields.Where(f => f == own || !map.Any(x => x != m && FieldOf(x) == f))
+                                 .Select(f => (Title: f == own ? m.DesiredTitle ?? StoreName(f.Name) : StoreName(f.Name), Field: (WorkbookFieldRow?)f)).ToList();
+        if (OwnStoreField(m) is { } s && !list.Any(x => string.Equals(x.Title, s, StringComparison.OrdinalIgnoreCase))) list.Add((s, null));
+        return list.OrderBy(x => x.Title, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    /// <summary>Load ticked or unticked: the column starts again, back to its match as saved, not confirmed.</summary>
+    /// <summary>The match can be ticked: a workbook field, or the column's own store field.</summary>
+    private bool CanTick(ColumnMapRow m) => !m.Adding && ChosenTitle(m) is not null;
+
+    /// <summary>A column matched to a workbook field starts ticked (save to confirm it); anything else is ticked by the person.</summary>
+    private void TickMatches(IEnumerable<ColumnMapRow> rows)
+    {
+        if (!Session.CanEdit) return;
+        foreach (var m in rows.Where(m => !m.IsSystem && m.Load && !m.Confirmed && FieldOf(m) is not null)) m.Confirmed = true;
+    }
+
+    /// <summary>Load ticked or unticked: the column starts again, back to its match as saved (ticked when it is a workbook field).</summary>
     private void LoadChanged(ColumnMapRow m, bool load)
     {
         m.Load = load; m.Confirmed = false; m.Adding = false;
         if (original.FirstOrDefault(x => x.DataKey == m.DataKey) is { } o) m.DesiredTitle = o.DesiredTitle;
+        TickMatches([m]);
     }
 
     /// <summary>A store field chosen from the list (to be ticked to agree), or ADD this FIELD: a new field under a suggested name.</summary>
@@ -606,12 +630,8 @@ else if (set is not null)
 
     private void Rename(ColumnMapRow m, string? name) { m.DesiredTitle = name?.Trim(); m.Confirmed = false; }
 
-    /// <summary>The tick: agrees with the match (stored under the field's own name, e.g. InvoiceDate) or with the new field's name.</summary>
-    private void Confirm(ColumnMapRow m, bool ok)
-    {
-        if (ok && !m.Adding && FieldOf(m) is { } f) m.DesiredTitle = StoreName(f.Name);
-        m.Confirmed = ok && (m.Adding ? NameProblem(m) is null : FieldOf(m) is not null);
-    }
+    /// <summary>The tick: agrees with the match (the store field chosen) or with the new field's name.</summary>
+    private void Confirm(ColumnMapRow m, bool ok) => m.Confirmed = ok && (m.Adding ? NameProblem(m) is null : CanTick(m));
 
     /// <summary>What is wrong with a new field's name, if anything: letters and digits, starting with a letter, used by no other column.</summary>
     private string? NameProblem(ColumnMapRow m)
