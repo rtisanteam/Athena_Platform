@@ -1,9 +1,11 @@
 @* The workbook's client data in the Data Harvester, step by step (CFG.Data_Upload):
      1. the files uploaded (on the transaction file question) and what each imported
-     2. the column map: which columns are loaded, and as what; saving it checks the data again with the store rebuilt
-     3. the checks: run them again after a change (the results and rows are below, where rows can be accepted or excluded)
-     4. the load: the store is refilled from every file imported, so this file is merged with the others
-     5. the processing (ticked by default, or Process again): the workbook's calculations on the store, into the processed data *@
+     2. the checks: run them (the results and rows, where rows can be included or excluded)
+     3. the column map and load: which columns are loaded, as what, and which workbook field each provides; columns that are not
+        workbook fields are decided on before the load; saving the map checks again; the load refills the store from every file,
+        and (ticked by default) processes it
+     4. the file summary: the data set now, and the cleaned store download
+     5. the processed data: the workbook's calculations on the store (Process again), downloaded one file at a time *@
 @inherits AcePage
 @inject CFGC.Portal.Services.DataUploader Uploader
 @inject IDialogService DialogService
@@ -26,7 +28,7 @@ else if (set is not null)
     <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-3" @bind-ActivePanelIndex="tab" Class="cfg-data-tabs">
     <MudTabPanel Text="1. Files" BadgeData="@(files.Count(f => f.UploadStatus is not ("Superseded" or "Rejected")))" Icon="@Icons.Material.Outlined.Description">
 
-    <SectionHeader Title="1. Files" Class="cfg-first" Caption="The files imported into this data set, and where each is in the flow. Select one to see its details and history (tab 3 then shows only its checks and rows); select it again for all files. Next: check the column map (tab 2).">
+    <SectionHeader Title="1. Files" Class="cfg-first" Caption="The files imported into this data set, and where each is in the flow. Select one to see its details and history (tab 2 then shows only its checks and rows); select it again for all files. Next: the checks (tab 2).">
         <Actions>
             @if (files.Any(f => f.UploadStatus is "Superseded" or "Rejected"))
             {
@@ -104,9 +106,32 @@ else if (set is not null)
     }
 
     </MudTabPanel>
-    <MudTabPanel Text="2. Column map" BadgeData="@(map.Any(Changed) ? map.Count(Changed) : null)" BadgeColor="Color.Warning" Icon="@Icons.Material.Outlined.TableChart">
-    <SectionHeader Title="2. Column map" Class="cfg-first"
-                   Caption="Make sure every column of the file is mapped correctly: whether it is loaded into the data store, under what name, type and length, and whether it identifies a duplicate. The checks use these names (e.g. Invoice_Date, Due_Date). Saving a change runs the checks again. Next: the checks (tab 3).">
+    <MudTabPanel Text="2. Checks and rows" Icon="@Icons.Material.Outlined.FactCheck">
+    <SectionHeader Title="2. Checks and rows" Class="cfg-first"
+                   Caption="Run the checks on the imported data. Look at what they found: include a rejected row that is right, or exclude a warned row that should be left out. Next: review the column map and load (tab 3)." />
+    @if (Session.CanEdit)
+    {
+        var toCheck = files.Any(f => f.UploadStatus == "Imported");
+        <div class="d-flex gap-2 align-center flex-wrap mb-3">
+            <MudButton Variant="@(toCheck ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" StartIcon="@Icons.Material.Filled.FactCheck"
+                       Disabled="@(busy || files.Count == 0)" OnClick="CheckAsync">Run the checks</MudButton>
+            @if (!toCheck && files.Any(f => f.UploadStatus == "Checked"))
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" EndIcon="@Icons.Material.Filled.ArrowForward" Disabled="busy" OnClick="@(() => tab = MapTab)">
+                    Next: the column map and load</MudButton>
+            }
+            <span class="ace-muted">
+                @(toCheck ? "A file has been imported since the last check: run the checks first."
+                  : files.Any(f => f.UploadStatus == "Checked") ? "Checked: decide on any flagged rows below, then review the column map and load on tab 3."
+                  : "Everything checked is loaded. Upload the next file on the question above.")
+            </span>
+        </div>
+    }
+    @ChecksContent
+    </MudTabPanel>
+    <MudTabPanel Text="3. Column map and load" BadgeData="@MapBadge" BadgeColor="Color.Warning" Icon="@Icons.Material.Outlined.TableChart">
+    <SectionHeader Title="3. Column map and load" Class="cfg-first"
+                   Caption="Before loading, make sure every column of the file is mapped correctly: whether it is loaded, under what name, type and length, and whether it identifies a duplicate. The Workbook field column shows which of the workbook's fields each column provides (found by its Stored as name; spaces, _ and capitals ignored). Decide what to do with every column that is not a workbook field, then load.">
         <Actions><MudSwitch T="bool" @bind-Value="showSystem" Color="Color.Primary" Label="Show the harvester's own columns" Size="Size.Small" /></Actions>
     </SectionHeader>
     @if (Session.CanEdit && map.Any(Changed))
@@ -116,15 +141,17 @@ else if (set is not null)
                 Save the map and check (@map.Count(Changed))
             </MudButton>
             <MudButton Variant="Variant.Text" Disabled="busy" OnClick="Undo">Undo changes</MudButton>
+            <span class="ace-muted">Saving runs the checks again (their results are on tab 2).</span>
         </div>
     }
     <div class="cfg-scroll-x mb-2">
         <MudSimpleTable Dense="true" Bordered="true" Hover="true" Class="cfg-map">
-            <thead><tr><th class="cfg-map-no" style="width:44px">#</th><th class="cfg-map-file" style="width:260px">In the file</th><th style="width:60px">Load</th><th style="width:260px">Stored as</th><th style="width:130px">Type</th><th style="width:90px">Length</th><th style="width:130px">Duplicate key</th><th style="width:130px">Load if empty</th><th style="width:130px">Auto-detect</th></tr></thead>
+            <thead><tr><th class="cfg-map-no" style="width:44px">#</th><th class="cfg-map-file" style="width:260px">In the file</th><th style="width:60px">Load</th><th style="width:240px">Stored as</th><th style="width:230px">Workbook field</th><th style="width:130px">Type</th><th style="width:90px">Length</th><th style="width:130px">Duplicate key</th><th style="width:130px">Load if empty</th><th style="width:130px">Auto-detect</th></tr></thead>
             <tbody>
                 @foreach (var m in map.Where(m => showSystem || !m.IsSystem).OrderBy(m => m.IsSystem).ThenBy(m => m.SourceColumnNumber))
                 {
                     var edit = Session.CanEdit && !m.IsSystem && !busy;
+                    var field = FieldOf(m);
                     <tr class="@(Changed(m) ? "cfg-changed" : "")">
                         <td class="ace-muted cfg-map-no">@m.SourceColumnNumber</td>
                         <td class="cfg-map-file">
@@ -134,6 +161,23 @@ else if (set is not null)
                         </td>
                         <td><MudCheckBox T="bool" @bind-Value="m.Load" Dense="true" Size="Size.Small" Disabled="!edit" /></td>
                         <td><MudTextField T="string" @bind-Value="m.DesiredTitle" Margin="Margin.Dense" Variant="Variant.Text" ReadOnly="!edit" Immediate="true" /></td>
+                        <td>
+                            @if (m.IsSystem) { <span class="ace-muted">—</span> }
+                            else if (!m.Load) { <span class="ace-muted">Not loaded</span> }
+                            else if (field is not null)
+                            {
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Success" Icon="@Icons.Material.Filled.Check">@field.Name</MudChip>
+                            }
+                            else if (edit)
+                            {
+                                @* choosing a field renames the column to it, so it is found (save the map to apply) *@
+                                <MudSelect T="string" Value="@((string?)null)" ValueChanged="@(v => UseAsField(m, v))" Dense="true" Margin="Margin.Dense"
+                                           Placeholder="Not a workbook field" Clearable="false">
+                                    @foreach (var f in MissingFields) { <MudSelectItem T="string" Value="@f.Name">Use as: @f.Name@(f.IsMandatory ? " (must have)" : "")</MudSelectItem> }
+                                </MudSelect>
+                            }
+                            else { <span class="cfg-warn-text">Not a workbook field</span> }
+                        </td>
                         <td>
                             <MudSelect T="string" @bind-Value="m.DesiredType" Dense="true" Margin="Margin.Dense" ReadOnly="!edit">
                                 @foreach (var t in Choice("DHS_Map_DataType").Union(new[] { m.DesiredType ?? "varchar" })) { <MudSelectItem T="string" Value="@t">@t</MudSelectItem> }
@@ -161,23 +205,43 @@ else if (set is not null)
         </MudSimpleTable>
     </div>
 
-    </MudTabPanel>
-    <MudTabPanel Text="3. Checks and rows" Icon="@Icons.Material.Outlined.FactCheck">
-    <SectionHeader Title="3. Checks and rows" Class="cfg-first"
-                   Caption="Run the checks on the imported data. Look at what they found: include a rejected row that is right, or exclude a warned row that should be left out. Then load the checked data into the store. Run the checks again after changing the column map." />
+    @* the decisions before the load: the workbook's fields not in the file, and the file's columns that are not workbook fields *@
     @if (Session.CanEdit)
     {
+        var missing = MissingFields;
+        var extra = ExtraColumns;
         var toCheck = files.Any(f => f.UploadStatus == "Imported");
-        <div class="d-flex gap-2 align-center flex-wrap mb-3">
-            <MudButton Variant="@(toCheck ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" StartIcon="@Icons.Material.Filled.FactCheck"
-                       Disabled="@(busy || files.Count == 0)" OnClick="CheckAsync">Run the checks</MudButton>
-            <MudButton Variant="@(!toCheck && files.Any(f => f.UploadStatus == "Checked") ? Variant.Filled : Variant.Outlined)" Color="Color.Success" StartIcon="@Icons.Material.Filled.Storage"
-                       Disabled="@(busy || files.Count == 0 || toCheck)" OnClick="LoadStoreAsync">Load</MudButton>
+        <SubHeader Title="Before you load" Caption="What the workbook asks for and what this file has. Decide on anything listed here, then load." />
+        @if (missing.Count > 0)
+        {
+            <MudAlert Severity="@(missing.Any(f => f.IsMandatory) ? Severity.Warning : Severity.Info)" Dense="true" Class="mb-2">
+                <strong>Workbook fields not in this file</strong> (they will be empty in the processed data): @string.Join(", ", missing.Select(f => f.Name + (f.IsMandatory ? " (must have)" : ""))).
+                If the file has one under another name, choose it in the <em>Workbook field</em> column of that column, and save the map.
+            </MudAlert>
+        }
+        @if (extra.Count > 0)
+        {
+            <MudAlert Severity="@(keepExtras ? Severity.Success : Severity.Warning)" Dense="true" Class="mb-2">
+                <div><strong>@extra.Count column(s) are not workbook fields:</strong> @string.Join(", ", extra.Select(m => m.DesiredTitle)).</div>
+                <div>For each one: choose the workbook field it provides, untick <em>Load</em> to leave it out, or keep it as an extra column (loaded as it is, and kept at the end of the processed data).</div>
+                <MudCheckBox T="bool" @bind-Value="keepExtras" Color="Color.Primary" Size="Size.Small" Dense="true" Disabled="busy"
+                             Label="@($"Keep the {extra.Count} other column(s) as extra columns")" />
+            </MudAlert>
+        }
+        @if (missing.Count == 0 && extra.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mb-2">Every column of the file is a workbook field, and every workbook field is in the file.</MudText>
+        }
+        var blocked = toCheck ? "Run the checks first (tab 2)."
+                    : map.Any(Changed) ? "Save the map (it checks again) or undo the changes first."
+                    : extra.Count > 0 && !keepExtras ? "Decide on the columns that are not workbook fields first."
+                    : null;
+        <div class="d-flex gap-2 align-center flex-wrap mt-3 mb-3">
+            <MudButton Variant="@(blocked is null && files.Any(f => f.UploadStatus == "Checked") ? Variant.Filled : Variant.Outlined)" Color="Color.Success" StartIcon="@Icons.Material.Filled.Storage"
+                       Disabled="@(busy || files.Count == 0 || blocked is not null)" OnClick="LoadStoreAsync">Load</MudButton>
             <MudCheckBox T="bool" @bind-Value="processAfterLoad" Color="Color.Primary" Size="Size.Small" Dense="true" Disabled="busy" Label="Process after loading" />
             <span class="ace-muted">
-                @(toCheck ? "A file has been imported since the last check: run the checks first."
-                  : files.Any(f => f.UploadStatus == "Checked") ? "Checked: decide on any flagged rows below, then load."
-                  : "Everything checked is loaded. Upload the next file on the question above.")
+                @(blocked ?? (files.Any(f => f.UploadStatus == "Checked") ? "Ready to load." : "Everything checked is loaded. Upload the next file on the question above."))
             </span>
         </div>
         @* what "Process after loading" does, so nobody is surprised by the ageing date *@
@@ -196,14 +260,13 @@ else if (set is not null)
             Term taken is left blank for invoices not paid yet.</span>
         </MudAlert>
     }
-    @ChecksContent
     </MudTabPanel>
-    <MudTabPanel Text="4. Data set now" Icon="@Icons.Material.Outlined.Storage">
+    <MudTabPanel Text="4. File summary" Icon="@Icons.Material.Outlined.Storage">
     @* the whole data set as it is now: every file in it together (the checks run across all of them) *@
-    <SectionHeader Title="4. Data set now" Class="cfg-first">
+    <SectionHeader Title="4. File summary" Class="cfg-first">
         What is in data set <strong>@set.ReportType</strong> now, every file together; download the loaded data to check it by hand.
         @if (setSummary.FirstOrDefault()?.ProcessDate is { } checkedAt) { <span> Last checked @checkedAt.ToString("d MMM yyyy HH:mm").</span> }
-        The checks run across all of them (e.g. duplicates, the average); the counts per file are on the Checks and rows tab.
+        The checks run across all of them (e.g. duplicates, the average); the counts per file are on tab 2, Checks and rows.
         @if (files.Any(f => f.UploadStatus == "Imported")) { <strong> A file has been imported since: run the checks for up-to-date counts.</strong> }
     </SectionHeader>
     <div class="cfg-stats">
@@ -222,7 +285,7 @@ else if (set is not null)
                        Target="_blank" Disabled="busy">Download the cleaned data store (CSV)</MudButton>
             <span class="ace-muted">The rows as loaded, before the calculations. The processed data, with the calculations, is on tab 5.</span>
         }
-        else { <span class="ace-muted">Nothing is loaded yet: load on tab 3 first.</span> }
+        else { <span class="ace-muted">Nothing is loaded yet: load on tab 3 (Column map and load) first.</span> }
         @if (lastLoad is not null) { <span class="ace-muted">Last load: <strong>@lastLoad.RowsLoaded?.ToString("N0")</strong> rows, @lastLoad.LoadedDate?.ToString("d MMM HH:mm")</span> }
     </div>
 
@@ -237,7 +300,7 @@ else if (set is not null)
     </MudAlert>
     @if (processed is not { IsProcessed: true })
     {
-        <MudText Typo="Typo.body2" Class="mb-3">Not processed yet. Load with <strong>Process after loading</strong> ticked (tab 3), or process the loaded data now.</MudText>
+        <MudText Typo="Typo.body2" Class="mb-3">Not processed yet. Load with <strong>Process after loading</strong> ticked (tab 3, Column map and load), or process the loaded data now.</MudText>
     }
     else
     {
@@ -394,6 +457,7 @@ else if (set is not null)
         original = await Db.QueryAsync<ColumnMapRow>("select * from {S}.Portal_Data_ColumnMap where ReportType = @rt order by SourceColumnNumber", new { rt });
         map = original.Select(m => m.Copy()).ToList();
         processed = set is null ? null : await Uploader.ProcessStatusAsync(Scope);
+        workbookFields = await Uploader.WorkbookFieldsAsync(Scope);
     }
 
     private bool Changed(ColumnMapRow m)
@@ -433,14 +497,41 @@ else if (set is not null)
         return $"{N("Checked"):N0} rows checked: {N("Rejected"):N0} rejected, {N("Warned"):N0} warned, {N("Passed"):N0} passed.";
     }
 
-    /// <summary>The tabs, in the order of the flow: 1. Files, 2. Column map, 3. Checks and rows (with the load), 4. Data set now.</summary>
+    /// <summary>The tabs, in the order of the flow (Rab, 27 Nov 2026): 1. Files, 2. Checks and rows, 3. Column map and load (the decisions
+    /// on columns that are not workbook fields come before the load), 4. File summary, 5. Processed data.</summary>
     private int tab;
-    private const int ChecksTab = 2, DataSetTab = 3;
+    private const int ChecksTab = 1, MapTab = 2, DataSetTab = 3, ProcessedTab = 4;
+
+    // ------------------------------------------------------------------ the workbook's fields and the column map
+    private List<WorkbookFieldRow> workbookFields = [];
+    private bool keepExtras;                    // the decision: the columns that are not workbook fields are kept as extra columns
+
+    /// <summary>The workbook field a loaded column provides (its Stored as name matches the field's name), if any.</summary>
+    private WorkbookFieldRow? FieldOf(ColumnMapRow m) =>
+        m.IsSystem || !m.Load ? null
+        : workbookFields.FirstOrDefault(f => CFGC.Portal.Services.DataUploader.MatchName(f.Name) == CFGC.Portal.Services.DataUploader.MatchName(m.DesiredTitle));
+
+    /// <summary>The workbook's fields no loaded column provides.</summary>
+    private List<WorkbookFieldRow> MissingFields => workbookFields.Where(f => !map.Any(m => FieldOf(m) == f)).ToList();
+
+    /// <summary>The loaded columns of the file that are not workbook fields: decide on them before the load.</summary>
+    private List<ColumnMapRow> ExtraColumns => workbookFields.Count == 0 ? [] : map.Where(m => !m.IsSystem && m.Load && FieldOf(m) is null).ToList();
+
+    /// <summary>Tab 3's badge: changes to save, or columns still to decide on.</summary>
+    private int? MapBadge => map.Any(Changed) ? map.Count(Changed)
+                           : !keepExtras && files.Any(f => f.UploadStatus == "Checked") && ExtraColumns.Count > 0 ? ExtraColumns.Count : null;
+
+    /// <summary>Use a column as a workbook field: it is stored under the field's name (e.g. Supply date -> SupplyDate), so it is found.</summary>
+    private void UseAsField(ColumnMapRow m, string? fieldName)
+    {
+        if (string.IsNullOrWhiteSpace(fieldName)) return;
+        m.DesiredTitle = string.Concat(fieldName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => char.ToUpperInvariant(w[0]) + w[1..]));
+    }
     /// <summary>The checks and rows (DataPanel), shown as a tab of this panel.</summary>
     [Parameter] public RenderFragment? ChecksContent { get; set; }
 
     private async Task SaveMapAsync() { await RunAsync("Saving the map and checking the data (a few minutes for a large data set)…",
-        async () => "Column map saved. " + Summary(await Uploader.SaveMapAsync(Scope, map.Where(Changed).ToList())) + " Load to refill the store."); tab = ChecksTab; }
+        async () => "Column map saved. " + Summary(await Uploader.SaveMapAsync(Scope, map.Where(Changed).ToList())) + " Load when ready."); tab = MapTab; }
 
     private async Task CheckAsync() { await RunAsync("Checking the data (a few minutes for a large data set)…",
         async () => Summary(await Uploader.CheckAsync(Scope))); tab = ChecksTab; }
@@ -457,10 +548,10 @@ else if (set is not null)
             return done + " " + Processed(await Uploader.ProcessAsync(Scope));
         });
         tab = process ? ProcessedTab : DataSetTab;
+        keepExtras = false;                     // decided again for the next file
     }
 
     // ------------------------------------------------------------------ 5. the processed data
-    private const int ProcessedTab = 4;
     private bool processAfterLoad = true;       // the default: process straight after each load
     private DataProcessRow? processed;
 

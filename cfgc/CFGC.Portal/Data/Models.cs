@@ -459,6 +459,16 @@ public sealed class DataLoadRow
     public DateTime? LoadedDate { get; set; }
 }
 
+/// <summary>A field the workbook's upload asks for (Playbooks_Rules, kind Field): the column map's columns are matched to it by name.</summary>
+public sealed class WorkbookFieldRow
+{
+    public string Name { get; set; } = "";
+    public bool IsMandatory { get; set; }
+    public bool AllowEmpty { get; set; }
+    public string? AnswerDataId { get; set; }
+    public string? DataSetKind { get; set; }
+}
+
 /// <summary>The processed data (CFG.Data_Process STATUS, and what RUN returns): the workbook's calculations on the loaded data.</summary>
 public sealed class DataProcessRow
 {

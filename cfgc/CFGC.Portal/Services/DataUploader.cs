@@ -206,6 +206,28 @@ public sealed class DataUploader(AceDb db, FileStorage files)
     public async Task<DataLoadRow?> LoadAsync(DataScope s) =>
         (await db.ProcAsync<DataLoadRow>("Data_Upload", new { inCmd = "LOAD", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind }, LongSeconds)).FirstOrDefault();
 
+    /// <summary>The fields the workbook asks for in this kind of file, in rule order: those of the kind's upload item, otherwise the
+    /// Transactions item's (as CFG.Data_Process uses them).</summary>
+    public async Task<List<WorkbookFieldRow>> WorkbookFieldsAsync(DataScope s)
+    {
+        var all = await db.QueryAsync<WorkbookFieldRow>("""
+            select r.Name, IsMandatory = cast(isnull(r.IsMandatory, 0) as bit), r.AllowEmpty, AnswerDataId = r.Playbooks_AnswerDataID, d.DataSetKind
+            from   {S}.Playbooks_Rules r
+            join   {S}.Playbooks_AnswerData d on d.Playbooks_AnswerDataID = r.Playbooks_AnswerDataID
+            join   {S}.Portal_Playbooks p on p.PlaybooksID = r.PlaybooksID
+            where  r.PlaybooksID = @p and {S}.KWName(r.RuleKindID) = 'Field' and r.IsIncluded = 1
+            order  by r.RuleOrder, r.ID
+            """, new { p = s.PlaybookId });
+        var item = all.FirstOrDefault(f => f.DataSetKind == s.FileKind)?.AnswerDataId
+                   ?? all.FirstOrDefault(f => f.DataSetKind == "Transactions")?.AnswerDataId
+                   ?? all.FirstOrDefault()?.AnswerDataId;
+        return all.Where(f => f.AnswerDataId == item).ToList();
+    }
+
+    /// <summary>A name as the matching sees it: spaces, _ - . / ? and capitals ignored (as CFG.Data_Process).</summary>
+    public static string MatchName(string? name) =>
+        new string((name ?? "").Where(c => c is not (' ' or '_' or '-' or '.' or '/' or '?')).ToArray()).ToLowerInvariant();
+
     // ------------------------------------------------------------------ 5. process (CFG.Data_Process, sql/cfg/code/40)
     /// <summary>Works out the workbook's calculations on the loaded data, into the processed data (rebuilt every time).</summary>
     public async Task<DataProcessRow?> ProcessAsync(DataScope s) =>

@@ -322,7 +322,8 @@ html, body {
 .cfg-map td { vertical-align: middle; padding-top: 0 !important; padding-bottom: 0 !important; }
 /* 27 Nov 2026: the column map keeps its columns readable and scrolls sideways (it was squeezed to the panel's width);
    # and "In the file" stay in view while it scrolls */
-.cfg-map table { min-width: 1240px; table-layout: fixed; }
+.cfg-map table { min-width: 1450px; table-layout: fixed; }
+.cfg-warn-text { color: var(--mud-palette-warning-darken, #b26a00); }
 .cfg-map th { white-space: nowrap; }
 .cfg-map .cfg-map-no, .cfg-map .cfg-map-file { position: sticky; z-index: 1; background: var(--mud-palette-surface, #fff); }
 .cfg-map .cfg-map-no { left: 0; }
