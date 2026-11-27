@@ -322,7 +322,9 @@ html, body {
 .cfg-map td { vertical-align: middle; padding-top: 0 !important; padding-bottom: 0 !important; }
 /* 27 Nov 2026: the column map keeps its columns readable and scrolls sideways (it was squeezed to the panel's width);
    # and "In the file" stay in view while it scrolls */
-.cfg-map table { min-width: 1450px; table-layout: fixed; }
+.cfg-map table { min-width: 1300px; table-layout: fixed; }
+.cfg-map .cfg-storeas-field input { color: var(--mud-palette-success-darken, #2e7d32); font-weight: 600; }
+.cfg-map .cfg-storeas-add input { color: var(--mud-palette-warning-darken, #b26a00); }
 /* 27 Nov 2026: the data panel's tabs stand out from the text around them - each a light tab in the portal colour, the
    selected one dark (the portal colour, white text), on a line of the portal colour that joins it to its content */
 .cfg-data-tabs .mud-tabs-tabbar { background: transparent; border-bottom: 3px solid var(--mud-palette-primary); }
