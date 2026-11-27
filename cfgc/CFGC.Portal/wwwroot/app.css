@@ -334,6 +334,11 @@ html, body {
 .cfg-data-tabs .mud-tab.mud-tab-active { background: var(--mud-palette-primary); color: var(--mud-palette-primary-text, #fff); }
 .cfg-data-tabs .mud-tab .mud-icon-root { color: inherit; }
 .cfg-data-tabs .mud-tab-slider { display: none; }
+/* the counts on the tabs: white circles, so they show on the light tabs and the dark selected one alike - green for a count,
+   orange for something to do (e.g. column map changes or columns to decide on) */
+.cfg-data-tabs .mud-badge { background-color: #fff !important; color: var(--mud-palette-primary-darken, var(--mud-palette-primary)) !important;
+                            border: 2px solid currentColor; font-weight: 700; padding: 2px 5px; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.cfg-data-tabs .mud-badge.mud-theme-warning { color: var(--mud-palette-warning-darken, #b26a00) !important; }
 .cfg-warn-text { color: var(--mud-palette-warning-darken, #b26a00); }
 .cfg-map th { white-space: nowrap; }
 .cfg-map .cfg-map-no, .cfg-map .cfg-map-file { position: sticky; z-index: 1; background: var(--mud-palette-surface, #fff); }
