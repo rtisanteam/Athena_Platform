@@ -26,7 +26,7 @@ else if (set is not null)
     }
 
     <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-3" @bind-ActivePanelIndex="tab" Class="cfg-data-tabs">
-    <MudTabPanel Text="1. Files" BadgeData="@(files.Count(f => f.UploadStatus is not ("Superseded" or "Rejected")))" Icon="@Icons.Material.Outlined.Description">
+    <MudTabPanel Text="1. Files" TabContent="@TabHead(1, Icons.Material.Outlined.Description, "Files", files.Count(f => f.UploadStatus is not ("Superseded" or "Rejected")).ToString(), false)">
 
     <SectionHeader Title="1. Files" Class="cfg-first" Caption="The files imported into this data set, and where each is in the flow. Select one to see its details and history (tab 2 then shows only its checks and rows); select it again for all files. Next: the checks (tab 2).">
         <Actions>
@@ -106,7 +106,7 @@ else if (set is not null)
     }
 
     </MudTabPanel>
-    <MudTabPanel Text="2. Checks and rows" Icon="@Icons.Material.Outlined.FactCheck">
+    <MudTabPanel Text="2. Checks and rows" TabContent="@TabHead(2, Icons.Material.Outlined.FactCheck, "Checks and rows", null, false)">
     <SectionHeader Title="2. Checks and rows" Class="cfg-first"
                    Caption="Run the checks on the imported data. Look at what they found: include a rejected row that is right, or exclude a warned row that should be left out. Next: review the column map and load (tab 3)." />
     @if (Session.CanEdit)
@@ -129,7 +129,7 @@ else if (set is not null)
     }
     @ChecksContent
     </MudTabPanel>
-    <MudTabPanel Text="3. Column map and load" BadgeData="@MapBadge" BadgeColor="Color.Warning" Icon="@Icons.Material.Outlined.TableChart">
+    <MudTabPanel Text="3. Column map and load" TabContent="@TabHead(3, Icons.Material.Outlined.TableChart, "Column map and load", MapBadge?.ToString(), true)">
     <SectionHeader Title="3. Column map and load" Class="cfg-first"
                    Caption="Before loading, make sure every column of the file is mapped correctly: whether it is loaded, under what name, type and length, and whether it identifies a duplicate. The Workbook field column shows which of the workbook's fields each column provides (found by its Stored as name; spaces, _ and capitals ignored). Decide what to do with every column that is not a workbook field, then load.">
         <Actions><MudSwitch T="bool" @bind-Value="showSystem" Color="Color.Primary" Label="Show the harvester's own columns" Size="Size.Small" /></Actions>
@@ -261,7 +261,7 @@ else if (set is not null)
         </MudAlert>
     }
     </MudTabPanel>
-    <MudTabPanel Text="4. File summary" Icon="@Icons.Material.Outlined.Storage">
+    <MudTabPanel Text="4. File summary" TabContent="@TabHead(4, Icons.Material.Outlined.Storage, "File summary", null, false)">
     @* the whole data set as it is now: every file in it together (the checks run across all of them) *@
     <SectionHeader Title="4. File summary" Class="cfg-first">
         What is in data set <strong>@set.ReportType</strong> now, every file together; download the loaded data to check it by hand.
@@ -290,7 +290,7 @@ else if (set is not null)
     </div>
 
     </MudTabPanel>
-    <MudTabPanel Text="5. Processed data" Icon="@Icons.Material.Outlined.Calculate" BadgeData="@(processed?.Stale == true ? "!" : null)" BadgeColor="Color.Warning">
+    <MudTabPanel Text="5. Processed data" TabContent="@TabHead(5, Icons.Material.Outlined.Calculate, "Processed data", processed?.Stale == true ? "!" : null, true)">
     <SectionHeader Title="5. Processed data" Class="cfg-first"
                    Caption="The loaded data with the workbook's calculations worked out on every row: the fields under the playbook's names, then term, term taken, delinquent days, when paid, overdue days, aged debt and the other bands, then the file's other columns. This is the file to download for the analysis." />
     <MudAlert Severity="Severity.Normal" Dense="true" Variant="Variant.Outlined" Icon="@Icons.Material.Outlined.Event" Class="mb-3">
@@ -500,6 +500,21 @@ else if (set is not null)
     /// <summary>The tabs, in the order of the flow (Rab, 27 Nov 2026): 1. Files, 2. Checks and rows, 3. Column map and load (the decisions
     /// on columns that are not workbook fields come before the load), 4. File summary, 5. Processed data.</summary>
     private int tab;
+
+    /// <summary>A tab's head, the same on every tab: the step number, its icon and (when there is one) its count on the first line,
+    /// the name below (it wraps to fit the tab). A count to act on (warn) is orange, a plain count green.</summary>
+    private static RenderFragment TabHead(int step, string icon, string name, string? count, bool warn) => __builder =>
+    {
+        <div class="cfg-tab-head">
+            <div class="cfg-tab-top">
+                <span class="cfg-tab-step">@step</span>
+                <MudIcon Icon="@icon" Size="Size.Small" />
+                @if (!string.IsNullOrEmpty(count) && count != "0") { <span class="cfg-tab-count @(warn ? "cfg-tab-count-warn" : "")">@count</span> }
+            </div>
+            <div class="cfg-tab-name">@name</div>
+        </div>
+    };
+
     private const int ChecksTab = 1, MapTab = 2, DataSetTab = 3, ProcessedTab = 4;
 
     // ------------------------------------------------------------------ the workbook's fields and the column map
