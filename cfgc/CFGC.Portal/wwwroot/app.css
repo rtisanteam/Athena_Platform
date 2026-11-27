@@ -344,9 +344,13 @@ html, body {
    wrapping to fit; every tab the same height. The count is a white circle - green for a count, orange for something to do */
 .cfg-data-tabs .mud-tab { padding: 8px 10px; }
 .cfg-tab-head { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
+.cfg-data-tabs .mud-tab { position: relative; }
 .cfg-tab-top { display: flex; align-items: center; justify-content: center; gap: 6px; height: 22px; }
-.cfg-tab-step { font-size: 1rem; font-weight: 700; line-height: 1; }
-.cfg-tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 5px;
+/* the step number and the icon the same size, centred over the name */
+.cfg-tab-top .mud-icon-root { width: 20px; height: 20px; font-size: 20px; }
+.cfg-tab-step { font-size: 20px; font-weight: 700; line-height: 20px; height: 20px; }
+/* the count sits in the tab's top right corner, out of the way of the step and icon */
+.cfg-tab-count { position: absolute; top: 5px; right: 5px; display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 5px;
                  border-radius: 11px; background: #fff; color: var(--mud-palette-primary-darken, var(--mud-palette-primary));
                  border: 2px solid currentColor; font-size: .72rem; font-weight: 700; line-height: 1; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
 .cfg-tab-count.cfg-tab-count-warn { color: var(--mud-palette-warning-darken, #b26a00); }
