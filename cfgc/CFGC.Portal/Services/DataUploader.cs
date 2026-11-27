@@ -199,7 +199,8 @@ public sealed class DataUploader(AceDb db, FileStorage files)
             inCmd = "MAP", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind,
             inJson = JsonSerializer.Serialize(changed.Select(c => new
             {
-                c.DataKey, c.ForDataHub, c.DesiredTitle, c.DesiredType, c.DesiredLength, c.DeDuplicateField, c.LoadIfNotNULL, c.ForHubAutoDetect
+                c.DataKey, c.ForDataHub, c.DesiredTitle, c.DesiredType, c.DesiredLength, c.DeDuplicateField, c.LoadIfNotNULL, c.ForHubAutoDetect,
+                c.Confirmed
             }))
         }, LongSeconds);
 

@@ -131,22 +131,24 @@ else if (set is not null)
     </MudTabPanel>
     <MudTabPanel Text="3. Column map and load" TabContent="@TabHead(3, Icons.Material.Outlined.TableChart, "Column map and load", MapBadge?.ToString(), true)">
     <SectionHeader Title="3. Column map and load" Class="cfg-first"
-                   Caption="Before loading, check where every column of the file goes. In the file: the column's heading as found. Load: whether it goes into the store. Stored as: the workbook field it provides (a tick when it was matched; search to choose another), or + Add to the store, then give the name it is stored under. Decide on every column that is not a workbook field, then load.">
+                   Caption="Before loading, confirm where every loaded column of the file goes. In the file: the heading as found. Load: whether it goes into the store. Stored as: the store field it was matched to; tick the box to agree, or choose a closer field from the list, then tick. If none fits, choose ADD this FIELD (the last in the list), check the suggested name and tick it. To start a column again, untick Load and tick it again.">
         <Actions><MudSwitch T="bool" @bind-Value="showSystem" Color="Color.Primary" Label="Show the harvester's own columns" Size="Size.Small" /></Actions>
     </SectionHeader>
     @if (Session.CanEdit && map.Any(Changed))
     {
         <div class="d-flex gap-2 align-center flex-wrap mb-2">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="@(busy || Unnamed)" OnClick="SaveMapAsync">
-                Save the map and check (@map.Count(Changed))
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="@(busy || BadNames)" OnClick="SaveMapAsync">
+                @(OnlyConfirmations ? "Save the confirmations" : "Save the map and check") (@map.Count(Changed))
             </MudButton>
             <MudButton Variant="Variant.Text" Disabled="busy" OnClick="Undo">Undo changes</MudButton>
-            <span class="ace-muted">@(Unnamed ? "Give a store name for every column added to the store, then save." : "Saving runs the checks again (their results are on tab 2).")</span>
+            <span class="ace-muted">@(BadNames ? "Give every new field a name of its own (letters and digits), then save."
+                                     : OnlyConfirmations ? "Only confirmations changed: saved straight away, without checking again."
+                                     : "Saving runs the checks again (their results are on tab 2).")</span>
         </div>
     }
     <div class="cfg-scroll-x mb-2">
         <MudSimpleTable Dense="true" Bordered="true" Hover="true" Class="cfg-map">
-            <thead><tr><th class="cfg-map-no" style="width:44px">#</th><th class="cfg-map-file" style="width:260px">In the file</th><th style="width:60px">Load</th><th style="width:300px">Stored as</th><th style="width:130px">Type</th><th style="width:90px">Length</th><th style="width:130px">Duplicate key</th><th style="width:130px">Load if empty</th><th style="width:130px">Auto-detect</th></tr></thead>
+            <thead><tr><th class="cfg-map-no" style="width:44px">#</th><th class="cfg-map-file" style="width:260px">In the file</th><th style="width:60px">Load</th><th style="width:360px">Stored as</th><th style="width:130px">Type</th><th style="width:90px">Length</th><th style="width:130px">Duplicate key</th><th style="width:130px">Load if empty</th><th style="width:130px">Auto-detect</th></tr></thead>
             <tbody>
                 @foreach (var m in map.Where(m => showSystem || !m.IsSystem).OrderBy(m => m.IsSystem).ThenBy(m => m.SourceColumnNumber))
                 {
@@ -159,27 +161,42 @@ else if (set is not null)
                             <div style="white-space:pre-line">@(m.SourceColumnHeader ?? m.SourceColumnName)</div>
                             @if (!string.IsNullOrEmpty(m.SourceColumnAliases)) { <div class="ace-muted" style="font-size:11px">also: @m.SourceColumnAliases.Replace("|", ", ")</div> }
                         </td>
-                        <td><MudCheckBox T="bool" @bind-Value="m.Load" Dense="true" Size="Size.Small" Disabled="!edit" /></td>
-                        @* where it goes: a workbook field (searchable: only those no other column provides), or added to the store under a name *@
+                        @* unticking Load starts the column again: back to the match and its tick box *@
+                        <td><MudCheckBox T="bool" Value="m.Load" ValueChanged="@(v => LoadChanged(m, v))" Dense="true" Size="Size.Small" Disabled="!edit" /></td>
+                        @* where it goes: the store field it was matched to (tick to agree, or choose a closer one, then tick), or ADD this FIELD
+                           under the suggested name (tick to agree) *@
                         <td>
                             @if (m.IsSystem) { <span class="ace-muted">@m.DesiredTitle</span> }
+                            else if (!m.Load) { <span class="ace-muted">Not loaded</span> }
                             else
                             {
-                                var adding = field is null;
-                                <MudAutocomplete T="string" Value="@(field?.Name ?? AddOption)" ValueChanged="@(v => StoreAs(m, v))"
-                                                 SearchFunc="@((text, ct) => SearchStoreAs(m, text))" ToStringFunc="@(v => v)"
-                                                 Dense="true" Margin="Margin.Dense" Variant="Variant.Text" ReadOnly="!edit" OpenOnFocus="true"
-                                                 SelectValueOnTab="true" ResetValueOnEmptyText="false" CoerceText="true" MaxItems="null"
-                                                 Placeholder="Search the workbook fields" Class="@(field is not null ? "cfg-storeas-field" : "cfg-storeas-add")"
-                                                 AdornmentIcon="@(field is not null ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.AddCircleOutline)"
-                                                 AdornmentColor="@(field is not null ? Color.Success : Color.Warning)" Adornment="Adornment.Start" />
-                                @if (adding)
-                                {
-                                    <MudTextField T="string" @bind-Value="m.DesiredTitle" Immediate="true" Margin="Margin.Dense" Variant="Variant.Outlined" ReadOnly="!edit"
-                                                  Placeholder="Name in the store (e.g. BillsOfExchange)" Class="mt-1"
-                                                  Error="@(m.Load && string.IsNullOrWhiteSpace(m.DesiredTitle))" ErrorText="Give the name it is stored under" />
-                                }
-                                @if (!m.Load) { <div class="ace-muted" style="font-size:11px">Not loaded</div> }
+                                <div class="cfg-storeas @(m.Confirmed ? "cfg-storeas-ok" : "cfg-storeas-todo")">
+                                    <div class="d-flex align-center gap-1">
+                                        <MudCheckBox T="bool" Value="@(m.Confirmed && !m.Adding)" ValueChanged="@(v => Confirm(m, v))" Color="Color.Success" Size="Size.Small" Dense="true"
+                                                     Disabled="@(!edit || m.Adding || field is null)" title="Tick to agree with the match" />
+                                        <MudSelect T="string" Value="@(m.Adding ? AddOption : field is null ? null : StoreName(field.Name))" ValueChanged="@(v => Choose(m, v))"
+                                                   Label="Matched to store field" Placeholder="Choose a store field" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
+                                                   Disabled="@(!edit || m.Adding)" MaxHeight="360" Class="flex-grow-1">
+                                            @foreach (var c in Choosable(m))
+                                            {
+                                                <MudSelectItem T="string" Value="@c.Title">@c.Title<span class="ace-muted" style="font-size:12px"> · @c.Field.Name@(c.Field.IsMandatory ? " (must have)" : "")</span></MudSelectItem>
+                                            }
+                                            <MudSelectItem T="string" Value="@AddOption"><strong>ADD this FIELD</strong></MudSelectItem>
+                                        </MudSelect>
+                                    </div>
+                                    @if (m.Adding)
+                                    {
+                                        var problem = NameProblem(m);
+                                        <div class="d-flex align-center gap-1 mt-1">
+                                            <MudCheckBox T="bool" Value="m.Confirmed" ValueChanged="@(v => Confirm(m, v))" Color="Color.Success" Size="Size.Small" Dense="true"
+                                                         Disabled="@(!edit || problem is not null)" title="Tick to agree with the new field's name" />
+                                            <MudTextField T="string" Value="m.DesiredTitle" ValueChanged="@(v => Rename(m, v))" Label="New field" Immediate="true"
+                                                          Margin="Margin.Dense" Variant="Variant.Outlined" ReadOnly="!edit" Class="flex-grow-1"
+                                                          Error="@(problem is not null)" ErrorText="@problem" />
+                                        </div>
+                                        @if (edit && !m.Confirmed) { <div class="ace-muted" style="font-size:11px">To choose a store field instead, untick Load and tick it again.</div> }
+                                    }
+                                </div>
                             }
                         </td>
                         <td>
@@ -214,31 +231,32 @@ else if (set is not null)
     {
         var missing = MissingFields;
         var extra = ExtraColumns;
+        var todo = Unconfirmed;
         var toCheck = files.Any(f => f.UploadStatus == "Imported");
-        <SubHeader Title="Before you load" Caption="What the workbook asks for and what this file has. Decide on anything listed here, then load." />
+        <SubHeader Title="Before you load" Caption="What the workbook asks for and what this file has. Confirm every loaded column, save, then load." />
+        @if (todo.Count > 0)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
+                <strong>@todo.Count loaded column(s) to confirm:</strong> @string.Join(", ", todo.Select(m => (m.SourceColumnHeader ?? m.SourceColumnName ?? "").Replace("\r", " ").Replace("\n", " "))).
+                Tick the match in <em>Stored as</em> (or choose another, or ADD this FIELD, then tick), or untick <em>Load</em> to leave the column out.
+            </MudAlert>
+        }
+        else if (map.Any(m => !m.IsSystem && m.Load))
+        {
+            <MudAlert Severity="Severity.Success" Dense="true" Class="mb-2">
+                Every loaded column is confirmed: @(map.Count(m => !m.IsSystem && m.Load) - extra.Count) matched to workbook fields@(extra.Count > 0 ? $", {extra.Count} added to the store as new fields ({string.Join(", ", extra.Select(m => m.DesiredTitle))}), kept at the end of the processed data" : "").
+            </MudAlert>
+        }
         @if (missing.Count > 0)
         {
             <MudAlert Severity="@(missing.Any(f => f.IsMandatory) ? Severity.Warning : Severity.Info)" Dense="true" Class="mb-2">
                 <strong>Workbook fields not in this file</strong> (they will be empty in the processed data): @string.Join(", ", missing.Select(f => f.Name + (f.IsMandatory ? " (must have)" : ""))).
-                If the file has one under another heading, choose the field in that column's <em>Stored as</em> (type to search), and save the map.
+                If the file has one under another heading, choose it in that column's <em>Stored as</em> list, tick it, and save the map.
             </MudAlert>
-        }
-        @if (extra.Count > 0)
-        {
-            <MudAlert Severity="@(keepExtras ? Severity.Success : Severity.Warning)" Dense="true" Class="mb-2">
-                <div><strong>@extra.Count column(s) are added to the store, not workbook fields:</strong> @string.Join(", ", extra.Select(m => string.IsNullOrWhiteSpace(m.DesiredTitle) ? "(no name yet)" : m.DesiredTitle)).</div>
-                <div>For each one: choose the workbook field it provides in <em>Stored as</em>, untick <em>Load</em> to leave it out, or keep it added to the store (loaded as it is, and kept at the end of the processed data).</div>
-                <MudCheckBox T="bool" @bind-Value="keepExtras" Color="Color.Primary" Size="Size.Small" Dense="true" Disabled="busy"
-                             Label="@($"Keep the {extra.Count} column(s) added to the store")" />
-            </MudAlert>
-        }
-        @if (missing.Count == 0 && extra.Count == 0)
-        {
-            <MudText Typo="Typo.body2" Class="mb-2">Every column of the file is a workbook field, and every workbook field is in the file.</MudText>
         }
         var blocked = toCheck ? "Run the checks first (tab 2)."
-                    : map.Any(Changed) ? "Save the map (it checks again) or undo the changes first."
-                    : extra.Count > 0 && !keepExtras ? "Decide on the columns that are not workbook fields first."
+                    : todo.Count > 0 ? $"Confirm the {todo.Count} loaded column(s) still to confirm first."
+                    : map.Any(Changed) ? (OnlyConfirmations ? "Save the confirmations first." : "Save the map (it checks again) or undo the changes first.")
                     : null;
         <div class="d-flex gap-2 align-center flex-wrap mt-3 mb-3">
             <MudButton Variant="@(blocked is null && files.Any(f => f.UploadStatus == "Checked") ? Variant.Filled : Variant.Outlined)" Color="Color.Success" StartIcon="@Icons.Material.Filled.Storage"
@@ -458,19 +476,24 @@ else if (set is not null)
             events = selected is null ? [] : await Uploader.EventsAsync(selected.Data_UploadsID!);
         }
         choices = await Uploader.ChoicesAsync();
-        original = await Db.QueryAsync<ColumnMapRow>("select * from {S}.Portal_Data_ColumnMap where ReportType = @rt order by SourceColumnNumber", new { rt });
-        map = original.Select(m => m.Copy()).ToList();
         processed = set is null ? null : await Uploader.ProcessStatusAsync(Scope);
         workbookFields = await Uploader.WorkbookFieldsAsync(Scope);
+        original = await Db.QueryAsync<ColumnMapRow>("select * from {S}.Portal_Data_ColumnMap where ReportType = @rt order by SourceColumnNumber", new { rt });
+        // as saved: confirmed when it was; a confirmed column that is not a workbook field was added to the store as a new field
+        foreach (var m in original) { m.Confirmed = m.Load && m.MapConfirmed is not null; m.Adding = m.Confirmed && FieldOf(m) is null; }
+        map = original.Select(m => m.Copy()).ToList();
     }
 
-    private bool Changed(ColumnMapRow m)
-    {
-        var o = original.FirstOrDefault(x => x.DataKey == m.DataKey);
-        return o is not null && (o.ForDataHub != m.ForDataHub || o.DesiredTitle != m.DesiredTitle || o.DesiredType != m.DesiredType
-                                 || o.DesiredLength != m.DesiredLength || o.DeDuplicateField != m.DeDuplicateField || o.LoadIfNotNULL != m.LoadIfNotNULL
-                                 || o.ForHubAutoDetect != m.ForHubAutoDetect);
-    }
+    private bool Changed(ColumnMapRow m) => original.FirstOrDefault(x => x.DataKey == m.DataKey) is { } o && (Structural(o, m) || o.Confirmed != m.Confirmed);
+
+    /// <summary>A change to where or how the column is stored (saving it rebuilds the store and checks again).</summary>
+    private static bool Structural(ColumnMapRow o, ColumnMapRow m) =>
+        o.ForDataHub != m.ForDataHub || !string.Equals(o.DesiredTitle, m.DesiredTitle, StringComparison.Ordinal) || o.DesiredType != m.DesiredType
+        || o.DesiredLength != m.DesiredLength || o.DeDuplicateField != m.DeDuplicateField || o.LoadIfNotNULL != m.LoadIfNotNULL
+        || o.ForHubAutoDetect != m.ForHubAutoDetect;
+
+    /// <summary>Only confirmations changed: saved without rebuilding the store or checking again.</summary>
+    private bool OnlyConfirmations => map.Any(Changed) && !map.Any(m => original.FirstOrDefault(x => x.DataKey == m.DataKey) is { } o && Structural(o, m));
 
     /// <summary>The mapping screen imported (or rejected) a file: show the files and the map as they are now.</summary>
     private async Task MappedAsync(DataUploadRow? r)
@@ -523,7 +546,6 @@ else if (set is not null)
 
     // ------------------------------------------------------------------ the workbook's fields and the column map
     private List<WorkbookFieldRow> workbookFields = [];
-    private bool keepExtras;                    // the decision: the columns that are not workbook fields are kept as extra columns
 
     /// <summary>The workbook field a loaded column provides (its Stored as name matches the field's name), if any.</summary>
     private WorkbookFieldRow? FieldOf(ColumnMapRow m) =>
@@ -536,45 +558,88 @@ else if (set is not null)
     /// <summary>The loaded columns of the file that are not workbook fields: decide on them before the load.</summary>
     private List<ColumnMapRow> ExtraColumns => workbookFields.Count == 0 ? [] : map.Where(m => !m.IsSystem && m.Load && FieldOf(m) is null).ToList();
 
-    /// <summary>Tab 3's badge: changes to save, or columns still to decide on.</summary>
-    private int? MapBadge => map.Any(Changed) ? map.Count(Changed)
-                           : !keepExtras && files.Any(f => f.UploadStatus == "Checked") && ExtraColumns.Count > 0 ? ExtraColumns.Count : null;
+    /// <summary>The loaded columns whose store field is not confirmed yet: the load waits for them.</summary>
+    private List<ColumnMapRow> Unconfirmed => map.Where(m => !m.IsSystem && m.Load && !m.Confirmed).ToList();
 
-    /// <summary>The choice in Stored as for a column that is not a workbook field: it goes into the store under a name given below.</summary>
-    private const string AddOption = "+ Add to the store";
+    /// <summary>Tab 3's badge: changes to save, or loaded columns still to confirm.</summary>
+    private int? MapBadge => map.Any(Changed) ? map.Count(Changed) : Unconfirmed.Count is > 0 and var n ? n : null;
 
-    /// <summary>Stored as: the workbook fields no other loaded column provides (and this column's own), searched by what is typed,
-    /// then Add to the store.</summary>
-    private Task<IEnumerable<string>> SearchStoreAs(ColumnMapRow m, string? text)
+    /// <summary>The last choice in a column's list: the column goes into the store as a new field, under the name given below it.</summary>
+    private const string AddOption = "ADD this FIELD";
+
+    /// <summary>A workbook field's store field name: Supply date -> SupplyDate.</summary>
+    private static string StoreName(string field) => CFGC.Portal.Services.DataFileReader.TitleOf(field);
+
+    /// <summary>A column's list: the workbook fields no other loaded column provides (and its own), sorted by store field name.</summary>
+    private List<(string Title, WorkbookFieldRow Field)> Choosable(ColumnMapRow m)
     {
-        var own = FieldOf(m)?.Name;
-        var names = MissingFields.Select(f => f.Name).Prepend(own).OfType<string>().Distinct();
-        if (!string.IsNullOrWhiteSpace(text) && text != own && text != AddOption)
-            names = names.Where(n => n.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase));
-        return Task.FromResult(names.Append(AddOption));
+        var own = FieldOf(m);
+        return workbookFields.Where(f => f == own || !map.Any(x => x != m && FieldOf(x) == f))
+                             .Select(f => (StoreName(f.Name), f)).OrderBy(x => x.Item1, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    /// <summary>A workbook field chosen: the column is loaded and stored under the field's name (Supply date -> SupplyDate), so it is
-    /// found. Add to the store: the name is given in the box below (blank when the column was a field until now).</summary>
-    private void StoreAs(ColumnMapRow m, string? choice)
+    /// <summary>Load ticked or unticked: the column starts again, back to its match as saved, not confirmed.</summary>
+    private void LoadChanged(ColumnMapRow m, bool load)
     {
-        if (string.IsNullOrWhiteSpace(choice)) return;
-        if (choice == AddOption)
-        {
-            if (FieldOf(m) is not null) m.DesiredTitle = "";
-            return;
-        }
-        m.Load = true;
-        m.DesiredTitle = string.Concat(choice.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => char.ToUpperInvariant(w[0]) + w[1..]));
+        m.Load = load; m.Confirmed = false; m.Adding = false;
+        if (original.FirstOrDefault(x => x.DataKey == m.DataKey) is { } o) m.DesiredTitle = o.DesiredTitle;
     }
 
-    /// <summary>A loaded column added to the store without a name yet.</summary>
-    private bool Unnamed => map.Any(m => !m.IsSystem && m.Load && string.IsNullOrWhiteSpace(m.DesiredTitle));
+    /// <summary>A store field chosen from the list (to be ticked to agree), or ADD this FIELD: a new field under a suggested name.</summary>
+    private void Choose(ColumnMapRow m, string? title)
+    {
+        if (string.IsNullOrEmpty(title)) return;
+        m.Confirmed = false;
+        if (title == AddOption) { m.Adding = true; m.DesiredTitle = Suggested(m); return; }
+        m.Adding = false;
+        m.DesiredTitle = title;
+    }
+
+    /// <summary>The name suggested for a new field: the name it had when it was not a workbook field, otherwise from the file's heading
+    /// (Terms of Payment (Reseller) -> TermsOfPaymentReseller).</summary>
+    private string Suggested(ColumnMapRow m)
+    {
+        var o = original.FirstOrDefault(x => x.DataKey == m.DataKey);
+        var from = o is not null && !string.IsNullOrWhiteSpace(o.DesiredTitle) && FieldOf(o) is null ? o.DesiredTitle : m.SourceColumnHeader ?? m.SourceColumnName;
+        return CFGC.Portal.Services.DataFileReader.TitleOf(from);
+    }
+
+    private void Rename(ColumnMapRow m, string? name) { m.DesiredTitle = name?.Trim(); m.Confirmed = false; }
+
+    /// <summary>The tick: agrees with the match (stored under the field's own name, e.g. InvoiceDate) or with the new field's name.</summary>
+    private void Confirm(ColumnMapRow m, bool ok)
+    {
+        if (ok && !m.Adding && FieldOf(m) is { } f) m.DesiredTitle = StoreName(f.Name);
+        m.Confirmed = ok && (m.Adding ? NameProblem(m) is null : FieldOf(m) is not null);
+    }
+
+    /// <summary>What is wrong with a new field's name, if anything: letters and digits, starting with a letter, used by no other column.</summary>
+    private string? NameProblem(ColumnMapRow m)
+    {
+        var t = m.DesiredTitle?.Trim() ?? "";
+        if (t.Length == 0) return "Give the new field a name";
+        if (!System.Text.RegularExpressions.Regex.IsMatch(t, "^[A-Za-z][A-Za-z0-9_]*$")) return "Letters and digits only, starting with a letter";
+        if (map.FirstOrDefault(x => x != m && !x.IsSystem && x.Load && string.Equals(x.DesiredTitle, t, StringComparison.OrdinalIgnoreCase)) is { } other)
+            return $"Column {other.SourceColumnNumber} is stored as {t}";
+        if (FieldOf(m) is { } f && map.Any(x => x != m && FieldOf(x) == f)) return $"{f.Name} comes from another column";
+        return null;
+    }
+
+    /// <summary>A new field whose name cannot be saved.</summary>
+    private bool BadNames => map.Any(m => !m.IsSystem && m.Load && m.Adding && NameProblem(m) is not null);
     /// <summary>The checks and rows (DataPanel), shown as a tab of this panel.</summary>
     [Parameter] public RenderFragment? ChecksContent { get; set; }
 
-    private async Task SaveMapAsync() { await RunAsync("Saving the map and checking the data (a few minutes for a large data set)…",
-        async () => "Column map saved. " + Summary(await Uploader.SaveMapAsync(Scope, map.Where(Changed).ToList())) + " Load when ready."); tab = MapTab; }
+    private async Task SaveMapAsync()
+    {
+        var only = OnlyConfirmations;
+        await RunAsync(only ? "Saving the confirmations…" : "Saving the map and checking the data (a few minutes for a large data set)…", async () =>
+        {
+            var s = await Uploader.SaveMapAsync(Scope, map.Where(Changed).ToList());
+            return only ? "Confirmations saved." + (Unconfirmed.Count == 0 ? " Load when ready." : "") : "Column map saved. " + Summary(s) + " Load when ready.";
+        });
+        tab = MapTab;
+    }
 
     private async Task CheckAsync() { await RunAsync("Checking the data (a few minutes for a large data set)…",
         async () => Summary(await Uploader.CheckAsync(Scope))); tab = ChecksTab; }
@@ -591,7 +656,6 @@ else if (set is not null)
             return done + " " + Processed(await Uploader.ProcessAsync(Scope));
         });
         tab = process ? ProcessedTab : DataSetTab;
-        keepExtras = false;                     // decided again for the next file
     }
 
     // ------------------------------------------------------------------ 5. the processed data

@@ -192,7 +192,7 @@
         ? new() { Position = c.FilePosition, Action = "Map", DataKey = c.DataKey }
         : new()
         {
-            Position = c.FilePosition, Action = "Add", DesiredTitle = c.ColumnKey,
+            Position = c.FilePosition, Action = "Add", DesiredTitle = CFGC.Portal.Services.DataFileReader.TitleOf(c.ColumnKey) is { Length: > 0 } t ? t : c.ColumnKey,
             ForDataHub = Default("DHS_Map_ForDataHub", "Yes") == "Yes",
             DesiredType = Default("DHS_Map_DataType", "varchar"),
             DesiredLength = c.MaxLength is > 0 ? Math.Min(c.MaxLength.Value, 8000) : 50,

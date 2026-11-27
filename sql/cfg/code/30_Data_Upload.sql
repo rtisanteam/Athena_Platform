@@ -1,4 +1,4 @@
--- Code: Procedure  Data_Upload  v2.7  A client's data file, from the workbook upload to the Data Harvester store
+-- Code: Procedure  Data_Upload  v2.8  A client's data file, from the workbook upload to the Data Harvester store
 /*  The portal reads the file itself (CSV or Excel) and works by column NAME; DHS_ImportFile still works by position, but
     the portal always sends the columns in the column map's own order, so the order in the client's file does not matter.
     PROFILE     records the upload and its columns (header as it is, a unique key, longest value, samples) with the field
@@ -10,7 +10,8 @@
     STAGE       the portal sends the rows (already in map order, the first line the map keys) into <raw table>_Temp
     IMPORT      the rows of the uploads it replaces are set aside (Data_Upload_Hold), so they are out of the checks; then
                 DHS_ImportFile reads the staged lines; every raw row gets a RawRowID
-    MAP         saves changes to the column map (ForDataHub, titles, types ...), then BUILD with the store rebuilt
+    MAP         saves changes to the column map (ForDataHub, titles, types ...), then BUILD with the store rebuilt; each
+                loaded column's store field confirmed (Confirmed: MapConfirmed / By); only confirmations changed: no rebuild
     BUILD       DHS_DataStoreBuild (which runs the validation), then the users' overrides are applied again
     OVERRIDE    Include (load it although a check flagged it) | Exclude (keep it out, e.g. a warning) | Clear (undo) a row, with
                 a reason; not on a loaded file (it is read-only: upload a replacement to change its data)
@@ -64,6 +65,8 @@ as
 --[2.6              26/11/26    Rab / Claude    the data date belongs to the file: set on the question at PROFILE, cleared on REJECTFILE and LOAD (the 2.5
 --[                                              clear at IMPORT is gone); one file at a time on a workbook question
 --[2.7              26/11/26    Rab / Claude    #Files in the database's collation (the server's default differs: BUILD and LOAD failed there)
+--[2.8              27/11/26    Rab / Claude    MAP: each loaded column's store field confirmed (MapConfirmed); names checked (letters, digits, _;
+--[                                              one column per name); only confirmations changed: saved without rebuilding the store
 set nocount on
 declare @Org nvarchar(20), @OrgName nvarchar(200), @Owner varchar(50), @Type varchar(70), @Sep varchar(1), @Header int,
         @Raw nvarchar(300), @Temp nvarchar(300), @RawPlain varchar(100), @ViewPlain varchar(100), @sql nvarchar(max), @n int,
@@ -448,15 +451,48 @@ END
 
 if @inCmd = 'MAP' BEGIN
     if isjson(@inJson) <> 1 throw 50000, N'No column map changes were given.', 1
+    declare @MapJ table (DataKey varchar(200) primary key, ForDataHub int, DesiredTitle varchar(100), DesiredType varchar(50), DesiredLength int,
+                         DeDuplicateField varchar(10), LoadIfNotNULL varchar(10), ForHubAutoDetect varchar(50), Confirmed bit)
+    insert @MapJ
+    select DataKey, ForDataHub, nullif(trim(DesiredTitle), ''), nullif(trim(DesiredType), ''), DesiredLength, nullif(trim(DeDuplicateField), ''),
+           nullif(trim(LoadIfNotNULL), ''), nullif(trim(ForHubAutoDetect), ''), Confirmed
+    from   openjson(@inJson) with (DataKey varchar(200), ForDataHub int, DesiredTitle varchar(100), DesiredType varchar(50), DesiredLength int,
+                                  DeDuplicateField varchar(10), LoadIfNotNULL varchar(10), ForHubAutoDetect varchar(50), Confirmed bit)
+    if exists (select 1 from @MapJ where ForDataHub = 1 and (DesiredTitle is null or DesiredTitle like '%[^A-Za-z0-9_]%' or DesiredTitle like '[0-9_]%'))
+        throw 50000, N'Give each loaded column a store field name of letters, digits and _ only (starting with a letter).', 1
+    select @Msg = string_agg(cast(t as nvarchar(max)), ', ')
+    from  (select t from (select t = isnull(j.DesiredTitle, m.DesiredTitle)
+                          from {[SchemaName]}.DHS_ConfigDataColumnMap m left join @MapJ j on j.DataKey collate database_default = m.DataKey
+                          where m.ReportOwner = @Owner and m.ReportType = @Type and isnull(m.ColumnType, '') <> 'System' and isnull(j.ForDataHub, m.ForDataHub) = 1) x
+           group by t having count(*) > 1) d
+    if @Msg is not null BEGIN set @Msg = concat(N'More than one column is stored as: ', @Msg, N'. Give each its own store field.'); throw 50000, @Msg, 1; END
+    -- anything other than the confirmations changed: the store is rebuilt (2.8); only confirmations: saved as they are
+    declare @Structural bit = case when exists (
+        select 1 from {[SchemaName]}.DHS_ConfigDataColumnMap m join @MapJ j on j.DataKey collate database_default = m.DataKey
+        where  m.ReportOwner = @Owner and m.ReportType = @Type
+        and   (isnull(m.ForDataHub, -1) <> isnull(j.ForDataHub, -1) or isnull(m.DesiredTitle, '') collate Latin1_General_CS_AS <> isnull(j.DesiredTitle, '')
+               or isnull(m.DesiredType, '') <> isnull(j.DesiredType, '') or isnull(m.DesiredLength, -1) <> isnull(j.DesiredLength, -1)
+               or isnull(m.DeDuplicateField, '') <> isnull(j.DeDuplicateField, '') or isnull(m.LoadIfNotNULL, '') <> isnull(j.LoadIfNotNULL, '')
+               or (j.ForHubAutoDetect is not null and isnull(m.ForHubAutoDetect, '') <> j.ForHubAutoDetect))) then 1 else 0 end
     BEGIN TRAN
-    update m set ForDataHub = j.ForDataHub, DesiredTitle = nullif(trim(j.DesiredTitle), ''), DesiredType = nullif(trim(j.DesiredType), ''),
-                 DesiredLength = j.DesiredLength, DeDuplicateField = nullif(trim(j.DeDuplicateField), ''), LoadIfNotNULL = nullif(trim(j.LoadIfNotNULL), ''),
-                 ForHubAutoDetect = isnull(nullif(trim(j.ForHubAutoDetect), ''), m.ForHubAutoDetect)
+    update m set ForDataHub = j.ForDataHub, DesiredTitle = j.DesiredTitle, DesiredType = j.DesiredType,
+                 DesiredLength = j.DesiredLength, DeDuplicateField = j.DeDuplicateField, LoadIfNotNULL = j.LoadIfNotNULL,
+                 ForHubAutoDetect = isnull(j.ForHubAutoDetect, m.ForHubAutoDetect),
+                 -- confirmed: kept when it was confirmed already as it is; a column not loaded needs no confirmation
+                 MapConfirmed = case when j.Confirmed = 1 and j.ForDataHub = 1
+                                     then case when m.MapConfirmed is not null and isnull(m.DesiredTitle, '') collate Latin1_General_CS_AS = isnull(j.DesiredTitle, '')
+                                               then m.MapConfirmed else @Now end end,
+                 MapConfirmedBy = case when j.Confirmed = 1 and j.ForDataHub = 1
+                                       then case when m.MapConfirmed is not null and isnull(m.DesiredTitle, '') collate Latin1_General_CS_AS = isnull(j.DesiredTitle, '')
+                                                 then m.MapConfirmedBy else @inBy end end
     from   {[SchemaName]}.DHS_ConfigDataColumnMap m
-    join   openjson(@inJson) with (DataKey varchar(200), ForDataHub int, DesiredTitle varchar(100), DesiredType varchar(50), DesiredLength int,
-                                  DeDuplicateField varchar(10), LoadIfNotNULL varchar(10), ForHubAutoDetect varchar(50)) j on j.DataKey collate database_default = m.DataKey
+    join   @MapJ j on j.DataKey collate database_default = m.DataKey
     where  m.ReportOwner = @Owner and m.ReportType = @Type and isnull(m.ColumnType, '') <> 'System'
     COMMIT
+    if @Structural = 0 BEGIN
+        select * from {[SchemaName]}.Data_Validation_View where ReportType = @Type and OrganisationsID = @Org order by SortOrder, RuleCode
+        goto Done
+    END
     set @inRebuild = 1
     set @inCmd = 'BUILD'
 END

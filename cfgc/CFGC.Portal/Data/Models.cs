@@ -434,6 +434,13 @@ public sealed class ColumnMapRow
     public string? SourceColumnAliases { get; set; }
     public bool IsSystem { get; set; }
     public bool Load { get => ForDataHub == 1; set => ForDataHub = value ? 1 : 0; }
+    /// <summary>When, and by whom, the loaded column's store field was confirmed (tab 3); null = not confirmed yet.</summary>
+    public DateTime? MapConfirmed { get; set; }
+    public string? MapConfirmedBy { get; set; }
+    /// <summary>On the screen: the store field is confirmed (saved as MapConfirmed).</summary>
+    public bool Confirmed { get; set; }
+    /// <summary>On the screen: the column is being added to the store as a new field (ADD this FIELD), not matched to one.</summary>
+    public bool Adding { get; set; }
     public ColumnMapRow Copy() => (ColumnMapRow)MemberwiseClone();
 }
 

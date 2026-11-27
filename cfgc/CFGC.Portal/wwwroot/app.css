@@ -1,4 +1,4 @@
-:root {
+﻿:root {
     --ace-navy: #1B6B1B;
     --ace-teal: #4E9E2A;
     --ace-gold: #C9A227;
@@ -322,9 +322,12 @@ html, body {
 .cfg-map td { vertical-align: middle; padding-top: 0 !important; padding-bottom: 0 !important; }
 /* 27 Nov 2026: the column map keeps its columns readable and scrolls sideways (it was squeezed to the panel's width);
    # and "In the file" stay in view while it scrolls */
-.cfg-map table { min-width: 1300px; table-layout: fixed; }
-.cfg-map .cfg-storeas-field input { color: var(--mud-palette-success-darken, #2e7d32); font-weight: 600; }
-.cfg-map .cfg-storeas-add input { color: var(--mud-palette-warning-darken, #b26a00); }
+.cfg-map table { min-width: 1360px; table-layout: fixed; }
+/* Stored as: orange edge until the column's store field is confirmed (ticked), green once it is */
+.cfg-map .cfg-storeas { border-left: 3px solid transparent; padding-left: 6px; }
+.cfg-map .cfg-storeas-todo { border-left-color: var(--mud-palette-warning); }
+.cfg-map .cfg-storeas-ok { border-left-color: var(--mud-palette-success); }
+.cfg-map .cfg-storeas .mud-input-control { margin-top: 4px; }
 /* 27 Nov 2026: the data panel's tabs stand out from the text around them - each a light tab in the portal colour, the
    selected one dark (the portal colour, white text), on a line of the portal colour that joins it to its content */
 .cfg-data-tabs .mud-tabs-tabbar { background: transparent; border-bottom: 3px solid var(--mud-palette-primary); }

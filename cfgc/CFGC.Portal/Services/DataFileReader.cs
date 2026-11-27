@@ -100,6 +100,18 @@ public static partial class DataFileReader
         return keys;
     }
 
+    /// <summary>A store field name from a heading or key: its words joined, each capitalised (Business Type, Business_Type and
+    /// BUSINESS_TYPE are all BusinessType), letters and digits only, starting with a letter (C before a digit), at most 100.</summary>
+    public static string TitleOf(string? text)
+    {
+        var words = NonWord().Split(text ?? "").Where(w => w.Length > 0)
+            .Select(w => w.Length > 1 && w.All(c => !char.IsLower(c)) ? char.ToUpperInvariant(w[0]) + w[1..].ToLowerInvariant()
+                                                                     : char.ToUpperInvariant(w[0]) + w[1..]);
+        var s = string.Concat(words);
+        if (s.Length > 0 && char.IsDigit(s[0])) s = "C" + s;
+        return s.Length > 100 ? s[..100] : s;
+    }
+
     /// <summary>For suggesting a match when the key differs: lower case, letters and digits only.</summary>
     public static string Compact(string? s) => s is null ? "" : NonAlnum().Replace(s, "").ToLowerInvariant();
 
