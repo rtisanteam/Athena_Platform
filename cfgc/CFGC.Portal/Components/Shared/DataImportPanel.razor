@@ -120,14 +120,14 @@ else if (set is not null)
     }
     <div class="cfg-scroll-x mb-2">
         <MudSimpleTable Dense="true" Bordered="true" Hover="true" Class="cfg-map">
-            <thead><tr><th style="width:44px">#</th><th>In the file</th><th style="width:70px">Load</th><th>Stored as</th><th style="width:130px">Type</th><th style="width:90px">Length</th><th style="width:110px">Duplicate key</th><th style="width:110px">Load if empty</th><th style="width:110px">Auto-detect</th></tr></thead>
+            <thead><tr><th class="cfg-map-no" style="width:44px">#</th><th class="cfg-map-file" style="width:260px">In the file</th><th style="width:60px">Load</th><th style="width:260px">Stored as</th><th style="width:130px">Type</th><th style="width:90px">Length</th><th style="width:130px">Duplicate key</th><th style="width:130px">Load if empty</th><th style="width:130px">Auto-detect</th></tr></thead>
             <tbody>
                 @foreach (var m in map.Where(m => showSystem || !m.IsSystem).OrderBy(m => m.IsSystem).ThenBy(m => m.SourceColumnNumber))
                 {
                     var edit = Session.CanEdit && !m.IsSystem && !busy;
                     <tr class="@(Changed(m) ? "cfg-changed" : "")">
-                        <td class="ace-muted">@m.SourceColumnNumber</td>
-                        <td>
+                        <td class="ace-muted cfg-map-no">@m.SourceColumnNumber</td>
+                        <td class="cfg-map-file">
                             <div style="white-space:pre-line">@(m.SourceColumnHeader ?? m.SourceColumnName)</div>
                             @if (m.SourceColumnHeader is not null) { <div class="ace-muted" style="font-size:11px">@m.SourceColumnName</div> }
                             @if (!string.IsNullOrEmpty(m.SourceColumnAliases)) { <div class="ace-muted" style="font-size:11px">also: @m.SourceColumnAliases.Replace("|", ", ")</div> }

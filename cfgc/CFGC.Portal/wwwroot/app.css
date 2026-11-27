@@ -320,6 +320,15 @@ html, body {
 
 /* client data: the column map (DataImportPanel) */
 .cfg-map td { vertical-align: middle; padding-top: 0 !important; padding-bottom: 0 !important; }
+/* 27 Nov 2026: the column map keeps its columns readable and scrolls sideways (it was squeezed to the panel's width);
+   # and "In the file" stay in view while it scrolls */
+.cfg-map table { min-width: 1240px; table-layout: fixed; }
+.cfg-map th { white-space: nowrap; }
+.cfg-map .cfg-map-no, .cfg-map .cfg-map-file { position: sticky; z-index: 1; background: var(--mud-palette-surface, #fff); }
+.cfg-map .cfg-map-no { left: 0; }
+.cfg-map .cfg-map-file { left: 44px; box-shadow: inset -1px 0 0 var(--mud-palette-table-lines, #e0e0e0); }
+.cfg-map tr.cfg-changed .cfg-map-no, .cfg-map tr.cfg-changed .cfg-map-file { background: var(--mud-palette-warning-hover, #fff8e1); }
+.cfg-map .cfg-map-file div { overflow-wrap: anywhere; }
 .cfg-map .mud-input-control { margin-top: 0; }
 tr.cfg-changed td { background: var(--mud-palette-warning-hover, #fff8e1); }
 tr.cfg-selected td { background: var(--mud-palette-primary-hover, #e3f2fd); }
