@@ -99,7 +99,7 @@ Each one shows the policy is measured as the client states it.
 
 | # | Playbook | Answers | Expected | Result |
 |---|---|---|---|---|
-| 4.1 | **Cyber Essentials Demo** 1.1 | 4.1: upload the policy; 12, letters numbers and symbols, **0** (the scheme doesn't ask for forced changes), 5. 4.1.b **Meets the target** (or *Close to the target*): data date 28/11/2026 and the report | Only **k.morris** (never set, User 60): risk **Medium**. Old passwords aren't findings when the policy says *only when compromised* | |
+| 4.1 | **Cyber Essentials Demo** 1.1 | 4.1 **Provided**: upload the policy; 12, letters numbers and symbols, **0** (the scheme doesn't ask for forced changes), 5. 4.1.b **Meets the target** (or *Close to the target*): data date 28/11/2026 and the report | Only **k.morris** (never set, User 60): risk **Medium**. Old passwords aren't findings when the policy says *only when compromised* | |
 | 4.2 | **Risk Register** 1.1 | R1.1: change period **90**, data date 28/11/2026 and the report | The same 7 findings, **Critical**: the evidence for R1.1's likelihood (an old admin password makes account takeover more likely) | |
 | 4.3 | **Cyber Essentials** 1.1 | E5: unused days 45, password age without MFA **90**, data date, the report | E5's check counts only accounts **without MFA**: e.kowalski (User 60), h.ali (User 60), svc.backup and svc.crm-sync (Service 80) → **High** | |
 
