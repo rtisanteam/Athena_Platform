@@ -113,6 +113,7 @@ public sealed class PbContent
     public decimal? ValueNumber { get; set; }
     public DateTime? ValueDate { get; set; }
     public string? UploadID { get; set; }
+    public string? StorageURI { get; set; }          // an uploaded document (an Upload item with no kind of file): where it is kept
     public string? DataAnsweredBy { get; set; }
     public DateTime? DataAnsweredDate { get; set; }
 }

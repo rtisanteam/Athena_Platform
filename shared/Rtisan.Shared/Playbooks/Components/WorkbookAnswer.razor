@@ -78,7 +78,12 @@
                             break;
                         case "Upload":
                             <MudText Typo="Typo.subtitle2" Class="mb-1">@Label(d)</MudText>
-                            @if (Product.UploadComponent is { } upload)
+                            @if (d.DataSetKind is null && Product.DefaultFileKind is null)
+                            {
+                                @* a document (e.g. a policy): kept on the answer as it is *@
+                                <Rtisan.Shared.DataImport.Components.DocumentUpload Context="@UploadContext(d)" Item="d" />
+                            }
+                            else if (Product.UploadComponent is { } upload)
                             {
                                 <DynamicComponent Type="upload" Parameters="@(new Dictionary<string, object?> { ["Context"] = UploadContext(d) })" />
                             }
@@ -165,7 +170,7 @@
     private string Text(PbContent d) => texts.TryGetValue(d.Playbooks_AnswerDataID!, out var t) ? t ?? "" : d.ValueText ?? "";
 
     private WorkbookUploadContext UploadContext(PbContent d) => new(
-        PlaybookId, d.Playbooks_AnswerDataID!, d.DataSetKind ?? "Transactions", d.Prompt ?? "Upload the file",
+        PlaybookId, d.Playbooks_AnswerDataID!, d.DataSetKind ?? Product.DefaultFileKind ?? "", d.Prompt ?? "Upload the file",
         // the date the data relates to: the same answer's Date item
         AllItems.FirstOrDefault(x => x.ResponseType == "Date")?.ValueDate,
         d.UploadID, CanAnswer, () => Changed.InvokeAsync());

@@ -57,3 +57,31 @@
 .rt-confirm { border-left: 3px solid transparent; padding-left: 6px; }
 .rt-confirm-todo { border-left-color: var(--mud-palette-warning); }
 .rt-confirm-ok { border-left-color: var(--mud-palette-success); }
+
+/* ---------------------------------------------------------------- the data import (Rtisan.Shared.DataImport: upload, column map, checks,
+   rows, file summary, processed data), moved from the CFGC portal's app.css (28 Nov 2026) so Athena-CE shows it the same */
+.cfg-stats { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.cfg-stat { border: 1px solid var(--ace-line); border-radius: 8px; padding: 8px 14px; min-width: 110px; background: #fff; border-left: 4px solid #C9D1DB; }
+.cfg-stat-value { font-size: 1.25rem; font-weight: 700; }
+.cfg-stat-label { font-size: .76rem; color: var(--ace-muted); }
+.cfg-stat-bad { border-left-color: var(--ace-red); }
+.cfg-stat-warn { border-left-color: var(--ace-gold); }
+.cfg-stat-good { border-left-color: var(--ace-teal); }
+.cfg-rows .mud-table-cell { font-size: .8rem; white-space: nowrap; }
+.cfg-rows .cfg-why { white-space: normal; min-width: 220px; max-width: 340px; color: var(--ace-muted); }
+.cfg-scroll-x { overflow-x: auto; }
+.cfg-map thead th.cfg-map-no, .cfg-map thead th.cfg-map-file { z-index: 5; }
+.cfg-map td { vertical-align: middle; padding-top: 0 !important; padding-bottom: 0 !important; }
+.cfg-map table { min-width: 1360px; table-layout: fixed; }
+.cfg-map .rt-confirm .mud-input-control { margin-top: 4px; }
+.cfg-map th { white-space: nowrap; }
+.cfg-map .cfg-map-no, .cfg-map .cfg-map-file { position: sticky; z-index: 3; background: var(--mud-palette-surface, #fff); }
+.cfg-map .cfg-map-no { left: 0; }
+.cfg-map .cfg-map-file { left: 44px; box-shadow: inset -1px 0 0 var(--mud-palette-table-lines, #e0e0e0); }
+.cfg-map tr.cfg-changed .cfg-map-no, .cfg-map tr.cfg-changed .cfg-map-file { background: linear-gradient(var(--mud-palette-warning-hover, #fff8e1), var(--mud-palette-warning-hover, #fff8e1)), var(--mud-palette-surface, #fff); }
+.cfg-map .cfg-map-file div { overflow-wrap: anywhere; }
+.cfg-map .mud-input-control { margin-top: 0; }
+tr.cfg-changed td { background: var(--mud-palette-warning-hover, #fff8e1); }
+tr.cfg-selected td { background: var(--mud-palette-primary-hover, #e3f2fd); }
+tr.cfg-selected td:first-child { box-shadow: inset 3px 0 0 var(--mud-palette-primary); }
+.cfg-issues { margin: 4px 0 0 0; padding-left: 18px; color: var(--mud-palette-error); font-size: .85rem; }

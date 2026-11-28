@@ -1,4 +1,4 @@
--- Code: View  Portal_Playbook_Content  v1.3  A visible playbook's questions, answers and answer data, one row per answer data item (or answer, or question)
+-- Code: View  Portal_Playbook_Content  v1.4  A visible playbook's questions, answers and answer data, one row per answer data item (or answer, or question)
 CREATE OR ALTER VIEW {[SchemaName]}.Portal_Playbook_Content AS
 -- for the playbook pages: each question, its answers in order, and what each answer asks for next. Only playbooks the
 -- signed-in organisation may see (Portal_Playbooks).
@@ -14,7 +14,7 @@ SELECT q.PlaybooksID, q.Playbooks_QuestionsID, q.QuestionKey, q.SectionName, q.D
        -- a workbook: what has been given (v1.3)
        ChosenAnswerID = q.AnswersID, q.Comment, QuestionAnsweredBy = q.AnsweredBy, QuestionAnsweredDate = q.AnsweredDate, QuestionScore = q.Score,
        ResponseStatus = {[SchemaName]}.KWName(q.ResponseStatusID),
-       d.DataSetKind, d.ValueText, d.ValueNumber, d.ValueDate, d.UploadID, DataAnsweredBy = d.AnsweredBy, DataAnsweredDate = d.AnsweredDate
+       d.DataSetKind, d.ValueText, d.ValueNumber, d.ValueDate, d.UploadID, d.StorageURI, DataAnsweredBy = d.AnsweredBy, DataAnsweredDate = d.AnsweredDate
 FROM   {[SchemaName]}.Playbooks_Questions q
 JOIN   {[SchemaName]}.Portal_Playbooks p ON p.PlaybooksID = q.PlaybooksID
 LEFT JOIN {[SchemaName]}.Keywords rb ON rb.KeywordsID = q.RequirementBasisID

@@ -1,0 +1,82 @@
+@* A document on a workbook's Upload item (an item with no kind of file, e.g. a password policy): the file is kept as it is
+   (FileStorage: SharePoint or this server) and its name and place are recorded on the answer (Workbook_Respond FILE), so the
+   questions about it can be answered next. Shown with a link to open it; it can be replaced or removed. (28 Nov 2026) *@
+@inherits AcePage
+@inject FileStorage Files
+@inject IDialogService DialogService
+
+@if (Item.StorageURI is not null && !busy)
+{
+    <div class="d-flex align-center gap-2 flex-wrap mb-1">
+        <StateChip State="Uploaded" />
+        <MudIcon Icon="@Icons.Material.Filled.Description" Size="Size.Small" Color="Color.Secondary" />
+        <MudLink Href="@($"{DataStoreExport.AnswerFilePrefix}{Item.Playbooks_AnswerDataID}")" Target="_blank"><strong>@Item.ValueText</strong></MudLink>
+        <span class="ace-muted">uploaded @Item.DataAnsweredDate?.ToString("d MMM yyyy HH:mm") by @Item.DataAnsweredBy</span>
+        @if (Context.CanEdit)
+        {
+            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete" OnClick="RemoveAsync">Remove</MudButton>
+        }
+    </div>
+}
+@if (busy)
+{
+    <div class="d-flex align-center gap-2 mb-1"><MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Secondary" /> Uploading <strong>@uploading</strong></div>
+}
+@if (Context.CanEdit && !busy)
+{
+    <MudFileUpload T="IBrowserFile" FilesChanged="UploadAsync" Accept=".pdf,.docx,.doc,.xlsx,.xls,.txt,.md,.png,.jpg,.jpeg">
+        <CustomContent Context="upload">
+            <MudButton Variant="@(Item.StorageURI is null ? Variant.Filled : Variant.Outlined)" Color="Color.Secondary" Size="Size.Small"
+                       StartIcon="@Icons.Material.Filled.UploadFile" OnClick="@(() => upload.OpenFilePickerAsync())">
+                @(Item.StorageURI is null ? Context.Prompt : "Replace it")
+            </MudButton>
+        </CustomContent>
+        <SelectedTemplate Context="chosen"></SelectedTemplate>
+    </MudFileUpload>
+    <MudText Typo="Typo.caption" Class="ace-muted d-block mt-1">PDF, Word, Excel or a picture. It is kept as it is; answer the questions about it below.</MudText>
+}
+
+@code {
+    [Parameter, EditorRequired] public WorkbookUploadContext Context { get; set; } = default!;
+    /// <summary>The Upload item as the workbook shows it (its file name, place and who uploaded it).</summary>
+    [Parameter, EditorRequired] public PbContent Item { get; set; } = default!;
+
+    private bool busy;
+    private string? uploading;
+
+    private async Task UploadAsync(IBrowserFile? file)
+    {
+        if (file is null) return;
+        if (Files.Validate(file.Name, file.Size) is { } problem) { Snackbar.Add(problem, Severity.Warning); return; }
+        busy = true; uploading = file.Name; StateHasChanged();
+        try
+        {
+            FileStorage.Saved saved;
+            await using (var stream = file.OpenReadStream(Files.MaxBytes))
+                saved = await Files.SaveAsync(new("Workbooks", Context.PlaybookId, Context.Prompt), file.Name, stream);
+            if (saved.Note is not null) Snackbar.Add(saved.Note, Severity.Warning);
+            await Db.ProcAsync<object>("Workbook_Respond", new
+            {
+                inCmd = "FILE", inPlaybookID = Context.PlaybookId, inDataID = Context.AnswerDataId, inText = file.Name, inStorageURI = saved.StorageUri
+            });
+            Snackbar.Add($"{file.Name} uploaded ({saved.Where}).", Severity.Success);
+            await Context.Changed();
+        }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
+        catch (Exception e) { Snackbar.Add($"The upload stopped: {e.Message}", Severity.Error); }
+        finally { busy = false; uploading = null; StateHasChanged(); }
+    }
+
+    private async Task RemoveAsync()
+    {
+        var sure = await DialogService.ShowMessageBoxAsync($"Remove {Item.ValueText}?",
+            "The document is taken off this answer (it stays in the question's notes history). Upload another one when you have it.",
+            yesText: "Remove", cancelText: "Cancel");
+        if (sure != true) return;
+        if (await TryAsync(() => Db.ProcAsync<object>("Workbook_Respond", new
+            {
+                inCmd = "FILE", inPlaybookID = Context.PlaybookId, inDataID = Context.AnswerDataId, inText = Item.ValueText, inStorageURI = (string?)null
+            }), $"{Item.ValueText} removed."))
+            await Context.Changed();
+    }
+}

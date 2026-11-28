@@ -1,4 +1,4 @@
-﻿:root {
+:root {
     --ace-navy: #1B6B1B;
     --ace-teal: #4E9E2A;
     --ace-gold: #C9A227;
@@ -256,19 +256,8 @@ html, body {
 .cfg-action { padding: 14px; border: 1px solid var(--ace-line); border-radius: 6px; background: #FAFBFC; }
 .cfg-columns { display: flex; flex-wrap: wrap; gap: 6px; }
 .cfg-column { font-family: Consolas, monospace; font-size: .78rem; padding: 2px 8px; border-radius: 4px; background: #EEF3EA; border: 1px solid #D5E3CC; }
-.cfg-stats { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
-.cfg-stat { border: 1px solid var(--ace-line); border-radius: 8px; padding: 8px 14px; min-width: 110px; background: #fff; border-left: 4px solid #C9D1DB; }
-.cfg-stat-value { font-size: 1.25rem; font-weight: 700; }
-.cfg-stat-label { font-size: .76rem; color: var(--ace-muted); }
-.cfg-stat-bad { border-left-color: var(--ace-red); }
-.cfg-stat-warn { border-left-color: var(--ace-gold); }
-.cfg-stat-good { border-left-color: var(--ace-teal); }
-.cfg-rows .mud-table-cell { font-size: .8rem; white-space: nowrap; }
-.cfg-rows .cfg-why { white-space: normal; min-width: 220px; max-width: 340px; color: var(--ace-muted); }
 @media (max-width: 1100px) { .cfg-grid-split { grid-template-columns: 1fr; } .cfg-grid-editor { position: static; max-height: none; } }
 .ace-split > *, .cfg-grid-split > * { min-width: 0; }
-.cfg-scroll-x { overflow-x: auto; }
-.cfg-map thead th.cfg-map-no, .cfg-map thead th.cfg-map-file { z-index: 5; }
 
 /* 6.11.11.005: playbook grids (spreadsheet style) */
 .cfg-sheet .mud-table-cell { white-space: nowrap; font-size: .82rem; padding: 4px 10px; vertical-align: top; }
@@ -319,27 +308,13 @@ html, body {
 .ace-rownotes .ace-notes-history { max-height: 220px; overflow-y: auto; }
 
 /* client data: the column map (DataImportPanel) */
-.cfg-map td { vertical-align: middle; padding-top: 0 !important; padding-bottom: 0 !important; }
 /* 27 Nov 2026: the column map keeps its columns readable and scrolls sideways (it was squeezed to the panel's width);
    # and "In the file" stay in view while it scrolls */
-.cfg-map table { min-width: 1360px; table-layout: fixed; }
-.cfg-map .rt-confirm .mud-input-control { margin-top: 4px; }
 .cfg-warn-text { color: var(--mud-palette-warning-darken, #b26a00); }
-.cfg-map th { white-space: nowrap; }
-.cfg-map .cfg-map-no, .cfg-map .cfg-map-file { position: sticky; z-index: 3; background: var(--mud-palette-surface, #fff); }
-.cfg-map .cfg-map-no { left: 0; }
-.cfg-map .cfg-map-file { left: 44px; box-shadow: inset -1px 0 0 var(--mud-palette-table-lines, #e0e0e0); }
-.cfg-map tr.cfg-changed .cfg-map-no, .cfg-map tr.cfg-changed .cfg-map-file { background: linear-gradient(var(--mud-palette-warning-hover, #fff8e1), var(--mud-palette-warning-hover, #fff8e1)), var(--mud-palette-surface, #fff); }
-.cfg-map .cfg-map-file div { overflow-wrap: anywhere; }
-.cfg-map .mud-input-control { margin-top: 0; }
-tr.cfg-changed td { background: var(--mud-palette-warning-hover, #fff8e1); }
-tr.cfg-selected td { background: var(--mud-palette-primary-hover, #e3f2fd); }
-tr.cfg-selected td:first-child { box-shadow: inset 3px 0 0 var(--mud-palette-primary); }
 
 
 
 /* column problems listed under a failed upload */
-.cfg-issues { margin: 4px 0 0 0; padding-left: 18px; color: var(--mud-palette-error); font-size: .85rem; }
 
 
 /* page sections (SectionHeader): a chapter-style heading with a rule across the page; parts of a section (SubHeader) */

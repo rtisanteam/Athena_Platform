@@ -1,10 +1,10 @@
+using Rtisan.Shared.Platform;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using ExcelDataReader;
-using CFGC.Portal.Data;
 
-namespace CFGC.Portal.Services;
+namespace Rtisan.Shared.DataImport;
 
 /// <summary>Reads a client's data file the way a person sees it, whatever produced it:
 ///  - Excel (.xlsx, .xls): the first sheet. Dates come out as dd/MM/yyyy and numbers as plain numbers, as in a CSV.

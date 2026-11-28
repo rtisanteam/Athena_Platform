@@ -1,4 +1,4 @@
--- Table: Playbooks_AnswerData  v2.2  What an answer asks for next (a date, an upload, a comment), and in a workbook what was given
+-- Table: Playbooks_AnswerData  v2.3  What an answer asks for next (a date, an upload, a comment), and in a workbook what was given
 CREATE TABLE {[SchemaName]}.{@TableName} (
 {@KeyColumns}
     [PlaybooksID] nvarchar(20) NOT NULL,
@@ -19,6 +19,7 @@ CREATE TABLE {[SchemaName]}.{@TableName} (
     [ValueNumber] decimal(19,4) NULL,
     [ValueDate] date NULL,
     [UploadID] nvarchar(20) NULL,                       -- workbook: the uploaded file (Data_Uploads)
+    [StorageURI] nvarchar(1000) NULL,                   -- workbook: where an uploaded document is kept (an Upload item with no kind of file, e.g. a policy; v2.3)
     [AnsweredBy] varchar(60) NULL,
     [AnsweredDate] datetime NULL,
 {@AuditColumns}

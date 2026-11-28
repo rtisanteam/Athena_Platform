@@ -3,7 +3,7 @@
    out) or put back, with a reason (Data_Upload OVERRIDE); the decision is kept across checks until the file is uploaded again. *@
 @inherits AcePage
 @inject IDialogService DialogService
-@inject CFGC.Portal.Services.DataUploader Uploader
+@inject Rtisan.Shared.DataImport.DataUploader Uploader
 
 @if (summary is null)
 {
@@ -215,7 +215,7 @@ else
     [Parameter] public bool ShowRows { get; set; }
     [Parameter] public bool AllowAccept { get; set; }
     /// <summary>The workbook and kind of file: which data set is shown (and where rows are accepted or excluded).</summary>
-    [Parameter, EditorRequired] public CFGC.Portal.Services.DataUploader.DataScope Scope { get; set; } = default!;
+    [Parameter, EditorRequired] public Rtisan.Shared.DataImport.DataUploader.DataScope Scope { get; set; } = default!;
     private string rt = "";             // the data set (ReportType) of that kind of file
 
     private List<DataValidationRow>? summary;

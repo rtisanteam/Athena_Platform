@@ -9,7 +9,7 @@
 
     <!-- release numbering: year.month.day.release-of-the-day (2026-11-02, release 001) -->
     <Version>6.11.13.3</Version>
-    <InformationalVersion>6.11.13.005</InformationalVersion>
+    <InformationalVersion>6.11.13.006</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>QwikWins Portal</Product>
     <Company>Rtisan Ltd</Company>

@@ -1,3 +1,4 @@
+using Rtisan.Shared.DataImport;
 using AthenaCE.Portal.Components;
 using AthenaCE.Portal.Data;
 using AthenaCE.Portal.Services;
@@ -19,7 +20,10 @@ builder.Services.AddRtisanShared<AceConnections>(p =>
     p.DefaultSchema = "ACE";       // premium clients have schemas of their own (ACE_RVER ...), so any valid schema name is accepted
     p.TokenCookie = AccountService.TokenCookie;      // the session cookies, for shared endpoints outside a circuit (support pictures)
     p.SchemaCookie = AccountService.SchemaCookie;
+    p.UploadComponent = typeof(Rtisan.Shared.DataImport.Components.WorkbookUpload);   // a system report: column map, checks, load, processed data (ACE.Data_Upload)
+    p.DefaultFileKind = null;                       // an Upload item with no kind of file is a document (a policy), kept as it is
 });
+builder.Services.AddRtisanDataImport(builder.Configuration);   // the data import (as CFGC's) and uploads (FileStorage)
 builder.Services.AddScoped<AccountService>();
 
 builder.Services.Configure<DocumentStoreOptions>(builder.Configuration.GetSection("Documents"));
@@ -50,4 +54,5 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()
     .AddAdditionalAssemblies(RtisanShared.Assembly);
 
+app.MapDataStoreExport();                             // a data set as CSV, and documents kept on workbook answers
 app.Run();

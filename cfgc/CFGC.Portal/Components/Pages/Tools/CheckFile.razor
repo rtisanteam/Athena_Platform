@@ -2,7 +2,7 @@
 @* One file check: its file, uploaded and taken through the workbook's own steps (WorkbookUpload with the check's data set:
    column map, checks and rows, load, file summary, processed data), none of which touches the workbook's data. *@
 @inherits AcePage
-@inject CFGC.Portal.Services.DataUploader Uploader
+@inject Rtisan.Shared.DataImport.DataUploader Uploader
 @inject IDialogService DialogService
 
 <PageTitle>@(check?.CheckName ?? "File check") · @Product.Name</PageTitle>

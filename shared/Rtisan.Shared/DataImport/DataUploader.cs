@@ -1,9 +1,9 @@
+using Rtisan.Shared.Platform;
 using System.Data;
 using System.Text.Json;
 using Dapper;
-using CFGC.Portal.Data;
 
-namespace CFGC.Portal.Services;
+namespace Rtisan.Shared.DataImport;
 
 /// <summary>A client's data file, from the workbook into the Data Harvester, through CFG.Data_Upload (sql/cfg/code/30).
 /// The portal reads the file itself (<see cref="DataFileReader"/>: CSV or Excel) and works by column NAME:
@@ -81,8 +81,8 @@ public sealed class DataUploader(AceDb db, FileStorage files)
         db.QueryAsync<UploadColumnRow>("select * from {S}.Portal_Data_Upload_Columns where Data_UploadsID = @id order by FilePosition", new { id = uploadId });
 
     /// <summary>The choices for the column map's options (keywords DHS_Map_*), first = the default.</summary>
-    public Task<List<ChoiceKeyword>> ChoicesAsync() =>
-        db.QueryAsync<ChoiceKeyword>("select Category, Value, Label, SortOrder from {S}.Portal_Choices where Category like 'DHS[_]Map[_]%' order by Category, SortOrder");
+    public Task<List<DataChoice>> ChoicesAsync() =>
+        db.QueryAsync<DataChoice>("select Category, Value, Label, SortOrder from {S}.Portal_Choices where Category like 'DHS[_]Map[_]%' order by Category, SortOrder");
 
     // ------------------------------------------------------------------ 1. profile
     public async Task<DataUploadRow?> ProfileAsync(DataScope scope, string? answerDataId, string fileName, string storageUri, string fullPath,

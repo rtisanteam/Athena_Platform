@@ -3,7 +3,7 @@
    the data import's own steps (upload, column map, checks, load, processed data) into a data set of its own, so nothing it
    does touches the workbook's data (CFG.Data_Check; docs/file-check-utility-plan.md). *@
 @inherits AcePage
-@inject CFGC.Portal.Services.DataUploader Uploader
+@inject Rtisan.Shared.DataImport.DataUploader Uploader
 @inject IDialogService DialogService
 
 <PageTitle>Check a file · @Product.Name</PageTitle>
@@ -15,7 +15,7 @@ else
     <ScreenInstructions ScreenKey="CheckFiles" ScreenName="Check a file" />
 
     <SectionHeader Title="File checks" Class="cfg-first"
-                   Caption="@($"Each check runs a file through the same steps as the workbook: column map, checks, load and the processed data, in a space of its own. {checks.Count} of {CFGC.Portal.Services.DataUploader.MaxChecks} used: delete a check to make space for another.")">
+                   Caption="@($"Each check runs a file through the same steps as the workbook: column map, checks, load and the processed data, in a space of its own. {checks.Count} of {Rtisan.Shared.DataImport.DataUploader.MaxChecks} used: delete a check to make space for another.")">
         <Actions>
             @if (CanEdit)
             {
@@ -27,7 +27,7 @@ else
     @if (Full && CanEdit)
     {
         <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
-            All @CFGC.Portal.Services.DataUploader.MaxChecks checks are in use: delete one to make space for another.
+            All @Rtisan.Shared.DataImport.DataUploader.MaxChecks checks are in use: delete one to make space for another.
         </MudAlert>
     }
 
@@ -108,7 +108,7 @@ else
 
     /// <summary>Portal administrators for now (Data_Check NEW / DELETE are PortalAdmin).</summary>
     private bool CanEdit => Session.IsPortalAdmin && Session.CanEdit;
-    private bool Full => checks.Count >= CFGC.Portal.Services.DataUploader.MaxChecks;
+    private bool Full => checks.Count >= Rtisan.Shared.DataImport.DataUploader.MaxChecks;
     private bool NameTaken => !string.IsNullOrWhiteSpace(newName) && checks.Any(c => string.Equals(c.CheckName, newName.Trim(), StringComparison.OrdinalIgnoreCase));
     private bool CanStart => !string.IsNullOrWhiteSpace(newName) && !NameTaken && newWorkbook is not null && newKind is not null && !Full;
 

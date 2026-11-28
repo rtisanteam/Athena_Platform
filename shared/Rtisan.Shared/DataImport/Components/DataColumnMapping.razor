@@ -6,7 +6,7 @@
    is a new field: this is how the column map is built. Saving maps the columns, then imports the file in the map order. *@
 @inherits AcePage
 @inject IDialogService DialogService
-@inject CFGC.Portal.Services.DataUploader Uploader
+@inject Rtisan.Shared.DataImport.DataUploader Uploader
 
 @if (up is not null)
 {
@@ -154,12 +154,12 @@
     private sealed class Row
     {
         public required UploadColumnRow Col { get; init; }
-        public required CFGC.Portal.Services.DataUploader.ColumnDecision D { get; init; }
+        public required Rtisan.Shared.DataImport.DataUploader.ColumnDecision D { get; init; }
     }
 
     private DataUploadRow? up;
     private List<ColumnMapRow> fields = [];
-    private List<ChoiceKeyword> choices = [];
+    private List<DataChoice> choices = [];
     private List<Row> rows = [];
     private bool busy;
     private string? step;
@@ -188,11 +188,11 @@
 
     /// <summary>A column that matched goes to its field; any other is a new field with the defaults: loaded, named after its
     /// header, text as long as its longest value, not a duplicate key, loaded when empty, auto-detect on.</summary>
-    private CFGC.Portal.Services.DataUploader.ColumnDecision Decide(UploadColumnRow c) => c.DataKey is not null
+    private Rtisan.Shared.DataImport.DataUploader.ColumnDecision Decide(UploadColumnRow c) => c.DataKey is not null
         ? new() { Position = c.FilePosition, Action = "Map", DataKey = c.DataKey }
         : new()
         {
-            Position = c.FilePosition, Action = "Add", DesiredTitle = CFGC.Portal.Services.DataFileReader.TitleOf(c.ColumnKey) is { Length: > 0 } t ? t : c.ColumnKey,
+            Position = c.FilePosition, Action = "Add", DesiredTitle = Rtisan.Shared.DataImport.DataFileReader.TitleOf(c.ColumnKey) is { Length: > 0 } t ? t : c.ColumnKey,
             ForDataHub = Default("DHS_Map_ForDataHub", "Yes") == "Yes",
             DesiredType = Default("DHS_Map_DataType", "varchar"),
             DesiredLength = c.MaxLength is > 0 ? Math.Min(c.MaxLength.Value, 8000) : 50,
@@ -211,7 +211,7 @@
         else { r.D.Action = "Map"; r.D.DataKey = v; }
     }
 
-    private static void Copy(CFGC.Portal.Services.DataUploader.ColumnDecision from, CFGC.Portal.Services.DataUploader.ColumnDecision to)
+    private static void Copy(Rtisan.Shared.DataImport.DataUploader.ColumnDecision from, Rtisan.Shared.DataImport.DataUploader.ColumnDecision to)
     {
         to.Action = from.Action; to.DataKey = from.DataKey; to.DesiredTitle = from.DesiredTitle; to.ForDataHub = from.ForDataHub;
         to.DesiredType = from.DesiredType; to.DesiredLength = from.DesiredLength; to.DeDuplicateField = from.DeDuplicateField;
@@ -292,7 +292,7 @@
         await FinishAsync(ok, result);
     }
 
-    private Progress<CFGC.Portal.Services.DataUploader.Step> Progress() =>
+    private Progress<Rtisan.Shared.DataImport.DataUploader.Step> Progress() =>
         new(s => { step = s.Text; _ = InvokeAsync(StateHasChanged); });
 
     private async Task FinishAsync(bool ok, DataUploadRow? result)

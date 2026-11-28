@@ -28,6 +28,10 @@ public sealed class PortalProduct
     /// null when the product has none (the item then says uploads are not available here). It is given
     /// <see cref="WorkbookUploadContext"/> as its <c>Context</c> parameter.</summary>
     public Type? UploadComponent { get; set; }
+
+    /// <summary>The kind of file an Upload item with none is taken as: Transactions (CFGC: every upload is a data file), or
+    /// null (Athena-CE): an item with no kind of file is a document (a policy), kept on the answer as it is (DocumentUpload).</summary>
+    public string? DefaultFileKind { get; set; } = "Transactions";
 }
 
 /// <summary>What the shared database access needs from a portal's connection settings.</summary>
