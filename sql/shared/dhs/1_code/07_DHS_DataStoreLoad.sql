@@ -1,4 +1,4 @@
--- Code: Procedure  DHS_DataStoreLoad  v1.0  Data Harvester: refills the data store from the raw table
+-- Code: Procedure  DHS_DataStoreLoad  v1.1  Data Harvester: refills the data store from the raw table
 -- Taken from the CFG schema's Data Harvester (28 Nov 2026), written for any schema ({[SchemaName]}), so Athena-CE runs the same engine.
 CREATE OR ALTER PROCEDURE {[SchemaName]}.DHS_DataStoreLoad
 	@inReportOwner			varchar(70)		,
@@ -175,7 +175,7 @@ select @LastSourceTable
 		END  --- write processing the info to the log
 
 		--- now re-initilise the variables
-		select  @Insertfields='(SourceTable, ReportOwner, SourceFileName,SourceProcessDate,LoadDate,DataValidation,DataValidationStatus,', 
+		select  @Insertfields='([SourceTable],[ReportOwner],[SourceFileName],[SourceProcessDate],[LoadDate],[DataValidation],[DataValidationStatus],',   -- 1.1: names in brackets 
 				@selectfields='SourceTable, ReportOwner, SourceFilename, ProcessDate,getdate() as ''LoadDate'',DataValidation,DataValidationStatus,',
 				@DeDeupFields=''
 		select @LastSourceTable=rtrim(@SourceTable), @LastTargetTable=Rtrim(@TargetTable), @LastReportOwner=@ReportOwner
@@ -208,7 +208,7 @@ select @LastSourceTable
 	if 	@NewFieldCheck is null BEGIN --- check if this is a new field 
 		--- Add the field to the DataStore
 		if @Debugmode='Yes' print '---  Adding new field ' +  @iDesiredTitle + ' '+ @DesiredDataType + ' NULL' 
-		select  @SQLCmd='ALTER TABLE ' + @LastTargetTable + ' ADD '+ @iDesiredTitle + ' '+ @DesiredDataType + ' NULL' 
+		select  @SQLCmd='ALTER TABLE ' + @LastTargetTable + ' ADD '+ quotename(@iDesiredTitle) + ' '+ @DesiredDataType + ' NULL'   -- 1.1: a name like Update is a keyword 
 		exec (@SQLCmd)
 		select @TotalRowCount=@@ROWCOUNT
 
@@ -241,9 +241,10 @@ select @LastSourceTable
 --- select '###fields>',charindex(@iDesiredTitle, @Insertfields),@iDesiredTitle,@Insertfields
 	--- check if this field is already in the list of fields
 ---  tester when a filed ended with the same name select concat('',@iDesiredTitle,','), @Insertfields, charindex(concat('',@iDesiredTitle,','), @Insertfields)
-	if charindex(concat('',@iDesiredTitle,','), @Insertfields)=0 BEGIN  -- new field to be added to the insert list
+	-- 1.1 (28/11/26): each name in brackets, so Owner is not found inside ReportOwner (Owner was never loaded) and Update is not a keyword
+	if charindex(concat('[',@iDesiredTitle,'],'), @Insertfields)=0 BEGIN  -- new field to be added to the insert list
 
-		select	@Insertfields	=@Insertfields + ''+@iDesiredTitle+'' + ',' ,
+		select	@Insertfields	=@Insertfields + '['+@iDesiredTitle+']' + ',' ,
 				@selectfields	=@selectfields + @DesiredDataType + ','
 
 		select @MsgText=@MSGPrefix + '---- Adding to INSERT field list :' + @Insertfields

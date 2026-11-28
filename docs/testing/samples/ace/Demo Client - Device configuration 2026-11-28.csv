@@ -1,0 +1,9 @@
+Device name,Screen lock minutes,Auto-run enabled,Default accounts enabled,Lockout or throttling
+LT-001,5,No,No,Yes
+LT-002,10,No,No,Yes
+LT-003,,No,No,Yes
+LT-004,30,No,No,Yes
+LT-005,5,Yes,No,Yes
+DT-001,10,No,Yes,Yes
+DT-002,10,No,No,No
+SV-001,15,No,No,Yes

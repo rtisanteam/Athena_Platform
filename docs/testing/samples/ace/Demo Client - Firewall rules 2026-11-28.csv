@@ -1,0 +1,9 @@
+Rule name,Direction,Source,Port or service,Action,Admin service,Business reason,Last reviewed
+Block all inbound,Inbound,Any,Any,Deny,No,Default deny,2026-10-29
+Web server HTTPS,Inbound,Any,443,Allow,No,Customer website,2026-09-29
+Remote desktop,Inbound,Any,3389,Allow,Yes,Support access,2026-08-30
+Mail relay,Inbound,203.0.113.10,25,Allow,No,,2026-08-20
+VPN,Inbound,Any,1194,Allow,No,Staff remote access,2025-07-16
+Firewall admin,Inbound,10.0.0.0/24,8443,Allow,Yes,Admin from the office network only,
+Outbound web,Outbound,10.0.0.0/16,"80,443",Allow,No,Browsing,2026-10-29
+Outbound DNS,Outbound,10.0.0.0/16,53,Allow,No,Name lookups,2026-10-29

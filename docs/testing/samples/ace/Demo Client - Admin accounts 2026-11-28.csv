@@ -1,0 +1,7 @@
+User name,Admin role or group,Separate admin account,Email or web access,MFA enforced,Approved by
+adm.o.walsh,Helpdesk administrators,Yes,No,Yes,adm.q.fraser
+adm.q.fraser,Global administrator,Yes,No,Yes,n.reid
+adm.r.singh,Server administrators,Yes,Yes,Yes,adm.q.fraser
+g.hughes,Local administrators,No,Yes,Yes,adm.q.fraser
+adm.backup,Backup operators,Yes,No,No,adm.q.fraser
+adm.contractor,Domain administrators,Yes,No,Yes,

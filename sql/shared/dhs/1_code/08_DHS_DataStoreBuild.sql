@@ -1,4 +1,4 @@
--- Code: Procedure  DHS_DataStoreBuild  v1.0  Data Harvester: builds (or rebuilds) the data store and runs the validation
+-- Code: Procedure  DHS_DataStoreBuild  v1.1  Data Harvester: builds (or rebuilds) the data store and runs the validation
 -- Taken from the CFG schema's Data Harvester (28 Nov 2026), written for any schema ({[SchemaName]}), so Athena-CE runs the same engine.
 ---------------------------------------------------------------------------------------------- 7. DHS_DataStoreBuild (Rab Bassi; changed: result columns on the store, runs the validation at the end)
 CREATE OR ALTER PROCEDURE {[SchemaName]}.[DHS_DataStoreBuild]
@@ -126,7 +126,7 @@ WHILE (@@FETCH_STATUS=0) BEGIN  -- read through Columns to be added
 					else  'varchar(100)'
 			END
 
-	select @SQLCmdline='Alter Table ' + @DataStoreName + ' ADD ' + rtrim(@iDesiredTitle) + ' ' + @DesiredDataType + ' null'
+	select @SQLCmdline='Alter Table ' + @DataStoreName + ' ADD ' + quotename(rtrim(@iDesiredTitle)) + ' ' + @DesiredDataType + ' null'   -- 1.1: a name like Update is a keyword
 --- select '###>', @SQLCmdline
 	exec {[SchemaName]}.DHS_RunSQL @SQLCmdline=@SQLCmdline, @SQLReturnCode=@SQLReturnCode output, @SQLReturnText=@SQLReturnText output 
 --- select '###>', @SQLCmdline, 	@SQLReturnCode

@@ -1,0 +1,11 @@
+Device name,Device type,Operating system,OS version,End of support,Last seen,Owner
+LT-001,Laptop,Windows 11,24H2,2027-10-12,2026-11-28,a.patel
+LT-002,Laptop,Windows 11,24H2,2027-10-12,2026-11-27,b.okafor
+LT-003,Laptop,Windows 10,22H2,2025-10-14,2026-11-26,c.nguyen
+LT-004,Laptop,macOS,15.1,,2026-11-28,d.murphy
+LT-005,Laptop,Windows 11,23H2,2027-11-09,2026-10-14,e.kowalski
+DT-001,Desktop,Windows 11,24H2,2027-10-12,2026-11-28,g.hughes
+DT-002,Desktop,Windows 11,24H2,2027-10-12,2026-11-25,
+SV-001,Server,Windows Server 2022,21H2,2031-10-14,2026-11-28,adm.q.fraser
+PH-001,Phone,iOS,18.1,,2026-11-27,n.reid
+PH-002,Phone,Android,15,,2026-11-26,f.santos

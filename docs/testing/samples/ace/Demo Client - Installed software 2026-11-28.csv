@@ -1,0 +1,9 @@
+Device name,Software,Version,Licensed,End of support
+LT-001,Microsoft 365 Apps,2410,Yes,
+LT-001,Google Chrome,131,Yes,
+LT-002,Microsoft 365 Apps,2410,Yes,
+LT-003,Adobe Flash Player,32.0,Yes,2020-12-31
+LT-004,Zoom,6.2,Yes,
+DT-001,Sage 50,30.0,No,
+DT-002,7-Zip,24.08,Yes,
+SV-001,SQL Server 2014,12.0,Yes,2024-07-09

@@ -1,0 +1,9 @@
+User name,Account type,Service,Registered,Enforced,Methods
+a.patel,User,Microsoft 365,Yes,Yes,Authenticator app
+b.okafor,User,Microsoft 365,Yes,Yes,Authenticator app
+e.kowalski,User,Microsoft 365,Yes,No,Authenticator app
+h.ali,User,Microsoft 365,Yes,Yes,SMS
+adm.q.fraser,Admin,Microsoft 365,Yes,Yes,FIDO2 key
+adm.r.singh,Admin,Microsoft 365,No,No,
+svc.crm-sync,Service,CRM,No,No,
+n.reid,User,Microsoft 365,Yes,Yes,Authenticator app

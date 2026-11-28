@@ -100,7 +100,7 @@ order  by iif(d.DataSetKind = @inFileKind, 0, 1), d.DataOrder, d.ID
 if @Item is null BEGIN raiserror('This workbook has no rules for its %s files.', 16, 1, @inFileKind); return 1; END
 
 declare @R table (Seq int identity(1, 1) primary key, RuleID nvarchar(20), RuleKey varchar(40), Kind varchar(20), Name nvarchar(100),
-                  RType varchar(20), SqlType varchar(40), Expr nvarchar(max), RV int null, Personal bit not null default 0, Src sysname null, Err nvarchar(2000) null)
+                  RType varchar(20), SqlType varchar(40), Expr nvarchar(max), RV int null, Personal bit not null default 0, Col nvarchar(128) null, Src sysname null, Err nvarchar(2000) null)
 insert @R (RuleID, RuleKey, Kind, Name, RType, SqlType, Expr, RV, Personal)
 select r.Playbooks_RulesID, r.RuleKey, k.Kind, r.Name, k.RType,
        case when k.Kind = 'Check' then 'int'                                        -- a check's column: the row's risk value (1.2)
@@ -117,6 +117,8 @@ where  r.Playbooks_AnswerDataID = @Item and r.IsIncluded = 1 and r.StatusID = @A
 and   (k.Kind <> 'Check' or r.RiskValue is not null
        or exists (select 1 from {[SchemaName]}.Playbooks_RuleLines l where l.Playbooks_RulesID = r.Playbooks_RulesID and l.StatusID = @Active and l.RiskValue is not null))
 order  by r.RuleOrder, r.ID
+-- each rule's column: its name; a check named like a field (e.g. Auto-run enabled) is <name> check, so no two columns clash (1.2)
+update r set Col = case when r.Kind = 'Check' and exists (select 1 from @R x where x.Name = r.Name and x.Seq <> r.Seq) then concat(r.Name, ' check') else r.Name end from @R r
 declare @HasChecks bit = iif(exists (select 1 from @R where Kind = 'Check'), 1, 0)
 -- a report's risk (Score) only where there are risk checks
 if @HasChecks = 0 delete @R where Kind = 'Score'
@@ -136,12 +138,12 @@ where  r.Kind = 'Field'
 update c set Used = 1 from @Cols c where exists (select 1 from @R r where r.Src = c.Name)
 -- a column with the same name as a rule or a fixed column is not kept twice
 update c set Used = 1 from @Cols c
-where  exists (select 1 from @R r where r.Name = c.Name) or c.Name in ('File', 'Row', 'File data date', 'Ageing date', 'Check result', 'Check notes', 'Findings', 'Risk')
+where  exists (select 1 from @R r where r.Col = c.Name) or c.Name in ('File', 'Row', 'File data date', 'Ageing date', 'Check result', 'Check notes', 'Findings', 'Risk')
 
 -- what a formula's references stand for: {R:key} a field or calculation; {A:key} an answer's item - a date item is the ageing date,
 -- a number item its number (e.g. the policy's days), any other its text. An item on more than one answer: the one answered (1.2)
 declare @Refs table (Ref varchar(60) primary key, SqlText nvarchar(400), RType varchar(20))
-insert @Refs select concat('{R:', RuleKey, '}'), quotename(Name), RType from @R where Kind <> 'Score'
+insert @Refs select concat('{R:', RuleKey, '}'), quotename(Col), RType from @R where Kind <> 'Score'
 insert @Refs
 select x.Ref, x.SqlText, x.RType
 from  (select Ref = concat('{A:', d.DataKey, '}'),
@@ -161,7 +163,7 @@ where  x.Pick = 1 and not exists (select 1 from @Refs r where r.Ref = x.Ref)
 set @sql = concat('if object_id(''{[SchemaName]}.', quotename(@Building), ''') is not null drop table {[SchemaName]}.', quotename(@Building))
 exec sp_executesql @sql
 declare @Sel nvarchar(max), @Extra nvarchar(max)
-select @Sel = string_agg(cast(concat(quotename(r.Name), ' = ',
+select @Sel = string_agg(cast(concat(quotename(r.Col), ' = ',
            case when r.Kind <> 'Field' or r.Src is null then concat('cast(null as ', r.SqlType, ')')
                 when r.RType = 'Date' then concat('cast(', {[SchemaName]}.DHS_SqlDateExpr(concat('s.', quotename(r.Src))), ' as date)')
                 when r.RType = 'Number' then concat('try_convert(decimal(19,4), ', {[SchemaName]}.DHS_SqlNumberExpr(concat('s.', quotename(r.Src))), ')')
@@ -187,7 +189,7 @@ set @n = @@rowcount
 ---------------------------------------------------------------------------------------------- RUN: the calculations, bands and checks, in order
 declare @Seq int = 0, @Kind varchar(20), @Name nvarchar(100), @SqlType varchar(40), @Expr nvarchar(max), @RuleID nvarchar(20), @RV int, @Ref varchar(60)
 while 1 = 1 BEGIN
-    select top 1 @Seq = Seq, @Kind = Kind, @Name = Name, @SqlType = SqlType, @Expr = Expr, @RuleID = RuleID, @RV = RV
+    select top 1 @Seq = Seq, @Kind = Kind, @Name = Col, @SqlType = SqlType, @Expr = Expr, @RuleID = RuleID, @RV = RV
     from   @R where Seq > @Seq and Kind in ('Calculation', 'Band', 'Check') order by Seq
     if @@rowcount = 0 break
     -- a check without lines but with a formula: the formula is its condition, and a row meeting it has the check's risk (1.2)
@@ -262,8 +264,8 @@ END
 declare @MaxRisk int, @Findings int, @ReportRisk nvarchar(100)
 if @HasChecks = 1 BEGIN
     declare @F nvarchar(max), @M nvarchar(max)
-    select @F = string_agg(cast(concat('iif(', quotename(Name), ' is not null, N''', replace(Name, '''', ''''''), ''', null)') as nvarchar(max)), ', ') within group (order by Seq),
-           @M = string_agg(cast(concat('(', quotename(Name), ')') as nvarchar(max)), ', ') within group (order by Seq)
+    select @F = string_agg(cast(concat('iif(', quotename(Col), ' is not null, N''', replace(Name, '''', ''''''), ''', null)') as nvarchar(max)), ', ') within group (order by Seq),
+           @M = string_agg(cast(concat('(', quotename(Col), ')') as nvarchar(max)), ', ') within group (order by Seq)
     from   @R where Kind = 'Check' and Err is null
     if @F is not null BEGIN
         set @sql = concat('update {[SchemaName]}.', quotename(@Building), ' set [Findings] = nullif(concat_ws(N''; '', ', @F, ', null), N''''),',
