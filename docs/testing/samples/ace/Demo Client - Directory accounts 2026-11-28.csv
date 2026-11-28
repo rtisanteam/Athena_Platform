@@ -1,0 +1,26 @@
+User name,Department,Role or title,Account type,Enabled,Password last changed,MFA enforced,Last sign-in,Leave date
+a.patel,Finance,Finance Director,User,Yes,2026-10-29,Yes,2026-11-27,
+b.okafor,Finance,Credit Controller,User,Yes,2026-10-14,Yes,2026-11-28,
+c.nguyen,Finance,Accounts Assistant,User,Yes,2026-07-31,Yes,2026-11-26,
+d.murphy,Sales,Sales Manager,User,Yes,2026-09-29,Yes,2026-11-27,
+e.kowalski,Sales,Account Executive,User,Yes,2026-08-25,No,2026-11-25,
+f.santos,Sales,Account Executive,User,Yes,2026-11-18,Yes,2026-11-28,
+g.hughes,Operations,Operations Manager,User,Yes,2026-09-14,Yes,2026-11-27,
+h.ali,Operations,Warehouse Supervisor,User,Yes,2026-05-12,No,2026-11-14,
+i.brennan,Operations,Logistics Coordinator,User,Yes,2026-08-31,Yes,2026-11-28,
+j.chen,HR,HR Business Partner,User,Yes,2026-11-08,Yes,2026-11-27,
+k.morris,HR,Payroll Officer,User,Yes,,No,,
+l.davies,Marketing,Marketing Executive,User,Yes,2026-10-09,Yes,2026-11-24,
+m.ahmed,Marketing,Designer,User,No,2026-02-01,No,2026-07-01,2026-07-11
+n.reid,Executive,Chief Executive,User,Yes,2026-10-19,Yes,2026-11-28,
+o.walsh,IT,Service Desk Analyst,User,Yes,2026-09-01,Yes,2026-11-28,
+p.ward,IT,Service Desk Analyst,User,No,2026-05-02,Yes,2026-08-25,2026-08-30
+adm.o.walsh,IT,Service Desk Analyst (admin account),Admin,Yes,2026-09-29,Yes,2026-11-26,
+adm.q.fraser,IT,IT Manager (admin account),Admin,Yes,2026-07-31,Yes,2026-11-27,
+adm.r.singh,IT,Infrastructure Engineer (admin account),Admin,Yes,2026-11-13,Yes,2026-11-28,
+adm.p.ward,IT,Service Desk Analyst (admin account),Admin,No,2026-05-02,Yes,2026-08-25,2026-08-30
+svc.backup,IT,Nightly backup service,Service,Yes,2025-10-24,No,2026-11-28,
+svc.payroll,HR,Payroll system integration,Service,Yes,2026-10-29,No,2026-11-28,
+svc.crm-sync,Sales,CRM to finance sync,Service,Yes,2026-07-01,No,2026-11-28,
+svc.scanner,Operations,Warehouse scanner gateway,Service,Yes,2026-09-04,No,2026-11-28,
+svc.oldfax,IT,Retired fax gateway,Service,No,2024-06-11,No,2024-12-28,

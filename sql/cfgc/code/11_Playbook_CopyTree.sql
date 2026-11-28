@@ -1,4 +1,4 @@
--- Code: Procedure  Playbook_CopyTree  v1.5  Internal: copies a playbook's content (questions, answers, answer data, rules, rule lines) into another playbook
+-- Code: Procedure  Playbook_CopyTree  v1.6  Internal: copies a playbook's content (questions, answers, answer data, rules, rule lines) into another playbook
 CREATE OR ALTER PROCEDURE {[SchemaName]}.Playbook_CopyTree (
         @inFromID       nvarchar(20),           -- the playbook copied
         @inToID         nvarchar(20),           -- the playbook it goes into (its own row made by the caller; any content it has is replaced)
@@ -10,6 +10,7 @@ as
 --[          Called by Playbook_Manage only.
 --[1.0              23/11/26    Rab / Claude    Initial release
 --[1.4              24/11/26    Rab / Claude    answer data matched by question and answer key (answer keys repeat across questions)
+--[1.6              28/11/26    Rab / Claude    rules matched to their item by question, answer and key too (a report on two answers had its rules copied twice)
 --[1.5              26/11/26    Rab / Claude    an upload item's file kind (DataSetKind)
 set nocount on
 set xact_abort on
@@ -62,7 +63,13 @@ select @Active, @Org, @inToID, nd.Playbooks_AnswerDataID, r.RuleKey, r.RuleOrder
        r.IsIncluded, r.IsMandatory, r.ExclusionReason, r.ChangedInVersion, r.Notes, @Now, @inBy
 from   {[SchemaName]}.Playbooks_Rules r
 join   {[SchemaName]}.Playbooks_AnswerData od on od.Playbooks_AnswerDataID = r.Playbooks_AnswerDataID
-join   {[SchemaName]}.Playbooks_AnswerData nd on nd.PlaybooksID = @inToID and nd.DataKey = od.DataKey
+-- the same item in the copy: by question, answer and key (1.6) - a report can sit on more than one answer (its key repeats),
+-- and its rules belong to the item they were written on, so they are copied once
+join   {[SchemaName]}.Playbooks_Answers oa on oa.Playbooks_AnswersID = od.Playbooks_AnswersID
+join   {[SchemaName]}.Playbooks_Questions oq on oq.Playbooks_QuestionsID = oa.Playbooks_QuestionsID
+join   {[SchemaName]}.Playbooks_Questions nq on nq.PlaybooksID = @inToID and nq.QuestionKey = oq.QuestionKey
+join   {[SchemaName]}.Playbooks_Answers na on na.Playbooks_QuestionsID = nq.Playbooks_QuestionsID and na.AnswerKey = oa.AnswerKey
+join   {[SchemaName]}.Playbooks_AnswerData nd on nd.Playbooks_AnswersID = na.Playbooks_AnswersID and nd.DataKey = od.DataKey
 where  r.PlaybooksID = @inFromID order by r.RuleOrder, r.ID
 
 insert into {[SchemaName]}.Playbooks_RuleLines (StatusID, OrganisationsID, PlaybooksID, Playbooks_RulesID, LineOrder, FieldRef, OperatorID, Value1,
