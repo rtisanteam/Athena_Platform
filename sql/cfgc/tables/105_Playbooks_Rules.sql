@@ -1,4 +1,4 @@
--- Table: Playbooks_Rules  v2.2  Under an upload: the fields the file holds, the checks, calculations, bands and score
+-- Table: Playbooks_Rules  v2.3  Under an upload: the fields the file holds, the checks, calculations, bands and score
 CREATE TABLE {[SchemaName]}.{@TableName} (
 {@KeyColumns}
     [PlaybooksID] nvarchar(20) NOT NULL,
@@ -25,6 +25,7 @@ CREATE TABLE {[SchemaName]}.{@TableName} (
     [IsIncluded] bit NOT NULL DEFAULT (1),              -- included or excluded (in a Library, or a workbook not started yet)
     [IsMandatory] bit NOT NULL DEFAULT (0),             -- Must have in the scope document: it can never be excluded
     [ExclusionReason] nvarchar(500) NULL,
+    [IsPersonalData] bit NOT NULL DEFAULT (0),          -- Field: personal data (e.g. a user name) - administrators see it, everyone else sees it anonymised (v2.3)
     [ChangedInVersion] varchar(10) NULL,
 {@AuditColumns}
 );

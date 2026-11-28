@@ -1,4 +1,4 @@
--- Code: View  Playbooks_Rules_View  v1.3  A playbook's rules as people read them: kinds by name, formulas and lines with field names
+-- Code: View  Playbooks_Rules_View  v1.4  A playbook's rules as people read them: kinds by name, formulas and lines with field names
 CREATE OR ALTER VIEW {[SchemaName]}.Playbooks_Rules_View AS
 SELECT r.Playbooks_RulesID, r.PlaybooksID, Upload = d.Prompt, r.RuleOrder, r.RuleKey,
        Kind = {[SchemaName]}.KWName(r.RuleKindID), r.Name, r.Description, r.SourceRef,
@@ -20,7 +20,7 @@ SELECT r.Playbooks_RulesID, r.PlaybooksID, Upload = d.Prompt, r.RuleOrder, r.Rul
                 FROM {[SchemaName]}.Playbooks_RuleLines l
                 LEFT JOIN {[SchemaName]}.Keywords kd ON kd.KeywordsID = l.OperatorID
                 WHERE l.Playbooks_RulesID = r.Playbooks_RulesID),
-       Action = {[SchemaName]}.KWName(r.ActionID), r.Score, RiskLevel = {[SchemaName]}.KWName(r.RiskLevelID), r.RiskValue,
+       Action = {[SchemaName]}.KWName(r.ActionID), r.Score, RiskLevel = {[SchemaName]}.KWName(r.RiskLevelID), r.RiskValue, r.IsPersonalData,
        MaxRiskValue = COALESCE((SELECT MAX(l.RiskValue) FROM {[SchemaName]}.Playbooks_RuleLines l WHERE l.Playbooks_RulesID = r.Playbooks_RulesID), r.RiskValue), r.Message,
        r.IsIncluded, IsMandatory = cast(isnull(r.IsMandatory, 0) as bit), r.ExclusionReason, r.ChangedInVersion, r.Notes_History
 FROM   {[SchemaName]}.Playbooks_Rules r

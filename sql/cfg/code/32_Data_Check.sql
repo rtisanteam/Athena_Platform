@@ -1,4 +1,4 @@
--- Code: Procedure  Data_Check  v1.0  A file check (Tools > Check a file): a data set of its own for checking a file outside the workbook
+-- Code: Procedure  Data_Check  v1.1  A file check (Tools > Check a file): a data set of its own for checking a file outside the workbook
 /*  A file check runs a client's file through the same steps as the workbook's data import (Data_Upload: upload, column map,
     checks, load; Data_Process: the processed data), but into a data set of its own, so nothing touches the workbook's data:
     a Data_Sets row with a CheckName, ReportOwner CFGC (so the standard checks apply) and ReportType CHK_000001, CHK_000002 ...
@@ -21,10 +21,11 @@ CREATE OR ALTER PROCEDURE {[SchemaName]}.Data_Check (
 as
 --[Purpose : a file check: its own data set, made with a copy of the column map, and removed with all its tables
 --[1.0              28/11/26    Rab / Claude    Initial release (phase 1: one file per check; at most 4 checks per organisation)
+--[1.1              28/11/26    Rab / Claude    any schema: the owner is CFGC in CFG and the schema's name elsewhere (ACE)
 set nocount on
 set xact_abort on
 declare @Max int = 4,                                           -- checks an organisation can have at once (Rab, 28 Nov 2026)
-        @Org nvarchar(20), @Owner varchar(50) = 'CFGC', @Type varchar(70), @ProdType varchar(70), @Sep varchar(1), @Header int, @Page int,
+        @Org nvarchar(20), @Owner varchar(50) = case '{[SchemaName]}' when 'CFG' then 'CFGC' else '{[SchemaName]}' end, @Type varchar(70), @ProdType varchar(70), @Sep varchar(1), @Header int, @Page int,
         @Now datetime = getdate(), @Msg nvarchar(2000), @sql nvarchar(max), @n int, @Name sysname, @Kind char(2),
         @Active nvarchar(20) = {[SchemaName]}.GETKeywordID('GETID', '/System', 'RecordState', 'Active')
 set @inCmd = upper(trim(@inCmd))

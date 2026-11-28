@@ -1,4 +1,4 @@
--- Code: Procedure  Data_Upload  v2.9  A client's data file, from the workbook upload to the Data Harvester store
+-- Code: Procedure  Data_Upload  v3.1  A client's data file, from the workbook upload to the Data Harvester store
 /*  The portal reads the file itself (CSV or Excel) and works by column NAME; DHS_ImportFile still works by position, but
     the portal always sends the columns in the column map's own order, so the order in the client's file does not matter.
     PROFILE     records the upload and its columns (header as it is, a unique key, longest value, samples) with the field
@@ -71,6 +71,8 @@ as
 --[                                              one column per name); only confirmations changed: saved without rebuilding the store
 --[2.9              28/11/26    Rab / Claude    @inDataSetID: a file check (Tools > Check a file) uses its own data set; an upload of a check
 --[                                              finds it by itself; a check takes one file (remove it to upload another)
+--[3.0              28/11/26    Rab / Claude    any schema: a new data set's owner is CFGC in CFG (as before) and the schema's name elsewhere (ACE)
+--[3.1              28/11/26    Rab / Claude    LOAD clears only the question's file, date and comment: its settings (numbers, choices) stay
 set nocount on
 declare @Org nvarchar(20), @OrgName nvarchar(200), @Owner varchar(50), @Type varchar(70), @Sep varchar(1), @Header int,
         @Raw nvarchar(300), @Temp nvarchar(300), @RawPlain varchar(100), @ViewPlain varchar(100), @sql nvarchar(max), @n int,
@@ -120,7 +122,7 @@ if {[SchemaName]}.Session_IsPortal() = 1 set @inBy = coalesce(cast(SESSION_CONTE
 if @inDataSetID is null and not exists (select 1 from {[SchemaName]}.Data_Sets where OrganisationsID = @Org and FileKind = @inFileKind and CheckName is null) BEGIN
     if @inCmd not in ('PROFILE', 'STAGE') BEGIN raiserror('No %s file has been uploaded for %s yet.', 16, 1, @inFileKind, @OrgName); return 1; END
     insert into {[SchemaName]}.Data_Sets (StatusID, OrganisationsID, FileKind, ReportOwner, ReportType, Created, CreatedBy)
-    values (@Active, @Org, @inFileKind, 'CFGC',
+    values (@Active, @Org, @inFileKind, case '{[SchemaName]}' when 'CFG' then 'CFGC' else '{[SchemaName]}' end,   -- the owner: CFGC in CFG (as ever), the schema elsewhere (3.0)
             concat(left(translate(trim(@OrgName), ' -.&''/', '______'), 50), '_', case @inFileKind when 'Transactions' then 'AR' else left(@inFileKind, 18) end), @Now, @inBy)
 END
 select @Owner = ReportOwner, @Type = ReportType, @Sep = FieldSeparator, @Header = HeaderLine
@@ -722,7 +724,8 @@ if @inCmd = 'LOAD' BEGIN
     update d set ValueText = null, ValueDate = null, ValueNumber = null, UploadID = null, AnsweredBy = null, AnsweredDate = null,
                  Modified = @Now, ModifiedBy = @inBy
     from   {[SchemaName]}.Playbooks_AnswerData d join @Fresh f on f.AnswerID = d.Playbooks_AnswersID
-    where  {[SchemaName]}.KWName(d.ResponseTypeID) <> 'Link'
+    -- only the file, its date and the comment: settings on the same answer (a number, a choice, e.g. the policy's days) stay (3.1)
+    where  {[SchemaName]}.KWName(d.ResponseTypeID) in ('Upload', 'Date', 'Text', 'TextLong')
     declare @FrQ nvarchar(20), @FrT nvarchar(1000)
     declare fr cursor local fast_forward for select QuestionID, Txt from @Fresh
     open fr; fetch next from fr into @FrQ, @FrT

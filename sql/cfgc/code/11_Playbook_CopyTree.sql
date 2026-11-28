@@ -1,4 +1,4 @@
--- Code: Procedure  Playbook_CopyTree  v1.6  Internal: copies a playbook's content (questions, answers, answer data, rules, rule lines) into another playbook
+-- Code: Procedure  Playbook_CopyTree  v1.7  Internal: copies a playbook's content (questions, answers, answer data, rules, rule lines) into another playbook
 CREATE OR ALTER PROCEDURE {[SchemaName]}.Playbook_CopyTree (
         @inFromID       nvarchar(20),           -- the playbook copied
         @inToID         nvarchar(20),           -- the playbook it goes into (its own row made by the caller; any content it has is replaced)
@@ -11,6 +11,7 @@ as
 --[1.0              23/11/26    Rab / Claude    Initial release
 --[1.4              24/11/26    Rab / Claude    answer data matched by question and answer key (answer keys repeat across questions)
 --[1.6              28/11/26    Rab / Claude    rules matched to their item by question, answer and key too (a report on two answers had its rules copied twice)
+--[1.7              28/11/26    Rab / Claude    a field's personal-data flag (IsPersonalData) is copied
 --[1.5              26/11/26    Rab / Claude    an upload item's file kind (DataSetKind)
 set nocount on
 set xact_abort on
@@ -57,10 +58,10 @@ where  d.PlaybooksID = @inFromID order by d.DataOrder, d.ID
 
 insert into {[SchemaName]}.Playbooks_Rules (StatusID, OrganisationsID, PlaybooksID, Playbooks_AnswerDataID, RuleKey, RuleOrder, RuleKindID, Name,
        Description, SourceRef, RequirementID, AllowEmpty, Aliases, ResultTypeID, MaxLength, ModeID, Expression, KeyFields, ActionID, Score,
-       RiskLevelID, RiskValue, Message, IsIncluded, IsMandatory, ExclusionReason, ChangedInVersion, Notes, Created, CreatedBy)
+       RiskLevelID, RiskValue, Message, IsIncluded, IsMandatory, IsPersonalData, ExclusionReason, ChangedInVersion, Notes, Created, CreatedBy)
 select @Active, @Org, @inToID, nd.Playbooks_AnswerDataID, r.RuleKey, r.RuleOrder, r.RuleKindID, r.Name, r.Description, r.SourceRef, r.RequirementID,
        r.AllowEmpty, r.Aliases, r.ResultTypeID, r.MaxLength, r.ModeID, r.Expression, r.KeyFields, r.ActionID, r.Score, r.RiskLevelID, r.RiskValue, r.Message,
-       r.IsIncluded, r.IsMandatory, r.ExclusionReason, r.ChangedInVersion, r.Notes, @Now, @inBy
+       r.IsIncluded, r.IsMandatory, r.IsPersonalData, r.ExclusionReason, r.ChangedInVersion, r.Notes, @Now, @inBy
 from   {[SchemaName]}.Playbooks_Rules r
 join   {[SchemaName]}.Playbooks_AnswerData od on od.Playbooks_AnswerDataID = r.Playbooks_AnswerDataID
 -- the same item in the copy: by question, answer and key (1.6) - a report can sit on more than one answer (its key repeats),
