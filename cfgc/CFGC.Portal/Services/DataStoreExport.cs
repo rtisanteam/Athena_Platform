@@ -24,7 +24,14 @@ public static class DataStoreExport
             session.Start(http.Request.Cookies[AccountService.TokenCookie], http.Request.Cookies[AccountService.SchemaCookie]);
             var db = scope.ServiceProvider.GetRequiredService<AceDb>();
             DataSetRow? set;
-            try { set = await db.FirstAsync<DataSetRow>("select * from {S}.Portal_Data_Set where FileKind = @k", new { k = kind }); }
+            // ?set=<id>: a file check's own data set (Tools > Check a file); otherwise the organisation's for the kind of file
+            var setId = http.Request.Query["set"].ToString();
+            try
+            {
+                set = string.IsNullOrWhiteSpace(setId)
+                    ? await db.FirstAsync<DataSetRow>("select * from {S}.Portal_Data_Set where FileKind = @k and IsCheck = 0", new { k = kind })
+                    : await db.FirstAsync<DataSetRow>("select * from {S}.Portal_Data_Set where Data_SetsID = @id and FileKind = @k", new { id = setId, k = kind });
+            }
             catch (SessionExpiredException) { return Results.Unauthorized(); }
             // ?data=processed: the processed data (the workbook's calculations, CFG.Data_Process); otherwise the cleaned data store.
             // The table is named from the data set; only letters, digits and _ are ever used in a table name here.

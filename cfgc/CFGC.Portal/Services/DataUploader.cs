@@ -38,12 +38,21 @@ public sealed class DataUploader(AceDb db, FileStorage files)
         public string ForHubAutoDetect { get; set; } = "YES";
     }
 
-    /// <summary>Which workbook and which kind of file (Transactions, Supplier ...): each kind has its own data set.</summary>
-    public sealed record DataScope(string PlaybookId, string FileKind);
+    /// <summary>Which workbook and which kind of file (Transactions, Supplier ...): each kind has its own data set. A file check
+    /// (Tools > Check a file) gives its own data set too (DataSetId), so nothing it does touches the workbook's data.</summary>
+    public sealed record DataScope(string PlaybookId, string FileKind, string? DataSetId = null)
+    {
+        public bool IsCheck => DataSetId is not null;
+    }
 
-    /// <summary>The signed-in organisation's data set for a kind of file (none until its first file is uploaded).</summary>
+    /// <summary>The signed-in organisation's data set for a kind of file (none until its first file is uploaded); not a file check.</summary>
     public Task<DataSetRow?> DataSetAsync(string fileKind) =>
-        db.FirstAsync<DataSetRow>("select * from {S}.Portal_Data_Set where FileKind = @k", new { k = fileKind });
+        db.FirstAsync<DataSetRow>("select * from {S}.Portal_Data_Set where FileKind = @k and IsCheck = 0", new { k = fileKind });
+
+    /// <summary>The data set a scope works on: the file check's own, or the organisation's for the kind of file.</summary>
+    public Task<DataSetRow?> DataSetAsync(DataScope s) => s.DataSetId is { } id
+        ? db.FirstAsync<DataSetRow>("select * from {S}.Portal_Data_Set where Data_SetsID = @id", new { id })
+        : DataSetAsync(s.FileKind);
 
     public Task<DataSetRow?> DataSetOfTypeAsync(string reportType) =>
         db.FirstAsync<DataSetRow>("select * from {S}.Portal_Data_Set where ReportType = @t", new { t = reportType });
@@ -76,10 +85,10 @@ public sealed class DataUploader(AceDb db, FileStorage files)
         db.QueryAsync<ChoiceKeyword>("select Category, Value, Label, SortOrder from {S}.Portal_Choices where Category like 'DHS[_]Map[_]%' order by Category, SortOrder");
 
     // ------------------------------------------------------------------ 1. profile
-    public async Task<DataUploadRow?> ProfileAsync(DataScope scope, string answerDataId, string fileName, string storageUri, string fullPath,
+    public async Task<DataUploadRow?> ProfileAsync(DataScope scope, string? answerDataId, string fileName, string storageUri, string fullPath,
                                                    DateTime dataDate, DateTime? fileDate)
     {
-        var set = await DataSetAsync(scope.FileKind);
+        var set = await DataSetAsync(scope);
         var parsed = DataFileReader.Read(fullPath, set?.HeaderLine ?? 1, set?.CodePage ?? 1252);
         if (parsed.Rows.Count == 0) throw new AceUserException("The file has a header but no data rows.");
         var fields = set is null ? [] : await FieldsAsync(set.ReportType!);
@@ -90,7 +99,7 @@ public sealed class DataUploader(AceDb db, FileStorage files)
         }));
         return (await db.ProcAsync<DataUploadRow>("Data_Upload", new
         {
-            inCmd = "PROFILE", inPlaybookID = scope.PlaybookId, inAnswerDataID = answerDataId, inFileKind = scope.FileKind, inFileName = fileName, inStorageURI = storageUri,
+            inCmd = "PROFILE", inPlaybookID = scope.PlaybookId, inDataSetID = scope.DataSetId, inAnswerDataID = answerDataId, inFileKind = scope.FileKind, inFileName = fileName, inStorageURI = storageUri,
             inFormat = parsed.Format, inRows = parsed.Rows.Count, inDataDate = dataDate.Date, inFileDate = fileDate, inJson = json
         }, LongSeconds)).FirstOrDefault();
     }
@@ -190,13 +199,13 @@ public sealed class DataUploader(AceDb db, FileStorage files)
 
     // ------------------------------------------------------------------ checks, map changes, load, row decisions
     public Task<List<DataValidationRow>> CheckAsync(DataScope s, bool rebuildStore = false) =>
-        db.ProcAsync<DataValidationRow>("Data_Upload", new { inCmd = "BUILD", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind, inRebuild = rebuildStore }, LongSeconds);
+        db.ProcAsync<DataValidationRow>("Data_Upload", new { inCmd = "BUILD", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind, inDataSetID = s.DataSetId, inRebuild = rebuildStore }, LongSeconds);
 
     /// <summary>Saves the column map's changes, then checks again with the store rebuilt.</summary>
     public Task<List<DataValidationRow>> SaveMapAsync(DataScope s, IEnumerable<ColumnMapRow> changed) =>
         db.ProcAsync<DataValidationRow>("Data_Upload", new
         {
-            inCmd = "MAP", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind,
+            inCmd = "MAP", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind, inDataSetID = s.DataSetId,
             inJson = JsonSerializer.Serialize(changed.Select(c => new
             {
                 c.DataKey, c.ForDataHub, c.DesiredTitle, c.DesiredType, c.DesiredLength, c.DeDuplicateField, c.LoadIfNotNULL, c.ForHubAutoDetect,
@@ -205,7 +214,7 @@ public sealed class DataUploader(AceDb db, FileStorage files)
         }, LongSeconds);
 
     public async Task<DataLoadRow?> LoadAsync(DataScope s) =>
-        (await db.ProcAsync<DataLoadRow>("Data_Upload", new { inCmd = "LOAD", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind }, LongSeconds)).FirstOrDefault();
+        (await db.ProcAsync<DataLoadRow>("Data_Upload", new { inCmd = "LOAD", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind, inDataSetID = s.DataSetId }, LongSeconds)).FirstOrDefault();
 
     /// <summary>The fields the workbook asks for in this kind of file, in rule order: those of the kind's upload item, otherwise the
     /// Transactions item's (as CFG.Data_Process uses them).</summary>
@@ -232,17 +241,36 @@ public sealed class DataUploader(AceDb db, FileStorage files)
     // ------------------------------------------------------------------ 5. process (CFG.Data_Process, sql/cfg/code/40)
     /// <summary>Works out the workbook's calculations on the loaded data, into the processed data (rebuilt every time).</summary>
     public async Task<DataProcessRow?> ProcessAsync(DataScope s) =>
-        (await db.ProcAsync<DataProcessRow>("Data_Process", new { inCmd = "RUN", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind }, LongSeconds)).FirstOrDefault();
+        (await db.ProcAsync<DataProcessRow>("Data_Process", new { inCmd = "RUN", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind, inDataSetID = s.DataSetId }, LongSeconds)).FirstOrDefault();
 
     /// <summary>What the processed data holds now (when, rows, the ageing date, whether a load has happened since).</summary>
     public async Task<DataProcessRow?> ProcessStatusAsync(DataScope s) =>
-        (await db.ProcAsync<DataProcessRow>("Data_Process", new { inCmd = "STATUS", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind })).FirstOrDefault();
+        (await db.ProcAsync<DataProcessRow>("Data_Process", new { inCmd = "STATUS", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind, inDataSetID = s.DataSetId })).FirstOrDefault();
 
     /// <summary>Every row a rule flagged: Exclude (its warnings), Include (its rejections) or Clear (undo those decisions).</summary>
     public Task OverrideRuleAsync(DataScope s, string ruleCode, string action, string? reason) =>
-        db.ProcAsync<object>("Data_Upload", new { inCmd = "OVERRIDERULE", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind, inRuleCode = ruleCode, inAction = action, inReason = reason }, 300);
+        db.ProcAsync<object>("Data_Upload", new { inCmd = "OVERRIDERULE", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind, inDataSetID = s.DataSetId, inRuleCode = ruleCode, inAction = action, inReason = reason }, 300);
 
     /// <summary>Include (load it although a check flagged it), Exclude (keep it out) or Clear (undo) a row.</summary>
     public Task OverrideAsync(DataScope s, int rawRowId, string action, string? reason) =>
-        db.ProcAsync<object>("Data_Upload", new { inCmd = "OVERRIDE", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind, inRowID = rawRowId, inAction = action, inReason = reason }, 120);
+        db.ProcAsync<object>("Data_Upload", new { inCmd = "OVERRIDE", inPlaybookID = s.PlaybookId, inFileKind = s.FileKind, inDataSetID = s.DataSetId, inRowID = rawRowId, inAction = action, inReason = reason }, 120);
+
+    // ------------------------------------------------------------------ file checks (Tools > Check a file; CFG.Data_Check, sql/cfg/code/32)
+    /// <summary>The checks an organisation can have at once (CFG.Data_Check keeps to it too).</summary>
+    public const int MaxChecks = 4;
+
+    /// <summary>The signed-in organisation's file checks, newest first, each with its file.</summary>
+    public Task<List<DataCheckRow>> ChecksAsync() =>
+        db.QueryAsync<DataCheckRow>("select * from {S}.Portal_Data_Checks order by Created desc");
+
+    public Task<DataCheckRow?> CheckAsync(string dataSetId) =>
+        db.FirstAsync<DataCheckRow>("select * from {S}.Portal_Data_Checks where Data_SetsID = @id", new { id = dataSetId });
+
+    /// <summary>Starts a check: its own data set, with a copy of the organisation's column map for the kind of file.</summary>
+    public async Task<string?> NewCheckAsync(string playbookId, string fileKind, string name) =>
+        (await db.ProcAsync<DataCheckRow>("Data_Check", new { inCmd = "NEW", inPlaybookID = playbookId, inFileKind = fileKind, inName = name })).FirstOrDefault()?.Data_SetsID;
+
+    /// <summary>Deletes a check with all its tables, column map, files and history.</summary>
+    public Task DeleteCheckAsync(string dataSetId) =>
+        db.ProcAsync<object>("Data_Check", new { inCmd = "DELETE", inDataSetID = dataSetId }, LongSeconds);
 }

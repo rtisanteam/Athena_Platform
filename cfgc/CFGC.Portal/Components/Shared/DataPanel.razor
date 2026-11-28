@@ -253,7 +253,7 @@ else
         fileCounts = null; fileRules = [];
         await TryAsync(async () =>
         {
-            rt = (await Uploader.DataSetAsync(Scope.FileKind))?.ReportType ?? "";
+            rt = (await Uploader.DataSetAsync(Scope))?.ReportType ?? "";
             var all = await Db.QueryAsync<DataValidationRow>("select * from {S}.Portal_Data_Validation where ReportType = @rt order by SortOrder, RuleCode", new { rt });
             summary = all.Where(r => r.Step == "Summary").ToList();
             rules = all.Where(r => r.Step == "Rule").ToList();

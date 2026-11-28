@@ -1,4 +1,4 @@
--- Code: Procedure  Data_Upload  v2.8  A client's data file, from the workbook upload to the Data Harvester store
+-- Code: Procedure  Data_Upload  v2.9  A client's data file, from the workbook upload to the Data Harvester store
 /*  The portal reads the file itself (CSV or Excel) and works by column NAME; DHS_ImportFile still works by position, but
     the portal always sends the columns in the column map's own order, so the order in the client's file does not matter.
     PROFILE     records the upload and its columns (header as it is, a unique key, longest value, samples) with the field
@@ -29,6 +29,8 @@ CREATE OR ALTER PROCEDURE {[SchemaName]}.Data_Upload (
         @inFileKind     varchar(30)     = null,                 -- which file (DataFileKind): Transactions (default) | Supplier ... - each
                                                                 -- kind has its own data set, tables and column map; the upload item's
                                                                 -- own kind, or the upload's, when those are given
+        @inDataSetID    nvarchar(20)    = null,                 -- a file check (Data_Sets with a CheckName): its own data set instead of the
+                                                                -- organisation's, with its workbook's rules and kind of file (2.9)
         @inUploadID     nvarchar(20)    = null,                 -- MAPCOLUMNS, REJECTFILE, IMPORT: the upload (Data_Uploads)
         @inLines        {[SchemaName]}.Data_Upload_Lines READONLY,  -- STAGE: the lines
         @inAppend       bit             = 0,                    -- STAGE: 0 = the first batch (starts the staging table again)
@@ -67,6 +69,8 @@ as
 --[2.7              26/11/26    Rab / Claude    #Files in the database's collation (the server's default differs: BUILD and LOAD failed there)
 --[2.8              27/11/26    Rab / Claude    MAP: each loaded column's store field confirmed (MapConfirmed); names checked (letters, digits, _;
 --[                                              one column per name); only confirmations changed: saved without rebuilding the store
+--[2.9              28/11/26    Rab / Claude    @inDataSetID: a file check (Tools > Check a file) uses its own data set; an upload of a check
+--[                                              finds it by itself; a check takes one file (remove it to upload another)
 set nocount on
 declare @Org nvarchar(20), @OrgName nvarchar(200), @Owner varchar(50), @Type varchar(70), @Sep varchar(1), @Header int,
         @Raw nvarchar(300), @Temp nvarchar(300), @RawPlain varchar(100), @ViewPlain varchar(100), @sql nvarchar(max), @n int,
@@ -86,6 +90,17 @@ if @inAnswerDataID is not null
 if @inUploadID is not null and @inWorkbookID is null and @inPlaybookID is null
     select @inWorkbookID = WorkbooksID, @inPlaybookID = PlaybooksID, @inFileKind = coalesce(@inFileKind, FileKind)
     from   {[SchemaName]}.Data_Uploads where Data_UploadsID = @inUploadID
+-- a file check: its own data set, its workbook (for the organisation and the rules) and its kind of file; an upload of a check
+-- (MAPCOLUMNS, STAGE, IMPORT, REJECTFILE give only the upload) finds its check by itself (2.9)
+if @inUploadID is not null and @inDataSetID is null
+    select @inDataSetID = s.Data_SetsID
+    from   {[SchemaName]}.Data_Uploads u join {[SchemaName]}.Data_Sets s on s.ReportOwner = u.ReportOwner and s.ReportType = u.ReportType
+    where  u.Data_UploadsID = @inUploadID and s.CheckName is not null
+if @inDataSetID is not null BEGIN
+    select @inPlaybookID = CheckPlaybookID, @inFileKind = FileKind, @inWorkbookID = null, @inQuestionID = null, @inAnswerDataID = null
+    from   {[SchemaName]}.Data_Sets where Data_SetsID = @inDataSetID and CheckName is not null
+    if @@rowcount = 0 BEGIN raiserror('File check not found.', 16, 1); return 1; END
+END
 set @inFileKind = coalesce(nullif(trim(@inFileKind), ''), 'Transactions')
 if {[SchemaName]}.GETKeywordID('GETID', '/System', 'DataFileKind', @inFileKind) is null
 BEGIN raiserror('%s is not a kind of data file (keywords DataFileKind).', 16, 1, @inFileKind); return 1; END
@@ -102,14 +117,15 @@ if @SecError is not null BEGIN raiserror('%s', 16, 1, @SecError); return 1; END
 if {[SchemaName]}.Session_IsPortal() = 1 set @inBy = coalesce(cast(SESSION_CONTEXT(N'{[SchemaName]}.UserID') as varchar(60)), @inBy)
 
 -- the organisation's data set for this kind of file (made on its first upload: <name>_AR for Transactions, <name>_<kind> otherwise)
-if not exists (select 1 from {[SchemaName]}.Data_Sets where OrganisationsID = @Org and FileKind = @inFileKind) BEGIN
+if @inDataSetID is null and not exists (select 1 from {[SchemaName]}.Data_Sets where OrganisationsID = @Org and FileKind = @inFileKind and CheckName is null) BEGIN
     if @inCmd not in ('PROFILE', 'STAGE') BEGIN raiserror('No %s file has been uploaded for %s yet.', 16, 1, @inFileKind, @OrgName); return 1; END
     insert into {[SchemaName]}.Data_Sets (StatusID, OrganisationsID, FileKind, ReportOwner, ReportType, Created, CreatedBy)
     values (@Active, @Org, @inFileKind, 'CFGC',
             concat(left(translate(trim(@OrgName), ' -.&''/', '______'), 50), '_', case @inFileKind when 'Transactions' then 'AR' else left(@inFileKind, 18) end), @Now, @inBy)
 END
 select @Owner = ReportOwner, @Type = ReportType, @Sep = FieldSeparator, @Header = HeaderLine
-from   {[SchemaName]}.Data_Sets where OrganisationsID = @Org and FileKind = @inFileKind
+from   {[SchemaName]}.Data_Sets
+where  (@inDataSetID is null and OrganisationsID = @Org and FileKind = @inFileKind and CheckName is null) or Data_SetsID = @inDataSetID
 select @Raw       = concat('{[SchemaName]}.', quotename(concat('DHS_AData_Raw_Data_', @Owner, '_', @Type))),
        @Temp      = concat('{[SchemaName]}.', quotename(concat('DHS_AData_Raw_Data_', @Owner, '_', @Type, '_Temp'))),
        @RawPlain  = concat('{[SchemaName]}.DHS_AData_Raw_Data_', @Owner, '_', @Type),
@@ -146,6 +162,10 @@ if @inCmd = 'PROFILE' BEGIN
     if @inAnswerDataID is not null and exists (select 1 from {[SchemaName]}.Data_Uploads where Playbooks_AnswerDataID = @inAnswerDataID
                and UploadStatus in ('Profiled', 'Needs mapping', 'Mapped', 'Imported', 'Checked', 'Failed'))
         throw 50000, N'A file on this question is not loaded yet: load it or remove it before uploading another.', 1
+    -- a file check takes one file: remove it to check another (2.9)
+    if @inDataSetID is not null and exists (select 1 from {[SchemaName]}.Data_Uploads where ReportOwner = @Owner and ReportType = @Type
+               and UploadStatus not in ('Rejected', 'Superseded'))
+        throw 50000, N'This check has its file already: remove it (Files tab) to check another file, or start a new check.', 1
     declare @PStart date = isnull(@inPeriodStart, @inDataDate)
     BEGIN TRAN
     insert into {[SchemaName]}.Data_Uploads (StatusID, OrganisationsID, WorkbooksID, Workbooks_QuestionsID, PlaybooksID, Playbooks_AnswerDataID, FileKind,

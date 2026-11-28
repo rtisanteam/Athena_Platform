@@ -303,7 +303,7 @@ else if (set is not null)
         @if (lastLoad?.RowsLoaded > 0 || setSummary.FirstOrDefault()?.RowsLoaded > 0)
         {
             @* the loaded data, every column, to check by hand (CFGC.Portal.Services.DataStoreExport) *@
-            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Download" Href="@(CFGC.Portal.Services.DataStoreExport.UrlPrefix + Scope.FileKind)"
+            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Download" Href="@(CFGC.Portal.Services.DataStoreExport.UrlPrefix + Scope.FileKind + (Scope.DataSetId is { } sid ? "?set=" + Uri.EscapeDataString(sid) : ""))"
                        Target="_blank" Disabled="busy">Download the cleaned data store (CSV)</MudButton>
             <span class="ace-muted">The rows as loaded, before the calculations. The processed data, with the calculations, is on tab 5.</span>
         }
@@ -370,7 +370,7 @@ else if (set is not null)
                     }
                 </MudSelect>
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Download" Target="_blank" Disabled="busy"
-                           Href="@($"{CFGC.Portal.Services.DataStoreExport.UrlPrefix}{Scope.FileKind}?data=processed&file={Uri.EscapeDataString(pick!)}")">
+                           Href="@($"{CFGC.Portal.Services.DataStoreExport.UrlPrefix}{Scope.FileKind}?data=processed&file={Uri.EscapeDataString(pick!)}{(Scope.DataSetId is { } sid ? "&set=" + Uri.EscapeDataString(sid) : "")}")">
                     Download this file's processed data (CSV)</MudButton>
             }
         }
@@ -466,7 +466,7 @@ else if (set is not null)
 
     private async Task ReadAsync()
     {
-        set = await Uploader.DataSetAsync(Scope.FileKind);
+        set = await Uploader.DataSetAsync(Scope);
         var rt = set?.ReportType ?? "";
         files = await Db.QueryAsync<DataUploadRow>("select * from {S}.Portal_Data_Uploads where ReportType = @rt order by UploadedDate desc", new { rt });
         setSummary = await Db.QueryAsync<DataValidationRow>("select * from {S}.Portal_Data_Validation where Step = 'Summary' and ReportType = @rt", new { rt });

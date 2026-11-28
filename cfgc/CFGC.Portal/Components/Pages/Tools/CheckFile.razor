@@ -1,0 +1,62 @@
+@page "/tools/check-file/{Id}"
+@* One file check: its file, uploaded and taken through the workbook's own steps (WorkbookUpload with the check's data set:
+   column map, checks and rows, load, file summary, processed data), none of which touches the workbook's data. *@
+@inherits AcePage
+@inject CFGC.Portal.Services.DataUploader Uploader
+@inject IDialogService DialogService
+
+<PageTitle>@(check?.CheckName ?? "File check") · @Product.Name</PageTitle>
+@if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else if (check is null)
+{
+    <PageHeading Title="File check not found" Subtitle="It may have been deleted." />
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/tools/check-file">Back to the file checks</MudButton>
+}
+else
+{
+    <PageHeading Title="@check.CheckName" Subtitle="@($"File check · {check.FileKind} file · the checks and calculations of {check.WorkbookName} · started {check.Created:d MMM yyyy} by {check.CreatedBy}")">
+        <Actions>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/tools/check-file">The file checks</MudButton>
+            @if (CanEdit)
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete" Disabled="busy" OnClick="DeleteAsync">Delete the check</MudButton>
+            }
+        </Actions>
+    </PageHeading>
+    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Icon="@Icons.Material.Outlined.Science" Class="mb-3">
+        <strong>File check:</strong> the file goes through the same steps as the workbook (column map, checks, load and the processed data), in a space of
+        its own. Nothing here changes the workbook's data or its column map. Download the processed data on tab 5 when it is done.
+    </MudAlert>
+    <ScreenInstructions ScreenKey="CheckFile" ScreenName="File check" />
+    <SectionHeader Title="The file" Class="cfg-first" Caption="Choose the file and give its data date; then follow the tabs: checks and rows, column map and load, file summary, processed data." />
+    <WorkbookUpload @key="@check.Data_SetsID" DataSetId="@check.Data_SetsID"
+                    Context="@(new WorkbookUploadContext(check.CheckPlaybookID!, "", check.FileKind!, "Upload the file", null, check.Data_UploadsID, CanEdit, ReloadAsync))" />
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    private DataCheckRow? check;
+    private bool busy;
+
+    /// <summary>Portal administrators for now (as the menu and Data_Check).</summary>
+    private bool CanEdit => Session.IsPortalAdmin && Session.CanEdit;
+
+    protected override Task OnParametersSetAsync() => LoadAsync(ReadAsync);
+
+    private async Task ReadAsync() => check = await Uploader.CheckAsync(Id);
+
+    /// <summary>After an upload or a removal: the check as it is now (its file).</summary>
+    private async Task ReloadAsync() => await TryAsync(ReadAsync);
+
+    private async Task DeleteAsync()
+    {
+        if (check is null) return;
+        var sure = await DialogService.ShowMessageBoxAsync($"Delete {check.CheckName}?",
+            (MarkupString)"<p>The check and everything in it are removed for good: its file, its column map, the checks' results, the loaded and processed data, and its history.</p><p>The workbook's own data is not touched.</p>",
+            yesText: "Delete the check", cancelText: "Cancel");
+        if (sure != true) return;
+        busy = true;
+        if (await TryAsync(() => Uploader.DeleteCheckAsync(check.Data_SetsID!), $"{check.CheckName} deleted.")) { Nav.NavigateTo("/tools/check-file"); return; }
+        busy = false;
+    }
+}

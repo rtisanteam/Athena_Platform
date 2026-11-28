@@ -361,6 +361,33 @@ public sealed class DataSetRow
     public string? FieldSeparator { get; set; }
     public int HeaderLine { get; set; } = 1;
     public int CodePage { get; set; } = 850;
+    public string? Data_SetsID { get; set; }
+    public string? CheckName { get; set; }          // a file check (Tools > Check a file); null = the organisation's own data set
+    public string? CheckPlaybookID { get; set; }
+    public bool IsCheck { get; set; }
+}
+
+/// <summary>A file check (Portal_Data_Checks): its own data set, the workbook whose rules it uses, and its file.</summary>
+public sealed class DataCheckRow
+{
+    public string? Data_SetsID { get; set; }
+    public string? CheckName { get; set; }
+    public string? FileKind { get; set; }
+    public string? ReportType { get; set; }
+    public string? CheckPlaybookID { get; set; }
+    public string? WorkbookName { get; set; }
+    public DateTime? Created { get; set; }
+    public string? CreatedBy { get; set; }
+    public string? Notes_History { get; set; }
+    public string? Data_UploadsID { get; set; }
+    public string? SourceFileName { get; set; }
+    public DateTime? DataDate { get; set; }
+    public string? UploadStatus { get; set; }
+    public int? RowsImported { get; set; }
+    public int? RowsLoaded { get; set; }
+    public DateTime? UploadedDate { get; set; }
+    public string? UploadedBy { get; set; }
+    public int Files { get; set; }
 }
 
 public sealed class DataUploadRow

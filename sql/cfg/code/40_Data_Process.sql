@@ -1,4 +1,4 @@
--- Code: Procedure  Data_Process  v1.0  The workbook's calculations on a data set's loaded data, into its processed data table
+-- Code: Procedure  Data_Process  v1.1  The workbook's calculations on a data set's loaded data, into its processed data table
 /*  RUN     reads the data store (DHS_AData_Store_<owner>_<type>: the rows loaded, as text under the column map's names) and
             rebuilds {[SchemaName]}.Data_Processed_<owner>_<type>: one row per stored row with
                 File, Row, File data date, Ageing date, Check result, Check notes
@@ -19,16 +19,20 @@
     STATUS  the processed data now: when, who, rows, ageing date, what was not found / failed, and whether a load has
             happened since (Stale); also the ageing date the next run would use
     EXEC {[SchemaName]}.Data_Process @inCmd = 'RUN', @inPlaybookID = '...', @inFileKind = 'Transactions'
+    A file check (Tools > Check a file: a Data_Sets row with a CheckName) runs with @inDataSetID: its own data set, with the
+    rules of the workbook it was made from; it is logged on the check, not on the workbook (1.1).
 */
 CREATE OR ALTER PROCEDURE {[SchemaName]}.Data_Process (
         @inCmd          varchar(10)     = 'RUN',                -- RUN | STATUS
-        @inPlaybookID   nvarchar(20),                           -- the workbook (Playbooks, Workbook level)
+        @inPlaybookID   nvarchar(20)    = null,                 -- the workbook (Playbooks, Workbook level)
         @inFileKind     varchar(30)     = 'Transactions',       -- which data set (DataFileKind)
+        @inDataSetID    nvarchar(20)    = null,                 -- a file check: its own data set (its workbook and kind are used) (1.1)
         @inBy           varchar(60)     = 'System'
 )
 as
 --[Purpose : the workbook's calculations on a data set's loaded data, into Data_Processed_<owner>_<type>
 --[1.0              26/11/26    Rab / Claude    Initial release
+--[1.1              28/11/26    Rab / Claude    @inDataSetID: a file check's own data set, logged on the check
 set nocount on
 set xact_abort on
 declare @Org nvarchar(20), @Owner varchar(50), @Type varchar(70), @Item nvarchar(20), @Ageing date, @Now datetime = getdate(),
@@ -37,6 +41,10 @@ declare @Org nvarchar(20), @Owner varchar(50), @Type varchar(70), @Item nvarchar
         @Active nvarchar(20) = {[SchemaName]}.GETKeywordID('GETID', '/System', 'RecordState', 'Active')
 set @inCmd = upper(trim(@inCmd))
 if @inCmd not in ('RUN', 'STATUS') BEGIN raiserror('Use RUN or STATUS.', 16, 1); return 1; END
+if @inDataSetID is not null BEGIN
+    select @inPlaybookID = CheckPlaybookID, @inFileKind = FileKind from {[SchemaName]}.Data_Sets where Data_SetsID = @inDataSetID and CheckName is not null
+    if @@rowcount = 0 BEGIN raiserror('File check not found.', 16, 1); return 1; END
+END
 set @inFileKind = coalesce(nullif(trim(@inFileKind), ''), 'Transactions')
 select @Org = OrganisationsID from {[SchemaName]}.Playbooks where PlaybooksID = @inPlaybookID and {[SchemaName]}.KWName(LevelID) = 'Workbook'
 if @Org is null BEGIN raiserror('Workbook not found.', 16, 1); return 1; END
@@ -44,7 +52,8 @@ declare @SecError varchar(400) = {[SchemaName]}.Session_Check('Data_Process', @i
 if @SecError is not null BEGIN raiserror('%s', 16, 1, @SecError); return 1; END
 if {[SchemaName]}.Session_IsPortal() = 1 set @inBy = coalesce(cast(SESSION_CONTEXT(N'{[SchemaName]}.UserID') as varchar(60)), @inBy)
 
-select @Owner = ReportOwner, @Type = ReportType from {[SchemaName]}.Data_Sets where OrganisationsID = @Org and FileKind = @inFileKind
+select @Owner = ReportOwner, @Type = ReportType from {[SchemaName]}.Data_Sets
+where  (@inDataSetID is null and OrganisationsID = @Org and FileKind = @inFileKind and CheckName is null) or Data_SetsID = @inDataSetID
 select @Table = concat('Data_Processed_', @Owner, '_', @Type), @Building = concat('Data_Processed_', @Owner, '_', @Type, '_Building'),
        @Store = concat('{[SchemaName]}.', quotename(concat('DHS_AData_Store_', @Owner, '_', @Type)))
 -- the one ageing date: the latest data date of the files loaded
@@ -230,6 +239,7 @@ set @Msg = concat(@inFileKind, ' data processed: ', format(@n, 'N0'), ' rows, ag
                   ' (the latest data date loaded).',
                   iif(@Missing is null, '', concat(' Fields not found in the data (left empty): ', @Missing, '.')),
                   iif(@Failed is null, '', concat(' Not worked out: ', @Failed, '.')))
-exec {[SchemaName]}.Notes_Log @inTable = 'Playbooks', @inID = @inPlaybookID, @inBy = @inBy, @inText = @Msg
+if @inDataSetID is null exec {[SchemaName]}.Notes_Log @inTable = 'Playbooks', @inID = @inPlaybookID, @inBy = @inBy, @inText = @Msg
+else exec {[SchemaName]}.Notes_Log @inTable = 'Data_Sets', @inID = @inDataSetID, @inBy = @inBy, @inText = @Msg
 select ReportType = @Type, RowsProcessed = @n, AgeingDate = @Ageing, FieldsNotFound = @Missing, CalcsFailed = @Failed, Seconds = @Secs
 return 0

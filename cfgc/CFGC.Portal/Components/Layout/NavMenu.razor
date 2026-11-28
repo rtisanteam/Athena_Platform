@@ -6,6 +6,16 @@
     <MudDivider Class="ace-nav-divider" />
     <MudNavLink Href="/org" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Business">My organisation</MudNavLink>
 
+    @* Tools (28 Nov 2026): Check a file - a client's file through the data import's steps without touching the workbook.
+       Portal administrators for now; opened to the client's administrators later (Data_Check's permissions) *@
+    @if (Role == "PortalAdmin")
+    {
+        <MudDivider Class="ace-nav-divider" />
+        <MudNavGroup Title="Tools" Icon="@Icons.Material.Outlined.Handyman" Expanded="false">
+            <MudNavLink Href="/tools/check-file" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.RuleFolder">Check a file</MudNavLink>
+        </MudNavGroup>
+    }
+
     @if (IsAdmin)
     {
         <MudDivider Class="ace-nav-divider" />

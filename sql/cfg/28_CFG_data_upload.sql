@@ -38,6 +38,9 @@ INSERT @T VALUES
     [HeaderLine] int NOT NULL DEFAULT (1),
     [CodePage] int NOT NULL DEFAULT (1252),             -- a text file that is not UTF-8 is read as this (Windows-1252: the euro sign is 0x80)
     [FileKind] varchar(30) NOT NULL DEFAULT (`Transactions`), -- the kind of file (keyword DataFileKind): an organisation has a data set per kind
+    [CheckName] nvarchar(100) NULL,                     -- a file check (Tools > Check a file, sql/cfg/33): its name; NULL = the organisation''s own data set
+    [CheckPlaybookID] nvarchar(20) NULL,                -- a file check: the workbook whose checks and calculations it uses
+    [CheckSeries] bit NULL,                             -- a file check: part of a series of files (merged before the checks)
 {@AuditColumns}
 );'),
 ('Data_Uploads', 'Client data files uploaded in a workbook', N'CREATE TABLE {[SchemaName]}.{@TableName} (
@@ -146,7 +149,8 @@ GO
 -- a data set per organisation and kind of file (6.11.13.025: was one per organisation); a separate batch, as the column may be new
 UPDATE CFG.Data_Sets SET FileKind = 'Transactions' WHERE FileKind IS NULL;
 IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Data_Sets_Org') DROP INDEX UX_Data_Sets_Org ON CFG.Data_Sets;
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Data_Sets_OrgKind') CREATE UNIQUE INDEX UX_Data_Sets_OrgKind ON CFG.Data_Sets (OrganisationsID, FileKind);
+-- not unique since file checks (sql/cfg/33): a check has the same kind as the organisation's own data set
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name IN ('UX_Data_Sets_OrgKind', 'IX_Data_Sets_OrgKind')) CREATE INDEX IX_Data_Sets_OrgKind ON CFG.Data_Sets (OrganisationsID, FileKind);
 GO
 
 ---------------------------------------------------------------------------------------------- 2. the staged lines (table-valued parameter)

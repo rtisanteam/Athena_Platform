@@ -1,0 +1,158 @@
+@page "/tools/check-file"
+@* Tools > Check a file: the organisation's file checks (at most 4), and starting a new one. A check runs a client's file through
+   the data import's own steps (upload, column map, checks, load, processed data) into a data set of its own, so nothing it
+   does touches the workbook's data (CFG.Data_Check; docs/file-check-utility-plan.md). *@
+@inherits AcePage
+@inject CFGC.Portal.Services.DataUploader Uploader
+@inject IDialogService DialogService
+
+<PageTitle>Check a file · @Product.Name</PageTitle>
+<PageHeading Title="Check a file" Subtitle="@($"Check a client's file for {Session.Current?.Organisation} without loading it into the workbook.")" />
+
+@if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else
+{
+    <ScreenInstructions ScreenKey="CheckFiles" ScreenName="Check a file" />
+
+    <SectionHeader Title="File checks" Class="cfg-first"
+                   Caption="@($"Each check runs a file through the same steps as the workbook: column map, checks, load and the processed data, in a space of its own. {checks.Count} of {CFGC.Portal.Services.DataUploader.MaxChecks} used: delete a check to make space for another.")">
+        <Actions>
+            @if (CanEdit)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Disabled="@(Full || adding)"
+                           OnClick="@(() => adding = true)">New check</MudButton>
+            }
+        </Actions>
+    </SectionHeader>
+    @if (Full && CanEdit)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+            All @CFGC.Portal.Services.DataUploader.MaxChecks checks are in use: delete one to make space for another.
+        </MudAlert>
+    }
+
+    @if (adding)
+    {
+        @* a new check: its name, the workbook whose checks and calculations it uses, and the kind of file *@
+        <MudPaper Outlined="true" Class="pa-4 mb-4" Style="max-width:760px">
+            <SubHeader Title="New check" Caption="Name it, choose the workbook whose checks and calculations to use and the kind of file. Then upload the file on the check's page." />
+            <div class="d-flex flex-column gap-3">
+                <MudTextField T="string" @bind-Value="newName" Label="Name of the check *" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
+                              MaxLength="100" AutoFocus="true" HelperText="Unique for the organisation, e.g. Q3 invoices from finance"
+                              Error="@NameTaken" ErrorText="There is a check with this name already" />
+                <MudSelect T="string" Value="newWorkbook" ValueChanged="WorkbookChosenAsync" Label="Workbook (its checks and calculations) *" Variant="Variant.Outlined" Margin="Margin.Dense">
+                    @foreach (var w in workbooks) { <MudSelectItem T="string" Value="@w.PlaybooksID">@(w.DisplayName ?? w.ShortName)</MudSelectItem> }
+                </MudSelect>
+                <MudSelect T="string" @bind-Value="newKind" Label="Kind of file *" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(kinds.Count == 0)"
+                           HelperText="@(newWorkbook is not null && kinds.Count == 0 ? "This workbook asks for no data file." : "Its column map starts as a copy of the workbook's for this kind of file.")">
+                    @foreach (var k in kinds) { <MudSelectItem T="string" Value="@k">@k</MudSelectItem> }
+                </MudSelect>
+                <MudRadioGroup T="bool" @bind-Value="series" Disabled="true">
+                    <MudRadio T="bool" Value="false" Color="Color.Primary">A complete file</MudRadio>
+                    <MudRadio T="bool" Value="true" Color="Color.Primary">Part of a series (coming next: files merged on invoice number and value)</MudRadio>
+                </MudRadioGroup>
+                <div class="d-flex gap-2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow" Disabled="@(!CanStart || busy)"
+                               OnClick="StartAsync">Start the check</MudButton>
+                    <MudButton Variant="Variant.Text" Disabled="busy" OnClick="CancelNew">Cancel</MudButton>
+                </div>
+            </div>
+        </MudPaper>
+    }
+
+    @if (checks.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Class="ace-muted">No file checks yet. @(CanEdit ? "Choose New check to start one." : "")</MudText>
+    }
+    else
+    {
+        @* the standard: the status, then what to do, then what the row is *@
+        <MudSimpleTable Dense="true" Hover="true" Bordered="true" Class="mb-4">
+            <thead><tr><th>Status</th><th>Actions</th><th>Check</th><th>Kind of file</th><th>Workbook</th><th>File</th><th>Data date</th><th>Rows</th><th>Started</th></tr></thead>
+            <tbody>
+                @foreach (var c in checks)
+                {
+                    <tr>
+                        <td>@if (c.UploadStatus is { } s) { <StateChip State="@s" /> } else { <span class="ace-muted">No file yet</span> }</td>
+                        <td>
+                            <div class="d-flex gap-1 align-center">
+                                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" Href="@($"/tools/check-file/{c.Data_SetsID}")">Open</MudButton>
+                                @if (CanEdit)
+                                {
+                                    <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" AriaLabel="Actions">
+                                        <MudMenuItem Icon="@Icons.Material.Outlined.Delete" IconColor="Color.Error" OnClick="@(() => DeleteAsync(c))">Delete the check</MudMenuItem>
+                                    </MudMenu>
+                                }
+                            </div>
+                        </td>
+                        <td><strong>@c.CheckName</strong></td>
+                        <td>@c.FileKind</td>
+                        <td>@c.WorkbookName</td>
+                        <td>@(c.SourceFileName ?? "—")</td>
+                        <td>@c.DataDate?.ToString("dd/MM/yyyy")</td>
+                        <td>@((c.RowsLoaded ?? c.RowsImported)?.ToString("N0"))</td>
+                        <td><span class="ace-muted">@c.Created?.ToString("d MMM yyyy HH:mm") · @c.CreatedBy</span></td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+}
+
+@code {
+    private List<DataCheckRow> checks = [];
+    private List<PbPlaybook> workbooks = [];
+    private List<string> kinds = [];
+    private bool adding, busy, series;
+    private string? newName, newWorkbook, newKind;
+
+    /// <summary>Portal administrators for now (Data_Check NEW / DELETE are PortalAdmin).</summary>
+    private bool CanEdit => Session.IsPortalAdmin && Session.CanEdit;
+    private bool Full => checks.Count >= CFGC.Portal.Services.DataUploader.MaxChecks;
+    private bool NameTaken => !string.IsNullOrWhiteSpace(newName) && checks.Any(c => string.Equals(c.CheckName, newName.Trim(), StringComparison.OrdinalIgnoreCase));
+    private bool CanStart => !string.IsNullOrWhiteSpace(newName) && !NameTaken && newWorkbook is not null && newKind is not null && !Full;
+
+    protected override Task OnInitializedAsync() => LoadAsync(ReadAsync);
+
+    private async Task ReadAsync()
+    {
+        checks = await Uploader.ChecksAsync();
+        workbooks = await Db.QueryAsync<PbPlaybook>("select * from {S}.Portal_Playbooks where Level = 'Workbook' and IsMine = 1 order by Created desc");
+    }
+
+    /// <summary>A workbook chosen: the kinds of file it asks for (its upload items).</summary>
+    private async Task WorkbookChosenAsync(string? id)
+    {
+        newWorkbook = id; newKind = null; kinds = [];
+        if (id is null) return;
+        await TryAsync(async () => kinds = (await Db.QueryAsync<string>(
+            "select distinct DataSetKind from {S}.Playbooks_AnswerData where PlaybooksID = @p and DataSetKind is not null order by DataSetKind", new { p = id })).ToList());
+        if (kinds.Count == 1) newKind = kinds[0];
+    }
+
+    private void CancelNew() { adding = false; newName = null; newWorkbook = null; newKind = null; kinds = []; }
+
+    private async Task StartAsync()
+    {
+        busy = true;
+        string? id = null;
+        if (await TryAsync(async () => id = await Uploader.NewCheckAsync(newWorkbook!, newKind!, newName!.Trim()), $"Check {newName!.Trim()} started: upload its file."))
+        {
+            if (id is not null) { Nav.NavigateTo($"/tools/check-file/{id}"); return; }
+            CancelNew();
+            await TryAsync(ReadAsync);
+        }
+        busy = false;
+    }
+
+    private async Task DeleteAsync(DataCheckRow c)
+    {
+        var sure = await DialogService.ShowMessageBoxAsync($"Delete {c.CheckName}?",
+            (MarkupString)$"<p>The check and everything in it are removed for good: its file{(c.SourceFileName is null ? "" : $" ({System.Net.WebUtility.HtmlEncode(c.SourceFileName)})")}, its column map, the checks' results, the loaded and processed data, and its history.</p><p>The workbook's own data is not touched.</p>",
+            yesText: "Delete the check", cancelText: "Cancel");
+        if (sure != true) return;
+        busy = true;
+        if (await TryAsync(() => Uploader.DeleteCheckAsync(c.Data_SetsID!), $"{c.CheckName} deleted.")) await TryAsync(ReadAsync);
+        busy = false;
+    }
+}
