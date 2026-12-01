@@ -9,7 +9,7 @@
 
     <!-- release numbering: year.month.day.release-of-the-day (2026-11-09, release 001) -->
     <Version>6.11.13.24</Version>
-    <InformationalVersion>6.11.13.028</InformationalVersion>
+    <InformationalVersion>6.11.13.029</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>CFGC Portal</Product>
     <Company>Rtisan Ltd</Company>

@@ -22,8 +22,11 @@
 {
     <div class="d-flex align-center gap-2 mb-1"><MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Secondary" /> Uploading <strong>@uploading</strong></div>
 }
-@if (Context.CanEdit && !busy)
+@if (Context.CanEdit)
 {
+    @* the file input stays on the page (only hidden) while the file is read: removing it cuts the browser's link to the file
+       and the read fails ("Cannot read properties of null (reading '_blazorFilesById')") - as WorkbookUpload *@
+    <div style="@(busy ? "display:none" : null)">
     <MudFileUpload T="IBrowserFile" FilesChanged="UploadAsync" Accept=".pdf,.docx,.doc,.xlsx,.xls,.txt,.md,.png,.jpg,.jpeg">
         <CustomContent Context="upload">
             <MudButton Variant="@(Item.StorageURI is null ? Variant.Filled : Variant.Outlined)" Color="Color.Secondary" Size="Size.Small"
@@ -34,6 +37,7 @@
         <SelectedTemplate Context="chosen"></SelectedTemplate>
     </MudFileUpload>
     <MudText Typo="Typo.caption" Class="ace-muted d-block mt-1">PDF, Word, Excel or a picture. It is kept as it is; answer the questions about it below.</MudText>
+    </div>
 }
 
 @code {
