@@ -35,6 +35,19 @@ ELSE
     INSERT INTO $Schema.CodeStore (OrganisationsID, StatusID, CSCategory, CSName, CSVersion, CSDescription, CSCodeString, Created, CreatedBy)
     VALUES (@Sys, @Active, 'Table', '$name', $ver, $(& $q $desc), @Code, GETDATE(), 'install-table');
 EXEC $Schema.CodeStore_InstallTable '$name';
+-- the views built on the table see its new columns: a view written as SELECT t.*, ... keeps the columns it had when it was
+-- made, so a column added to the table shifts the ones after it (1 Dec 2026: Portal_Playbook_Rules broke every playbook page)
+DECLARE @v nvarchar(300);
+DECLARE rv CURSOR LOCAL FAST_FORWARD FOR
+    SELECT DISTINCT QUOTENAME(OBJECT_SCHEMA_NAME(d.referencing_id)) + '.' + QUOTENAME(OBJECT_NAME(d.referencing_id))
+    FROM   sys.sql_expression_dependencies d JOIN sys.views v ON v.object_id = d.referencing_id
+    WHERE  d.referenced_id = OBJECT_ID('$Schema.$name') AND OBJECTPROPERTYEX(v.object_id, 'IsSchemaBound') = 0;
+OPEN rv; FETCH rv INTO @v;
+WHILE @@FETCH_STATUS = 0 BEGIN
+    BEGIN TRY EXEC sp_refreshview @v; END TRY BEGIN CATCH PRINT CONCAT('Could not refresh ', @v, ': ', ERROR_MESSAGE()); END CATCH
+    FETCH rv INTO @v;
+END
+CLOSE rv; DEALLOCATE rv;
 "@
 $f = Join-Path ([IO.Path]::GetTempPath()) "install-table-$Schema-$name.sql"
 [IO.File]::WriteAllText($f, $sql, (New-Object Text.UTF8Encoding $true))
