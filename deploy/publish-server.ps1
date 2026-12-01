@@ -57,5 +57,5 @@ Published: $(Get-Date -Format 'yyyy-MM-dd HH:mm') by $env:USERNAME on $env:COMPU
   robocopy $local $stage /MIR /NFL /NDL /NJH /NJS /NP /R:2 /W:2 | Out-Null
   if ($LASTEXITCODE -ge 8) { throw "Copying $p to $stage failed (robocopy code $LASTEXITCODE)." }
   $mb = [math]::Round(((Get-ChildItem $stage -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 0)
-  "== $p : staged ($mb MB). On the server, as administrator:  $tools\install-portal.ps1 -Portal $p"
+  "== $p : staged ($mb MB). On the server, as administrator:  powershell -ExecutionPolicy Bypass -File C:\AllData\Athena\Runtime\_tools\install-portal.ps1 -Portal $p"   # the server's own path (R: is the laptop's mapping)
 }
