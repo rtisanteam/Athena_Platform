@@ -1,0 +1,38 @@
+@* One bar per row, split into segments that add up to 100% (e.g. how many people are in each band, per blocker), with
+   a legend. Plain SVG, so it prints (QwikWins stage 4). *@
+<svg viewBox="0 0 @W @Height" class="rt-bars" role="img" aria-label="@string.Join("; ", Rows.Select(r => $"{r.Label}: {string.Join(", ", r.Segments.Select(s => $"{s.Name} {s.Value}"))}"))">
+    @for (var i = 0; i < Rows.Count; i++)
+    {
+        var r = Rows[i];
+        var y = i * RowH + 6;
+        var total = Math.Max(1, r.Segments.Sum(s => s.Value));
+        var x = LabelW;
+        @Text(LabelW - 8, y + BarH / 2, "rt-bars-label", "end", Cut(r.Label, 28))
+        @foreach (var s in r.Segments.Where(s => s.Value > 0))
+        {
+            var w = (W - LabelW - 10) * s.Value / total;
+            <rect x="@F(x)" y="@F(y)" width="@F(w)" height="@F(BarH)" style="@($"fill:{s.Colour}")"><title>@s.Name: @s.Value</title></rect>
+            @if (w > 18) { @Text(x + w / 2, y + BarH / 2, "rt-bars-inside", "middle", s.Value.ToString()) }
+            x += w;
+        }
+    }
+    @{ var lx = LabelW; }
+    @foreach (var l in Legend)
+    {
+        <rect x="@F(lx)" y="@F(Height - 16)" width="12" height="12" rx="2" style="@($"fill:{l.Colour}")" />
+        @Text(lx + 16, Height - 10, "rt-bars-scale", "start", l.Name)
+        lx += 24 + l.Name.Length * 7;
+    }
+</svg>
+
+@code {
+    [Parameter] public List<(string Label, List<(string Name, int Value, string Colour)> Segments)> Rows { get; set; } = [];
+    [Parameter] public List<(string Name, string Colour)> Legend { get; set; } = [];
+
+    private const double W = 720, LabelW = 210, BarH = 20, RowH = 30;
+    private double Height => Rows.Count * RowH + 30;
+    private static string Cut(string s, int n) => s.Length > n ? s[..(n - 1)] + "…" : s;
+    private static string F(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    private static MarkupString Text(double x, double y, string css, string anchor, string content) =>
+        new($"<text x=\"{F(x)}\" y=\"{F(y)}\" class=\"{css}\" text-anchor=\"{anchor}\" dominant-baseline=\"middle\">{System.Net.WebUtility.HtmlEncode(content)}</text>");
+}

@@ -1,0 +1,65 @@
+@* Bars (across) or columns (up) for a set of values on one scale: a label, a value and a colour each (e.g. a person's
+   score per blocker, coloured by band), with optional band zones drawn behind. Plain SVG, so it prints (QwikWins stage 4). *@
+<svg viewBox="0 0 @W @Height" class="rt-bars" role="img" aria-label="@string.Join(", ", Rows.Select(r => $"{r.Label} {Show(r.Value)}"))">
+    @if (Horizontal)
+    {
+        @foreach (var z in Zones)
+        {
+            <rect x="@F(X(z.From))" y="0" width="@F(X(z.To) - X(z.From))" height="@F(Height - 18)" class="rt-bars-zone" style="@($"fill:{z.Colour}")" />
+        }
+        @for (var i = 0; i < Rows.Count; i++)
+        {
+            var r = Rows[i];
+            var y = i * RowH + 6;
+            @Text(LabelW - 8, y + BarH / 2, "rt-bars-label", "end", Cut(r.Label, 28))
+            <rect x="@F(LabelW)" y="@F(y)" width="@F(Math.Max(0, X(r.Value) - LabelW))" height="@F(BarH)" rx="3" style="@($"fill:{r.Colour ?? "var(--mud-palette-primary)"}")" />
+            @Text(X(r.Value) + 6, y + BarH / 2, "rt-bars-value", "start", Show(r.Value))
+        }
+        @for (var t = 0; t <= 4; t++)
+        {
+            var v = Max * t / 4;
+            @Text(X(v), Height - 6, "rt-bars-scale", "middle", Show(v))
+        }
+    }
+    else
+    {
+        @foreach (var z in Zones)
+        {
+            <rect x="0" y="@F(Y(z.To))" width="@W" height="@F(Y(z.From) - Y(z.To))" class="rt-bars-zone" style="@($"fill:{z.Colour}")" />
+        }
+        @for (var i = 0; i < Rows.Count; i++)
+        {
+            var r = Rows[i];
+            var colW = (W - 40.0) / Math.Max(1, Rows.Count);
+            var x = 40 + i * colW + colW * 0.15;
+            <rect x="@F(x)" y="@F(Y(r.Value))" width="@F(colW * 0.7)" height="@F(Math.Max(0, Y(0) - Y(r.Value)))" rx="3" style="@($"fill:{r.Colour ?? "var(--mud-palette-primary)"}")" />
+            @Text(x + colW * 0.35, Y(r.Value) - 6, "rt-bars-value", "middle", Show(r.Value))
+            @Text(x + colW * 0.35, Y(0) + 14, "rt-bars-label", "middle", Cut(r.Label, Math.Max(6, (int)(colW / 7))))
+        }
+        @for (var t = 0; t <= 4; t++)
+        {
+            var v = Max * t / 4;
+            @Text(34, Y(v), "rt-bars-scale", "end", Show(v))
+        }
+    }
+</svg>
+
+@code {
+    [Parameter] public List<(string Label, double Value, string? Colour)> Rows { get; set; } = [];
+    [Parameter] public double Max { get; set; } = 100;
+    /// <summary>Bars across (default) or columns up.</summary>
+    [Parameter] public bool Horizontal { get; set; } = true;
+    [Parameter] public string Format { get; set; } = "0.#";
+    /// <summary>Band zones behind the values (from, to, colour).</summary>
+    [Parameter] public List<(double From, double To, string Colour)> Zones { get; set; } = [];
+
+    private const double W = 720, LabelW = 210, BarH = 20, RowH = 30;
+    private double Height => Horizontal ? Rows.Count * RowH + 28 : 300;
+    private double X(double v) => LabelW + (W - LabelW - 50) * Math.Clamp(Max <= 0 ? 0 : v / Max, 0, 1);
+    private double Y(double v) => 270 - 240 * Math.Clamp(Max <= 0 ? 0 : v / Max, 0, 1);
+    private string Show(double v) => v.ToString(Format, System.Globalization.CultureInfo.CurrentCulture);
+    private static string Cut(string s, int n) => s.Length > n ? s[..(n - 1)] + "…" : s;
+    private static string F(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    private static MarkupString Text(double x, double y, string css, string anchor, string content) =>
+        new($"<text x=\"{F(x)}\" y=\"{F(y)}\" class=\"{css}\" text-anchor=\"{anchor}\" dominant-baseline=\"middle\">{System.Net.WebUtility.HtmlEncode(content)}</text>");
+}

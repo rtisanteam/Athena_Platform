@@ -1,4 +1,4 @@
--- Code: Procedure  Playbook_CopyTree  v2.0  Internal: copies a playbook's content (questions, answers, answer data, rules, rule lines) into another playbook
+-- Code: Procedure  Playbook_CopyTree  v2.1  Internal: copies a playbook's content (questions, answers, answer data, rules, rule lines) into another playbook
 CREATE OR ALTER PROCEDURE {[SchemaName]}.Playbook_CopyTree (
         @inFromID       nvarchar(20),           -- the playbook copied
         @inToID         nvarchar(20),           -- the playbook it goes into (its own row made by the caller; any content it has is replaced)
@@ -17,6 +17,7 @@ as
 --[1.9              02/12/26    Rab / Claude    the form and journey columns (question type, dimension, required, page break, show-when, attempts;
 --[                                             answer routes, select-when, band, feedback, advice) and the playbook's dimensions
 --[2.0              03/12/26    Rab / Claude    a dimension's score formula (ScoreFormula) in place of ScoreMethod and RankWeights
+--[2.1              03/12/26    Rab / Claude    the playbook's summaries (Playbooks_Summaries, the chart designer)
 set nocount on
 set xact_abort on
 if @@NESTLEVEL < 2 BEGIN raiserror('Playbook_CopyTree is run by Playbook_Manage only.', 16, 1); return 1; END
@@ -100,4 +101,10 @@ if object_id('{[SchemaName]}.Playbooks_Dimensions') is not null
     select @Active, @Org, @inToID, DimensionKey, DimensionSet, Name, ShortName, DisplayOrder, Description, Guidance, ScoreFormula, MaxScore, Bands, Colour,
            IsIncluded, ChangedInVersion, Notes, @Now, @inBy
     from   {[SchemaName]}.Playbooks_Dimensions where PlaybooksID = @inFromID order by DisplayOrder, ID
+-- its summaries (2.1): personal and group, designed in the chart designer
+if object_id('{[SchemaName]}.Playbooks_Summaries') is not null
+    insert into {[SchemaName]}.Playbooks_Summaries (StatusID, OrganisationsID, PlaybooksID, SummaryKey, Name, Audience, DisplayOrder, IsDefault, Layout, IsIncluded,
+           ChangedInVersion, Notes, Created, CreatedBy)
+    select @Active, @Org, @inToID, SummaryKey, Name, Audience, DisplayOrder, IsDefault, Layout, IsIncluded, ChangedInVersion, Notes, @Now, @inBy
+    from   {[SchemaName]}.Playbooks_Summaries where PlaybooksID = @inFromID order by DisplayOrder, ID
 return 0

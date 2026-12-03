@@ -1,0 +1,37 @@
+@* A donut of shares (e.g. how many blockers, or people, are in each band), the total in the middle and a legend.
+   Plain SVG, so it prints (QwikWins stage 4). *@
+<svg viewBox="0 0 420 240" class="rt-donut" role="img" aria-label="@string.Join(", ", Segments.Select(s => $"{s.Name} {s.Value}"))">
+    @{ var total = Segments.Sum(s => s.Value); var a = -Math.PI / 2; }
+    @if (total == 0) { <circle cx="120" cy="120" r="80" class="rt-donut-empty" /> }
+    @foreach (var s in Segments.Where(s => s.Value > 0))
+    {
+        var sweep = 2 * Math.PI * s.Value / total;
+        <path d="@Arc(a, Math.Min(sweep, 2 * Math.PI - 0.0001))" style="@($"fill:{s.Colour}")"><title>@s.Name: @s.Value</title></path>
+        a += sweep;
+    }
+    @Text(120, 112, "rt-donut-total", "middle", total.ToString())
+    @Text(120, 138, "rt-donut-caption", "middle", Caption)
+    @for (var i = 0; i < Segments.Count; i++)
+    {
+        var s = Segments[i];
+        <rect x="250" y="@F(40 + i * 26)" width="14" height="14" rx="3" style="@($"fill:{s.Colour}")" />
+        @Text(272, 47 + i * 26, "rt-bars-label", "start", $"{s.Name}  {s.Value}")
+    }
+</svg>
+
+@code {
+    [Parameter] public List<(string Name, int Value, string Colour)> Segments { get; set; } = [];
+    [Parameter] public string Caption { get; set; } = "";
+
+    private const double Cx = 120, Cy = 120, R = 100, Ri = 62;
+    private static string F(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    private static string Arc(double start, double sweep)
+    {
+        double x1 = Cx + R * Math.Cos(start), y1 = Cy + R * Math.Sin(start), x2 = Cx + R * Math.Cos(start + sweep), y2 = Cy + R * Math.Sin(start + sweep);
+        double x3 = Cx + Ri * Math.Cos(start + sweep), y3 = Cy + Ri * Math.Sin(start + sweep), x4 = Cx + Ri * Math.Cos(start), y4 = Cy + Ri * Math.Sin(start);
+        var large = sweep > Math.PI ? 1 : 0;
+        return $"M{F(x1)},{F(y1)} A{F(R)},{F(R)} 0 {large} 1 {F(x2)},{F(y2)} L{F(x3)},{F(y3)} A{F(Ri)},{F(Ri)} 0 {large} 0 {F(x4)},{F(y4)} Z";
+    }
+    private static MarkupString Text(double x, double y, string css, string anchor, string content) =>
+        new($"<text x=\"{F(x)}\" y=\"{F(y)}\" class=\"{css}\" text-anchor=\"{anchor}\" dominant-baseline=\"middle\">{System.Net.WebUtility.HtmlEncode(content)}</text>");
+}

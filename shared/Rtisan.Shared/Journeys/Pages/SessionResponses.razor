@@ -1,6 +1,7 @@
 @page "/journeys/responses/{PlaybookId}"
 @* Who has taken a course or form (QwikWins stage 2), for the organisation's administrators: each session, how far it
-   got, and its summary. The cohort charts come with the chart designer (stage 4). Portal_Sessions. *@
+   got, and its summary; above them the group summary (stage 4: the workbook's group summary as designed in the chart
+   designer, else the standard one) over each person's latest submitted session. Portal_Sessions, Portal_Cohort_Results. *@
 @inherits AcePage
 
 <PageTitle>Responses · @Product.Name</PageTitle>
@@ -20,6 +21,12 @@ else
         <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">@rows.Count(r => !r.Done) in progress</MudChip>
         <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@rows.Select(r => r.Person).Distinct().Count() people</MudChip>
     </div>
+    @if (cohort.Count > 0)
+    {
+        <SectionHeader Title="@(groupName ?? "Group summary")" Caption="Everyone's latest submitted answers." Class="cfg-first" />
+        <div class="mb-5"><SummaryView Items="groupItems" Data="@SummaryData.FromCohort(rows.FirstOrDefault()?.Workbook, cohort)" /></div>
+        <SectionHeader Title="Each person" />
+    }
     <MudPaper Outlined="true" Class="cfg-scroll-x">
         <MudSimpleTable Dense="true" Hover="true" Class="rt-report-table">
             <thead><tr><th>Status</th><th>Actions</th><th>Person</th><th class="num">Attempt</th><th>Started</th><th>Submitted</th><th class="num">Answered</th></tr></thead>
@@ -46,6 +53,18 @@ else
     private List<SessionRow> rows = [];
     private bool IsAdmin => Session.Current?.Role is "OrgAdmin" or "PortalAdmin";
 
+    private List<CohortRow> cohort = [];
+    private List<SummaryItem> groupItems = SummaryItem.Standard("Cohort");
+    private string? groupName;
+
     protected override Task OnParametersSetAsync() => LoadAsync(async () =>
-        rows = await Db.QueryAsync<SessionRow>("select * from {S}.Portal_Sessions where PlaybooksID = @PlaybookId order by StartedDate desc", new { PlaybookId }));
+    {
+        rows = await Db.QueryAsync<SessionRow>("select * from {S}.Portal_Sessions where PlaybooksID = @PlaybookId order by StartedDate desc", new { PlaybookId });
+        if (!IsAdmin) return;
+        cohort = await Db.QueryAsync<CohortRow>("select * from {S}.Portal_Cohort_Results where PlaybooksID = @PlaybookId", new { PlaybookId });
+        var designed = await Db.FirstAsync<SummaryRow>(
+            "select top 1 * from {S}.Portal_Journey_Summaries where PlaybooksID = @PlaybookId and Audience = 'Cohort' order by IsDefault desc, DisplayOrder", new { PlaybookId });
+        groupItems = designed?.Items() is { Count: > 0 } list ? list : SummaryItem.Standard("Cohort");
+        groupName = designed?.Name;
+    });
 }

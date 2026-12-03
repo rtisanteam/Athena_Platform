@@ -314,6 +314,164 @@ else
             </div>
         </MudTabPanel>
 
+        @* ------------------------------------------------------------------------------------------ Summaries (stage 4) *@
+        <MudTabPanel Text="Summaries" Icon="@Icons.Material.Outlined.Dashboard" BadgeData="@(summaries.Count == 0 ? null : summaries.Count)">
+            <div class="d-flex gap-2 flex-wrap align-center mb-3">
+                @foreach (var s in summaries)
+                {
+                    <MudChip T="string" Variant="@(sumEdit?.SummaryKey == s.SummaryKey ? Variant.Filled : Variant.Outlined)" Color="Color.Primary"
+                             Icon="@(s.Audience == "Cohort" ? Icons.Material.Outlined.Groups : Icons.Material.Outlined.Person)" OnClick="@(() => SelectSummary(s))">
+                        @s.Name@(s.IsDefault ? " ★" : "")
+                    </MudChip>
+                }
+                @if (canEdit)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Person" OnClick="@(() => NewSummary("Personal"))">New personal summary</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Groups" OnClick="@(() => NewSummary("Cohort"))">New group summary</MudButton>
+                }
+            </div>
+            @if (sumEdit is null)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true">
+                    @(summaries.Count == 0 ? "No summaries designed yet: people see the standard one (a radar, at a glance, then each result). " : "")
+                    A <strong>personal</strong> summary is what each person sees after submitting; a <strong>group</strong> summary is what you see across everyone (on Responses).
+                    @(canEdit ? "Start one above: it begins with the standard layout, to change." : "")
+                </MudAlert>
+            }
+            else
+            {
+                <div class="rt-fb rt-fb-two">
+                    <div>
+                        <div class="d-flex align-center gap-2 mb-2 flex-wrap">
+                            <span class="ace-muted">Preview with</span>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary">@(sumEdit.Audience == "Cohort" ? "a made-up group of 12" : "a made-up person")</MudChip>
+                            <span class="ace-muted" style="font-size:12px">· click an item to change it</span>
+                        </div>
+                        <SummaryView Items="sumItems" Data="@Sample(sumEdit.Audience == "Cohort")" Selected="sumSelected" OnSelect="@(i => sumSelected = i)" />
+                    </div>
+                    <div class="rt-fb-props">
+                        <MudTextField @bind-Value="sumEdit.Name" Label="Name" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" Class="mb-2" />
+                        <MudGrid Spacing="1">
+                            <MudItem xs="7">
+                                <MudSelect T="string" @bind-Value="sumEdit.Audience" Label="For" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit">
+                                    <MudSelectItem Value="@("Personal")">Each person (their own)</MudSelectItem>
+                                    <MudSelectItem Value="@("Cohort")">The group (administrators)</MudSelectItem>
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="5" Class="d-flex align-center"><MudSwitch T="bool" @bind-Value="sumEdit.IsDefault" Color="Color.Primary" Label="The one shown" Disabled="!canEdit" /></MudItem>
+                        </MudGrid>
+
+                        <div class="rt-fb-head mt-3">Items <span class="ace-muted" style="font-weight:400">· on a grid 12 wide</span></div>
+                        @for (var ii = 0; ii < sumItems.Count; ii++)
+                        {
+                            var at = ii;
+                            var it = sumItems[ii];
+                            <div class="@($"rt-fb-card {(sumSelected == at ? "rt-fb-selected" : "")}")" @onclick="@(() => sumSelected = at)">
+                                <MudIcon Icon="@SummaryItem.Kinds.FirstOrDefault(k => k.Kind == it.Kind).Icon" Size="Size.Small" Class="rt-fb-card-icon" />
+                                <div class="rt-fb-card-body">
+                                    <div class="rt-fb-card-text">@(it.Title ?? it.Describe())</div>
+                                    <div class="rt-fb-card-meta">@it.Describe() · @WidthText(it.Width)</div>
+                                </div>
+                                @if (canEdit)
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowUp" Size="Size.Small" Disabled="@(at == 0)" OnClick="@(() => MoveItem(at, at - 1))" />
+                                    <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowDown" Size="Size.Small" Disabled="@(at == sumItems.Count - 1)" OnClick="@(() => MoveItem(at, at + 1))" />
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="@(() => RemoveItem(at))" />
+                                }
+                            </div>
+                        }
+                        @if (canEdit)
+                        {
+                            <div class="rt-fb-pick mt-1">
+                                <span class="ace-muted">Add:</span>
+                                @foreach (var k in SummaryItem.Kinds)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@k.Icon" OnClick="@(() => AddItem(k.Kind))">@k.Label</MudChip>
+                                }
+                            </div>
+                        }
+
+                        @if (sumSelected is int sel && sel < sumItems.Count)
+                        {
+                            var item = sumItems[sel];
+                            <div class="rt-fb-head mt-3">@item.Describe()</div>
+                            @if (item.Kind == "Chart")
+                            {
+                                <MudSelect T="string" @bind-Value="item.ChartType" Label="Chart" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" Class="mb-2">
+                                    @foreach (var c in SummaryItem.ChartTypes) { <MudSelectItem Value="@c.Type">@c.Label</MudSelectItem> }
+                                </MudSelect>
+                            }
+                            @if (item.Kind == "Kpi")
+                            {
+                                <MudSelect T="string" @bind-Value="item.Measure" Label="Shows" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" Class="mb-2">
+                                    <MudSelectItem Value="@("Overall")">The overall (average) score</MudSelectItem>
+                                    <MudSelectItem Value="@("Strongest")">The strongest</MudSelectItem>
+                                    <MudSelectItem Value="@("Weakest")">The weakest</MudSelectItem>
+                                    <MudSelectItem Value="@("Band")">How many are in a band</MudSelectItem>
+                                    <MudSelectItem Value="@("People")">How many people took it (group)</MudSelectItem>
+                                </MudSelect>
+                                @if (item.Measure == "Band")
+                                {
+                                    <MudSelect T="string" @bind-Value="item.Band" Label="Band" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" Class="mb-2">
+                                        @foreach (var b in AllBands) { <MudSelectItem Value="@b">@b</MudSelectItem> }
+                                    </MudSelect>
+                                }
+                            }
+                            <MudTextField @bind-Value="item.Title" Label="Title" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" Immediate="true" Class="mb-2" />
+                            <MudTextField @bind-Value="item.Subtitle" Label="Under the title (optional)" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" Immediate="true" Class="mb-2" />
+                            @if (item.Kind == "Text")
+                            {
+                                <MudTextField @bind-Value="item.Text" Label="Text" Variant="Variant.Outlined" Lines="4" AutoGrow="true" Disabled="!canEdit" Immediate="true" Class="mb-1" />
+                                <div class="rt-fb-pick">
+                                    <span class="ace-muted">Fill in:</span>
+                                    @foreach (var t in new[] { "{Person}", "{Workbook}", "{Date}", "{Overall}", "{Strongest}", "{Weakest}", "{People}" }.Concat(AllBands.Select(b => $"{{Count:{b}}}")))
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => item.Text = (item.Text ?? "") + t)">@t</MudChip>
+                                    }
+                                </div>
+                            }
+                            <MudGrid Spacing="1">
+                                <MudItem xs="6">
+                                    <MudSelect T="int" @bind-Value="item.Width" Label="Width" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit">
+                                        @foreach (var w in new[] { 3, 4, 5, 6, 7, 8, 9, 12 }) { <MudSelectItem Value="@w">@WidthText(w)</MudSelectItem> }
+                                    </MudSelect>
+                                </MudItem>
+                                <MudItem xs="6">
+                                    <MudSelect T="string" @bind-Value="item.Set" Label="Which" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" Clearable="true">
+                                        @foreach (var s in dimensions.Select(d => d.DimensionSet).Where(s => s is not null).Distinct()) { <MudSelectItem Value="@s">@s</MudSelectItem> }
+                                    </MudSelect>
+                                </MudItem>
+                                @if (item.Kind is "Chart" or "Results" or "Table" or "Kpi")
+                                {
+                                    <MudItem xs="6">
+                                        <MudSelect T="string" @bind-Value="item.Sort" Label="Order" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" Clearable="true">
+                                            <MudSelectItem Value="@("Design")">As designed</MudSelectItem>
+                                            <MudSelectItem Value="@("Weakest")">Weakest first</MudSelectItem>
+                                            <MudSelectItem Value="@("Strongest")">Strongest first</MudSelectItem>
+                                        </MudSelect>
+                                    </MudItem>
+                                    <MudItem xs="6"><MudNumericField T="int?" @bind-Value="item.Top" Label="Only the first" Variant="Variant.Outlined" Margin="Margin.Dense" Min="1" Disabled="!canEdit" /></MudItem>
+                                }
+                            </MudGrid>
+                        }
+
+                        @if (canEdit)
+                        {
+                            <div class="d-flex gap-2 mt-4">
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Save" Disabled="busy" OnClick="SaveSummaryAsync">Save the summary</MudButton>
+                                <MudSpacer />
+                                @if (sumEdit.SummaryKey != "")
+                                {
+                                    <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete" Disabled="busy" OnClick="DeleteSummaryAsync">Delete</MudButton>
+                                }
+                            </div>
+                            <div class="ace-muted mt-2" style="font-size:12px">Workbooks made from this design get it when they are brought up to date (Workbooks).</div>
+                        }
+                    </div>
+                </div>
+            }
+        </MudTabPanel>
+
         @* ------------------------------------------------------------------------------------------ Preview *@
         <MudTabPanel Text="Preview" Icon="@Icons.Material.Outlined.Visibility">
             @if (Pages.Count == 0) { <MudAlert Severity="Severity.Info" Dense="true">Add a question first.</MudAlert> }
@@ -447,6 +605,7 @@ else
         options = await Db.QueryAsync<FormOption>("select * from {S}.Portal_Form_Options where PlaybooksID = @Id and IsIncluded = 1 order by AnswerOrder", new { Id });
         dimensions = await Db.QueryAsync<FormDimension>("select * from {S}.Portal_Form_Dimensions where PlaybooksID = @Id and IsIncluded = 1 order by DisplayOrder", new { Id });
         workbooks = await Db.ProcAsync<FormWorkbook>("Form_Design", new { inCmd = "LISTWORKBOOKS", inPlaybookID = Id });
+        await LoadSummariesAsync();
         if (selected is not null)
         {
             var again = questions.FirstOrDefault(q => q.Playbooks_QuestionsID == selected.Playbooks_QuestionsID);
@@ -719,6 +878,131 @@ else
             await ReloadAsync();
         });
         busy = false;
+    }
+
+    // ------------------------------------------------------------------------------------------ summaries (stage 4)
+    private List<SummaryRow> summaries = [];
+    private SummaryRow? sumEdit;
+    private List<SummaryItem> sumItems = [];
+    private int? sumSelected;
+
+    private async Task LoadSummariesAsync() =>
+        summaries = await Db.QueryAsync<SummaryRow>("select * from {S}.Portal_Form_Summaries where PlaybooksID = @Id and IsIncluded = 1 order by Audience desc, DisplayOrder", new { Id });
+
+    private void SelectSummary(SummaryRow s)
+    {
+        sumEdit = new SummaryRow { PlaybooksID = s.PlaybooksID, SummaryKey = s.SummaryKey, Name = s.Name, Audience = s.Audience, IsDefault = s.IsDefault, Layout = s.Layout };
+        sumItems = s.Items().Select(i => i.Copy()).ToList();
+        sumSelected = null;
+    }
+
+    private void NewSummary(string audience)
+    {
+        sumEdit = new SummaryRow { SummaryKey = "", Audience = audience, IsDefault = !summaries.Any(s => s.Audience == audience),
+                                   Name = audience == "Cohort" ? "Group summary" : "Your summary" };
+        sumItems = SummaryItem.Standard(audience);
+        sumSelected = null;
+    }
+
+    private void AddItem(string kind)
+    {
+        sumItems.Add(kind switch
+        {
+            "Chart" => new SummaryItem { Kind = "Chart", ChartType = "Bar", Title = "Your scores", Width = 6 },
+            "Kpi" => new SummaryItem { Kind = "Kpi", Measure = "Overall", Width = 3 },
+            "Glance" => new SummaryItem { Kind = "Glance", Title = "At a glance", Width = 5 },
+            "Results" => new SummaryItem { Kind = "Results", Title = "One by one", Sort = "Weakest", Width = 12 },
+            "Table" => new SummaryItem { Kind = "Table", Title = "Each one", Width = 12 },
+            _ => new SummaryItem { Kind = "Text", Text = "Thank you, {Person}. Your strongest area is {Strongest}.", Width = 12 }
+        });
+        sumSelected = sumItems.Count - 1;
+    }
+
+    private void MoveItem(int from, int to)
+    {
+        if (to < 0 || to >= sumItems.Count) return;
+        (sumItems[from], sumItems[to]) = (sumItems[to], sumItems[from]);
+        sumSelected = to;
+    }
+
+    private void RemoveItem(int at) { sumItems.RemoveAt(at); sumSelected = null; }
+
+    private static string WidthText(int w) => w switch { 12 => "full width", 6 => "half", 4 => "a third", 3 => "a quarter", 8 => "two thirds", 9 => "three quarters", _ => $"{w} of 12" };
+
+    private async Task SaveSummaryAsync()
+    {
+        if (sumEdit is null) return;
+        busy = true;
+        string? key = null;
+        if (await TryAsync(async () =>
+            {
+                var values = new { sumEdit.Name, sumEdit.Audience, sumEdit.IsDefault, Layout = sumItems };
+                var r = await Db.ProcAsync<SummaryRow>("Form_Design", new { inCmd = "SUMMARYSAVE", inPlaybookID = Id, inKey = sumEdit.SummaryKey == "" ? null : sumEdit.SummaryKey, inValues = Json(values) });
+                key = r.FirstOrDefault()?.SummaryKey;
+                await LoadSummariesAsync();
+            }, "Summary saved."))
+        {
+            if (summaries.FirstOrDefault(s => s.SummaryKey == key) is { } again) { var keep = sumSelected; SelectSummary(again); sumSelected = keep; }
+        }
+        busy = false;
+    }
+
+    private async Task DeleteSummaryAsync()
+    {
+        if (sumEdit is null) return;
+        var ok = await DialogService.ShowMessageBoxAsync($"Delete {sumEdit.Name}?", "It comes out of the design (people then see the standard summary, unless another is shown).", yesText: "Delete", cancelText: "Cancel");
+        if (ok != true) return;
+        busy = true;
+        if (await TryAsync(async () =>
+            {
+                await Db.ProcAsync("Form_Design", new { inCmd = "SUMMARYDELETE", inPlaybookID = Id, inKey = sumEdit.SummaryKey });
+                await LoadSummariesAsync();
+            }, "Deleted.")) { sumEdit = null; sumItems = []; }
+        busy = false;
+    }
+
+    /// <summary>The bands the design uses (its options' bands and its dimensions' band rules), low to high.</summary>
+    private List<string> AllBands =>
+        options.Where(o => !string.IsNullOrEmpty(o.Band)).GroupBy(o => o.Band!).OrderBy(g => g.Average(o => o.Score ?? 0)).Select(g => g.Key)
+               .Concat(dimensions.Where(d => !string.IsNullOrEmpty(d.Bands)).SelectMany(d => d.Bands!.Split('|')).Select(p => p.Split(':')[0].Trim()))
+               .Where(b => b != "").Distinct().ToList();
+
+    /// <summary>Made-up results in the design's own shape (its dimensions, scales, bands and texts), for the preview.</summary>
+    private SummaryData Sample(bool cohort)
+    {
+        var bands = AllBands;
+        var dims = new List<SummaryDim>();
+        var i = 0;
+        foreach (var d in dimensions)
+        {
+            i++;
+            var qs = questions.Where(q => q.DimensionKey == d.DimensionKey).Select(q => q.Playbooks_QuestionsID).ToHashSet();
+            var mine = options.Where(o => qs.Contains(o.Playbooks_QuestionsID)).ToList();
+            var max = d.MaxScore ?? (mine.Count > 0 ? mine.Max(o => o.Score ?? 0) : 10);
+            if (max <= 0) max = 10;
+            var frac = 0.2m + 0.75m * ((i * 37 + 11) % 100) / 100m;
+            var score = Math.Round(max * frac, 1);
+            var band = BandRules.Evaluate(d.Bands, score) ?? (bands.Count == 0 ? null : bands[Math.Min(bands.Count - 1, (int)(frac * bands.Count))]);
+            var text = mine.FirstOrDefault(o => o.Band == band) ?? mine.FirstOrDefault();
+            var sd = new SummaryDim
+            {
+                Key = d.DimensionKey, Name = d.Name, Short = d.ShortName ?? d.Name, Set = d.DimensionSet, Order = d.DisplayOrder, Max = max, Score = score,
+                Band = band, Feedback = text?.Feedback, Advice = text?.Advice, Tendency = text?.Description, About = d.Description, Helpful = d.Guidance, People = cohort ? 12 : 1
+            };
+            if (cohort)
+            {
+                sd.Low = Math.Round(max * 0.2m, 1); sd.High = Math.Round(max * 0.95m, 1);
+                var left = 12;
+                for (var b = 0; b < bands.Count; b++)
+                {
+                    var n = b == bands.Count - 1 ? left : Math.Min(left, (int)Math.Round(12m * (b == (int)(frac * bands.Count) ? 0.5m : 0.25m)));
+                    left -= n;
+                    sd.Bands.Add((bands[b], n, max * (b + 1) / (bands.Count + 1)));
+                }
+            }
+            dims.Add(sd);
+        }
+        return new SummaryData { Cohort = cohort, Workbook = p?.DisplayName, Person = cohort ? null : "Sam Sample", Date = DateTime.Today, People = cohort ? 12 : 1, Sample = true, Dims = dims };
     }
 
     // ------------------------------------------------------------------------------------------ preview

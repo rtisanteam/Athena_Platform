@@ -223,3 +223,27 @@ tr.cfg-selected td:first-child { box-shadow: inset 3px 0 0 var(--mud-palette-pri
 .rt-fb-formula input { font-family: Consolas, "Courier New", monospace; }
 .rt-fb-check { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 4px 0 8px; min-height: 22px; }
 .rt-fb-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin-bottom: 6px; font-size: 12px; }
+
+/* ---------------------------------------------------------------- summaries and their charts (QwikWins stage 4, 3 Dec 2026) */
+.rt-sum-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+.rt-sum-item { grid-column: span var(--span, 12); min-width: 0; }
+@media (max-width: 900px) { .rt-sum-item { grid-column: span 12; } }
+.rt-sum-selected > .mud-paper { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+.rt-sum-kpi { height: 100%; }
+.rt-sum-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.rt-sum-card { border: 1px solid var(--mud-palette-lines-default); border-radius: 8px; padding: 12px 14px; }
+.rt-sum-band { display: inline-block; color: #fff; border-radius: 999px; padding: 1px 10px; font-size: 12px; font-weight: 600; }
+.rt-sum-meter { height: 6px; border-radius: 3px; background: var(--mud-palette-action-default-hover); overflow: hidden; margin: 4px 0 8px; }
+.rt-sum-meter > div { height: 100%; border-radius: 3px; }
+.rt-sum-text { white-space: pre-line; line-height: 1.5; }
+.rt-bars, .rt-donut { width: 100%; height: auto; }
+.rt-bars-label { font-size: 13px; fill: var(--mud-palette-text-primary); }
+.rt-bars-value { font-size: 12px; font-weight: 600; fill: var(--mud-palette-text-primary); }
+.rt-bars-scale { font-size: 11px; fill: var(--mud-palette-text-secondary); }
+.rt-bars-inside { font-size: 11px; font-weight: 600; fill: #fff; }
+.rt-bars-zone { opacity: .12; }
+.rt-donut-total { font-size: 34px; font-weight: 700; fill: var(--mud-palette-text-primary); }
+.rt-donut-caption { font-size: 13px; fill: var(--mud-palette-text-secondary); }
+.rt-donut-empty { fill: none; stroke: var(--mud-palette-lines-default); stroke-width: 30; }
+.rt-radar-line { fill: none !important; }
+@media print { .rt-sum-item { break-inside: avoid; } .rt-sum-selected > .mud-paper { outline: none; } }

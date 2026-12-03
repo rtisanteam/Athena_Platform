@@ -19,7 +19,7 @@
     @* the achieved shape *@
     @if (N > 2)
     {
-        <polygon points="@Polygon(Axes.Select(a => Pct(a.Value)))" class="rt-radar-shape" />
+        <polygon points="@Polygon(Axes.Select(a => Pct(a.Value)))" class="@(Filled ? "rt-radar-shape" : "rt-radar-shape rt-radar-line")" />
         @for (var i = 0; i < N; i++)
         {
             var (x, y) = Point(i, Pct(Axes[i].Value));
@@ -36,6 +36,8 @@
     [Parameter] public string Unit { get; set; } = "%";
     /// <summary>How values are written (default whole numbers).</summary>
     [Parameter] public string Format { get; set; } = "0";
+    /// <summary>A filled shape (default), or only its outline.</summary>
+    [Parameter] public bool Filled { get; set; } = true;
 
     // wide enough for long category names either side; R leaves room for the labels at 118%
     private const double W = 720, H = 470, Cx = W / 2, Cy = H / 2 + 4, R = 150;

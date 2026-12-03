@@ -1,0 +1,225 @@
+@* A summary drawn over a person's results (Personal) or everyone's (Cohort): its items on a 12-column grid (QwikWins
+   stage 4, the chart designer). The personal summary page, the Responses page and the designer's preview all use it. *@
+<div class="rt-sum-grid">
+    @for (var ix = 0; ix < Items.Count; ix++)
+    {
+        var item = Items[ix];
+        var at = ix;
+        var dims = Data.For(item);
+        <div class="@($"rt-sum-item {(Selected == at ? "rt-sum-selected" : "")}")" style="@($"--span:{Math.Clamp(item.Width, 3, 12)}")"
+             @onclick="@(() => OnSelect.InvokeAsync(at))">
+            @if (item.Kind == "Kpi")
+            {
+                <MudPaper Outlined="true" Class="pa-4 rt-sum-kpi">
+                    <div class="ace-muted">@(item.Title ?? KpiLabel(item))</div>
+                    <div class="rt-score-big">@KpiValue(item)</div>
+                    @if (KpiNote(item) is { } note) { <div class="ace-muted" style="font-size:13px">@note</div> }
+                </MudPaper>
+            }
+            else
+            {
+                <MudPaper Outlined="true" Class="pa-4 rt-exec-card">
+                    @if (!string.IsNullOrEmpty(item.Title) || !string.IsNullOrEmpty(item.Subtitle))
+                    {
+                        <SectionHeader Title="@(item.Title ?? "")" Caption="@item.Subtitle" Class="cfg-first" />
+                    }
+                    @if (dims.Count == 0 && item.Kind != "Text")
+                    {
+                        <div class="ace-muted">Nothing to show here yet.</div>
+                    }
+                    else
+                    {
+                        @switch (item.Kind)
+                        {
+                            case "Chart":
+                                @Chart(item, dims)
+                                break;
+                            case "Glance":
+                                <div class="rt-glance-head">@(Data.Cohort ? "Strongest on average" : "Where you are strongest")</div>
+                                @foreach (var d in dims.OrderByDescending(d => d.Pct).Take(item.Top ?? 3)) { @GlanceLine(d) }
+                                <div class="rt-glance-head mt-4">@(Data.Cohort ? "Weakest on average" : "Where to focus first")</div>
+                                @foreach (var d in dims.OrderBy(d => d.Pct).Take(item.Top ?? 3)) { @GlanceLine(d) }
+                                break;
+                            case "Results":
+                                <div class="rt-sum-cards">
+                                    @foreach (var d in dims)
+                                    {
+                                        <div class="rt-result rt-sum-card">
+                                            <div class="d-flex align-center gap-2 flex-wrap mb-1">
+                                                <span class="rt-result-name">@d.Name</span>
+                                                @if (!Data.Cohort && d.Band is not null) { <span class="rt-sum-band" style="@($"background:{Data.BandColour(d.Band)}")">@d.Band</span> }
+                                                <span class="ml-auto rt-result-score">@Show(d.Score)<span class="ace-muted"> / @(d.Max?.ToString("0.#") ?? "")</span></span>
+                                            </div>
+                                            <div class="rt-sum-meter"><div style="@($"width:{d.Pct:0}%; background:{(Data.Cohort ? "var(--mud-palette-primary)" : Data.BandColour(d.Band))}")"></div></div>
+                                            @if (Data.Cohort)
+                                            {
+                                                <div class="ace-muted mt-2" style="font-size:13px">
+                                                    @d.People @(d.People == 1 ? "person" : "people"); from @Show(d.Low) to @Show(d.High).
+                                                    @string.Join(", ", d.Bands.Where(b => b.Band != "").Select(b => $"{b.People} {b.Band}"))
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                @if (!string.IsNullOrEmpty(d.Feedback)) { <div class="rt-result-label">What this says about you</div><div class="mb-2">@d.Feedback</div> }
+                                                @if (!string.IsNullOrEmpty(d.Advice)) { <div class="rt-result-label">What to try</div><div class="mb-2">@d.Advice</div> }
+                                                @if (!string.IsNullOrEmpty(d.About))
+                                                {
+                                                    <details class="rt-result-more ace-noprint"><summary>About @d.Name</summary><div class="mt-1">@d.About</div>
+                                                        @if (!string.IsNullOrEmpty(d.Helpful)) { <div class="mt-2"><strong>A helpful response:</strong> @d.Helpful</div> }
+                                                    </details>
+                                                }
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                                break;
+                            case "Table":
+                                <div class="cfg-scroll-x">
+                                    <MudSimpleTable Dense="true" Class="rt-report-table">
+                                        <thead>
+                                            <tr><th>Name</th><th class="num">@(Data.Cohort ? "Average" : "Score")</th><th class="num">Out of</th>
+                                                @if (Data.Cohort) { <th class="num">Lowest</th><th class="num">Highest</th><th>Bands</th> } else { <th>Band</th> }</tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var d in dims)
+                                            {
+                                                <tr>
+                                                    <td>@d.Name</td><td class="num">@Show(d.Score)</td><td class="num">@d.Max?.ToString("0.#")</td>
+                                                    @if (Data.Cohort)
+                                                    {
+                                                        <td class="num">@Show(d.Low)</td><td class="num">@Show(d.High)</td>
+                                                        <td>@foreach (var b in d.Bands.Where(b => b.Band != "")) { <span class="rt-sum-band mr-1" style="@($"background:{Data.BandColour(b.Band)}")">@b.People @b.Band</span> }</td>
+                                                    }
+                                                    else
+                                                    {
+                                                        <td>@if (d.Band is not null) { <span class="rt-sum-band" style="@($"background:{Data.BandColour(d.Band)}")">@d.Band</span> }</td>
+                                                    }
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </MudSimpleTable>
+                                </div>
+                                break;
+                            case "Text":
+                                <div class="rt-sum-text">@Fill(item.Text)</div>
+                                break;
+                        }
+                    }
+                </MudPaper>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public List<SummaryItem> Items { get; set; } = [];
+    [Parameter, EditorRequired] public SummaryData Data { get; set; } = new();
+    /// <summary>The designer: the item selected (outlined), and clicking one selects it.</summary>
+    [Parameter] public int? Selected { get; set; }
+    [Parameter] public EventCallback<int> OnSelect { get; set; }
+
+    private static string Show(decimal? v) => v?.ToString("0.#") ?? "–";
+
+    private double MaxOf(List<SummaryDim> dims) => (double)(dims.Max(d => d.Max) ?? dims.Max(d => d.Score) ?? 1);
+
+    private RenderFragment Chart(SummaryItem item, List<SummaryDim> dims) => __builder =>
+    {
+        var max = MaxOf(dims);
+        switch (item.ChartType)
+        {
+            case "Bar":
+            case "Column":
+                <BarChart Rows="@dims.Select(d => (d.Short, (double)(d.Score ?? 0), Data.Cohort ? null : (string?)Data.BandColour(d.Band))).ToList()"
+                          Max="max" Horizontal="@(item.ChartType == "Bar")" Zones="@Zones(dims)" />
+                break;
+            case "StackedBar":
+                var order = Data.BandOrder();
+                if (Data.Cohort)
+                {
+                    <StackedBarChart Rows="@dims.Select(d => (d.Short, order.Select(b => (b, d.Bands.FirstOrDefault(x => x.Band == b).People, Data.BandColour(b))).ToList())).ToList()"
+                                     Legend="@order.Select(b => (b, Data.BandColour(b))).ToList()" />
+                }
+                else
+                {
+                    <StackedBarChart Rows="@([("Your results", order.Select(b => (b, dims.Count(d => d.Band == b), Data.BandColour(b))).ToList())])"
+                                     Legend="@order.Select(b => (b, Data.BandColour(b))).ToList()" />
+                }
+                break;
+            case "Donut":
+                var bands = Data.BandOrder();
+                <DonutChart Segments="@bands.Select(b => (b, Data.Cohort ? dims.Sum(d => d.Bands.FirstOrDefault(x => x.Band == b).People) : dims.Count(d => d.Band == b), Data.BandColour(b))).ToList()"
+                            Caption="@(Data.Cohort ? "results" : "areas")" />
+                break;
+            default:
+                if (dims.Count >= 3)
+                {
+                    <RadarChart Axes="@dims.Select(d => (d.Short, (double)(d.Score ?? 0))).ToList()" Max="max" Unit="" Format="0.#" Filled="@(item.ChartType != "RadarLine")" />
+                }
+                else
+                {
+                    <BarChart Rows="@dims.Select(d => (d.Short, (double)(d.Score ?? 0), (string?)null)).ToList()" Max="max" />
+                }
+                break;
+        }
+    };
+
+    /// <summary>Band zones behind the bars: not drawn yet (the results do not carry the band rules; each bar is coloured by
+    /// its band instead, which is what Change Blockers needs: its bands come from the answers).</summary>
+    private List<(double From, double To, string Colour)> Zones(List<SummaryDim> dims) => [];
+
+    private RenderFragment GlanceLine(SummaryDim d) => __builder =>
+    {
+        <div class="rt-glance">
+            <span class="rt-glance-name">@d.Name</span>
+            <span class="rt-glance-score">@Show(d.Score)</span>
+            @if (!Data.Cohort && d.Band is not null) { <span class="rt-sum-band" style="@($"background:{Data.BandColour(d.Band)}")">@d.Band</span> }
+        </div>
+    };
+
+    private static string KpiLabel(SummaryItem i) => i.Measure switch
+    {
+        "People" => "People who have taken it", "Band" => $"In {i.Band ?? "a band"}", "Strongest" => "Strongest", "Weakest" => "Where to focus first",
+        _ => "Overall score"
+    };
+
+    private string KpiValue(SummaryItem i)
+    {
+        var dims = Data.For(i);
+        return i.Measure switch
+        {
+            "People" => Data.People.ToString(),
+            "Band" => Data.Cohort
+                ? dims.Sum(d => d.Bands.FirstOrDefault(b => b.Band == i.Band).People).ToString()
+                : dims.Count(d => d.Band == i.Band).ToString(),
+            "Strongest" => dims.OrderByDescending(d => d.Pct).FirstOrDefault()?.Name ?? "–",
+            "Weakest" => dims.OrderBy(d => d.Pct).FirstOrDefault()?.Name ?? "–",
+            _ => Show(Data.Overall(i))
+        };
+    }
+
+    private string? KpiNote(SummaryItem i)
+    {
+        var dims = Data.For(i);
+        return i.Measure switch
+        {
+            "Strongest" => dims.OrderByDescending(d => d.Pct).FirstOrDefault() is { } d ? $"{Show(d.Score)} out of {d.Max:0.#}" : null,
+            "Weakest" => dims.OrderBy(d => d.Pct).FirstOrDefault() is { } d ? $"{Show(d.Score)} out of {d.Max:0.#}" : null,
+            "Band" => Data.Cohort ? "results across everyone" : $"of {dims.Count}",
+            "People" => null,
+            _ => dims.FirstOrDefault()?.Max is { } m ? $"average, out of {m:0.#}" : "average"
+        };
+    }
+
+    /// <summary>Text with its placeholders filled in.</summary>
+    private string Fill(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return "";
+        var s = text.Replace("{Person}", Data.Person ?? "you").Replace("{Workbook}", Data.Workbook ?? "")
+                    .Replace("{Date}", Data.Date?.ToString("d MMMM yyyy") ?? DateTime.Today.ToString("d MMMM yyyy"))
+                    .Replace("{People}", Data.People.ToString()).Replace("{Overall}", Show(Data.Overall()))
+                    .Replace("{Strongest}", Data.Dims.OrderByDescending(d => d.Pct).FirstOrDefault()?.Name ?? "")
+                    .Replace("{Weakest}", Data.Dims.OrderBy(d => d.Pct).FirstOrDefault()?.Name ?? "");
+        return System.Text.RegularExpressions.Regex.Replace(s, @"\{Count:([^}]+)\}", m =>
+            (Data.Cohort ? Data.Dims.Sum(d => d.Bands.FirstOrDefault(b => b.Band == m.Groups[1].Value).People) : Data.Dims.Count(d => d.Band == m.Groups[1].Value)).ToString());
+    }
+}

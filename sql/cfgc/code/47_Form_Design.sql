@@ -1,4 +1,4 @@
--- Code: Procedure  Form_Design  v1.0  The forms builder: a course or form's questions, options and dimensions, and its workbooks kept up to date
+-- Code: Procedure  Form_Design  v1.1  The forms builder: a course or form's questions, options and dimensions, and its workbooks kept up to date
 CREATE OR ALTER PROCEDURE {[SchemaName]}.Form_Design (
         @inCmd          varchar(20),                -- see Purpose
         @inPlaybookID   nvarchar(20)   = null,      -- the Library playbook (the design); NEWFORM: none
@@ -37,7 +37,11 @@ as
 --[                    switched off (IsIncluded 0), never deleted, so answers given and results worked out are kept
 --[          Only a Library playbook of the caller's organisation that is not read-only (not submitted, not retired) can
 --[          change. Each change stamps ChangedInVersion with the playbook's version.
+--[    SUMMARYSAVE     a summary (1.1, the chart designer), new or changed: {"Name","Audience":"Personal|Cohort","IsDefault","Layout":[items]};
+--[                    the default for its audience is the one shown (one per audience)
+--[    SUMMARYDELETE   a summary
 --[1.0              03/12/26    Rab / Claude    Initial release (QwikWins stage 3)
+--[1.1              03/12/26    Rab / Claude    summaries (QwikWins stage 4, the chart designer); UPDATEWORKBOOKS copies them too
 set nocount on
 set xact_abort on
 declare @Org nvarchar(20), @Level varchar(20), @ReadOnly bit, @Status varchar(30), @Ver varchar(10), @Now datetime = getdate(),
@@ -45,7 +49,7 @@ declare @Org nvarchar(20), @Level varchar(20), @ReadOnly bit, @Status varchar(30
 if {[SchemaName]}.Session_IsPortal() = 1 set @inBy = coalesce(cast(SESSION_CONTEXT(N'{[SchemaName]}.UserID') as varchar(60)), @inBy)
 set @inCmd = upper(trim(@inCmd))
 if @inCmd not in ('NEWFORM', 'SETTINGS', 'QUESTIONSAVE', 'QUESTIONDELETE', 'QUESTIONORDER', 'OPTIONSAVE', 'OPTIONDELETE', 'OPTIONORDER',
-                  'DIMENSIONSAVE', 'DIMENSIONDELETE', 'DIMENSIONORDER', 'FORMULACHECK', 'LISTWORKBOOKS', 'UPDATEWORKBOOKS')
+                  'DIMENSIONSAVE', 'DIMENSIONDELETE', 'DIMENSIONORDER', 'FORMULACHECK', 'LISTWORKBOOKS', 'UPDATEWORKBOOKS', 'SUMMARYSAVE', 'SUMMARYDELETE')
 BEGIN raiserror('Unknown command %s.', 16, 1, @inCmd); return 1; END
 
 ---------------------------------------------------------------------------------------------- NEWFORM
@@ -345,6 +349,48 @@ if @inCmd = 'DIMENSIONDELETE' BEGIN
     return 0
 END
 
+---------------------------------------------------------------------------------------------- summaries (1.1)
+if @inCmd = 'SUMMARYSAVE' BEGIN
+    declare @SumName nvarchar(100) = nullif(trim(json_value(@inValues, '$.Name')), ''), @Aud varchar(20) = json_value(@inValues, '$.Audience'),
+            @Def bit = isnull(try_cast(json_value(@inValues, '$.IsDefault') as bit), 0), @Layout nvarchar(max) = json_query(@inValues, '$.Layout')
+    if @SumName is null throw 50000, N'Give the summary a name.', 1
+    if isnull(@Aud, '') not in ('Personal', 'Cohort') throw 50000, N'A summary is for one person (Personal) or for everyone who took it (Cohort).', 1
+    BEGIN TRAN
+    if @inKey is null BEGIN
+        set @inKey = concat('S', isnull((select max(try_cast(substring(SummaryKey, 2, 10) as int)) from {[SchemaName]}.Playbooks_Summaries
+                                         where PlaybooksID = @inPlaybookID and SummaryKey like 'S[0-9]%'), 0) + 1)
+        -- the first for its audience is its default
+        if not exists (select 1 from {[SchemaName]}.Playbooks_Summaries where PlaybooksID = @inPlaybookID and Audience = @Aud and IsIncluded = 1) set @Def = 1
+        insert into {[SchemaName]}.Playbooks_Summaries (StatusID, OrganisationsID, PlaybooksID, SummaryKey, Name, Audience, DisplayOrder, IsDefault, Layout, IsIncluded,
+               ChangedInVersion, Created, CreatedBy)
+        values (@Active, @Org, @inPlaybookID, @inKey, @SumName, @Aud,
+                isnull((select max(DisplayOrder) from {[SchemaName]}.Playbooks_Summaries where PlaybooksID = @inPlaybookID), 0) + 10, @Def, @Layout, 1, @Ver, @Now, @inBy)
+    END
+    else BEGIN
+        if not exists (select 1 from {[SchemaName]}.Playbooks_Summaries where PlaybooksID = @inPlaybookID and SummaryKey = @inKey)
+            throw 50000, N'That summary is not in this playbook.', 1
+        update {[SchemaName]}.Playbooks_Summaries
+        set    Name = @SumName, Audience = @Aud, IsDefault = @Def, Layout = @Layout, ChangedInVersion = @Ver, Modified = @Now, ModifiedBy = @inBy
+        where  PlaybooksID = @inPlaybookID and SummaryKey = @inKey
+    END
+    if @Def = 1
+        update {[SchemaName]}.Playbooks_Summaries set IsDefault = 0, Modified = @Now, ModifiedBy = @inBy
+        where  PlaybooksID = @inPlaybookID and Audience = @Aud and SummaryKey <> @inKey and IsDefault = 1
+    update {[SchemaName]}.Playbooks set Modified = @Now, ModifiedBy = @inBy where PlaybooksID = @inPlaybookID
+    COMMIT
+    select SummaryKey = @inKey
+    return 0
+END
+
+if @inCmd = 'SUMMARYDELETE' BEGIN
+    if not exists (select 1 from {[SchemaName]}.Playbooks_Summaries where PlaybooksID = @inPlaybookID and SummaryKey = @inKey)
+        throw 50000, N'That summary is not in this playbook.', 1
+    delete {[SchemaName]}.Playbooks_Summaries where PlaybooksID = @inPlaybookID and SummaryKey = @inKey
+    update {[SchemaName]}.Playbooks set Modified = @Now, ModifiedBy = @inBy where PlaybooksID = @inPlaybookID
+    select Deleted = cast(1 as bit)
+    return 0
+END
+
 ---------------------------------------------------------------------------------------------- the workbooks made from it
 if @inCmd = 'LISTWORKBOOKS' BEGIN
     select w.PlaybooksID, Workbook = coalesce(nullif(w.Title, ''), w.ShortName), w.Created, w.RunMode,
@@ -420,6 +466,19 @@ if @inCmd = 'UPDATEWORKBOOKS' BEGIN
     where t.IsIncluded = 1 and not exists (select 1 from {[SchemaName]}.Playbooks_Questions lq
                                            join {[SchemaName]}.Playbooks_Answers a on a.Playbooks_QuestionsID = lq.Playbooks_QuestionsID
                                            where lq.PlaybooksID = @inPlaybookID and lq.QuestionKey = tq.QuestionKey and a.AnswerKey = t.AnswerKey)
+    -- summaries (1.1): changed, added, taken out
+    update t set Name = s.Name, Audience = s.Audience, DisplayOrder = s.DisplayOrder, IsDefault = s.IsDefault, Layout = s.Layout, IsIncluded = s.IsIncluded,
+                 ChangedInVersion = s.ChangedInVersion, Modified = @Now, ModifiedBy = @inBy
+    from {[SchemaName]}.Playbooks_Summaries t join @Wb x on x.ID = t.PlaybooksID
+    join {[SchemaName]}.Playbooks_Summaries s on s.PlaybooksID = @inPlaybookID and s.SummaryKey = t.SummaryKey
+    insert into {[SchemaName]}.Playbooks_Summaries (StatusID, OrganisationsID, PlaybooksID, SummaryKey, Name, Audience, DisplayOrder, IsDefault, Layout, IsIncluded,
+           ChangedInVersion, Created, CreatedBy)
+    select @Active, x.WOrg, x.ID, s.SummaryKey, s.Name, s.Audience, s.DisplayOrder, s.IsDefault, s.Layout, s.IsIncluded, s.ChangedInVersion, @Now, @inBy
+    from @Wb x cross join {[SchemaName]}.Playbooks_Summaries s
+    where s.PlaybooksID = @inPlaybookID and not exists (select 1 from {[SchemaName]}.Playbooks_Summaries t where t.PlaybooksID = x.ID and t.SummaryKey = s.SummaryKey)
+    update t set IsIncluded = 0, IsDefault = 0, Modified = @Now, ModifiedBy = @inBy
+    from {[SchemaName]}.Playbooks_Summaries t join @Wb x on x.ID = t.PlaybooksID
+    where t.IsIncluded = 1 and not exists (select 1 from {[SchemaName]}.Playbooks_Summaries s where s.PlaybooksID = @inPlaybookID and s.SummaryKey = t.SummaryKey)
     declare @x nvarchar(20)
     declare w cursor local fast_forward for select ID from @Wb
     open w; fetch w into @x
