@@ -1,0 +1,122 @@
+@* A Gantt chart: rows grouped under headings, each a bar from its start to its finish and/or a diamond for a milestone,
+   on a time axis with month (or week) lines and a line for today. A late row (its finish or milestone passed, not done)
+   is outlined in red. Plain SVG, so it prints (Rab, 3 Dec 2026: "apps, like a Gantt chart"). *@
+@if (Rows.Count == 0 || From is null)
+{
+    <div class="ace-muted">No dates yet: give the steps their start and finish (or a decision date) and they appear here.</div>
+}
+else
+{
+    <div class="rt-gantt-wrap">
+        <svg viewBox="0 0 @W @Height" class="rt-gantt" role="img" aria-label="Timeline">
+            @* the time axis: a line and label per month (per week when the span is short) *@
+            @foreach (var (when, label, strong) in Ticks)
+            {
+                var x = X(when);
+                <line x1="@F(x)" y1="@F(HeadH - 4)" x2="@F(x)" y2="@F(Height)" class="@(strong ? "rt-gantt-tick rt-gantt-tick-strong" : "rt-gantt-tick")" />
+                @Text(x + 3, 14, "rt-gantt-axis", "start", label)
+            }
+            @{ var y = HeadH; string? group = null; }
+            @foreach (var r in Rows)
+            {
+                if (r.Group != group)
+                {
+                    group = r.Group;
+                    <rect x="0" y="@F(y)" width="@W" height="@F(GroupH)" class="rt-gantt-group" />
+                    @Text(8, y + GroupH / 2, "rt-gantt-group-text", "start", r.Group ?? "")
+                    y += GroupH;
+                }
+                @Text(8, y + RowH / 2, "rt-gantt-label", "start", Cut(r.Label, 44))
+                @if (r.Sub is not null) { @Text(LabelW - 8, y + RowH / 2, "rt-gantt-sub", "end", Cut(r.Sub, 16)) }
+                @if (r.Start is { } s || r.Finish is not null)
+                {
+                    var a = X(r.Start ?? r.Finish!.Value);
+                    var b = X(r.Finish ?? (r.Start!.Value > Today ? r.Start.Value : Today));
+                    if (b - a < 6) b = a + 6;
+                    <rect x="@F(a)" y="@F(y + 5)" width="@F(b - a)" height="@F(RowH - 10)" rx="3" class="@(r.Late ? "rt-gantt-bar rt-gantt-late" : "rt-gantt-bar")" style="@($"fill:{r.Colour}")">
+                        <title>@r.Label: @r.Start?.ToString("d MMM yyyy") – @r.Finish?.ToString("d MMM yyyy")@(r.Note is null ? "" : $" · {r.Note}")</title>
+                    </rect>
+                }
+                @if (r.Milestone is { } m)
+                {
+                    var mx = X(m);
+                    <polygon points="@($"{F(mx)},{F(y + 3)} {F(mx + 8)},{F(y + RowH / 2)} {F(mx)},{F(y + RowH - 3)} {F(mx - 8)},{F(y + RowH / 2)}")"
+                             class="@(r.Late ? "rt-gantt-mile rt-gantt-late" : "rt-gantt-mile")" style="@($"fill:{r.Colour}")">
+                        <title>@r.Label: @m.ToString("d MMM yyyy")@(r.Note is null ? "" : $" · {r.Note}")</title>
+                    </polygon>
+                }
+                @if (r.Start is null && r.Finish is null && r.Milestone is null)
+                {
+                    @Text(LabelW + 8, y + RowH / 2, "rt-gantt-none", "start", r.Note ?? "no dates")
+                }
+                <line x1="0" y1="@F(y + RowH)" x2="@W" y2="@F(y + RowH)" class="rt-gantt-row" />
+                y += RowH;
+            }
+            @if (Today >= From && Today <= To)
+            {
+                <line x1="@F(X(Today))" y1="@F(HeadH - 4)" x2="@F(X(Today))" y2="@F(Height)" class="rt-gantt-today" />
+                @Text(X(Today) + 3, HeadH - 8, "rt-gantt-today-text", "start", "today")
+            }
+        </svg>
+    </div>
+}
+
+@code {
+    public sealed record Row(string? Group, string Label, string? Sub, DateTime? Start, DateTime? Finish, DateTime? Milestone, string Colour, bool Late, string? Note);
+
+    [Parameter] public List<Row> Rows { get; set; } = [];
+
+    private const double W = 1100, LabelW = 330, RowH = 24, GroupH = 22, HeadH = 30;
+    private static DateTime Today => DateTime.Today;
+
+    private double Height => HeadH + Rows.Count * RowH + Rows.Select(r => r.Group).Distinct().Count() * GroupH + 4;
+
+    private DateTime? From
+    {
+        get
+        {
+            var all = Rows.SelectMany(r => new[] { r.Start, r.Finish, r.Milestone }).Where(d => d is not null).Select(d => d!.Value).ToList();
+            if (all.Count == 0) return null;
+            var min = all.Min();
+            return new DateTime(min.Year, min.Month, 1);
+        }
+    }
+
+    private DateTime To
+    {
+        get
+        {
+            var all = Rows.SelectMany(r => new[] { r.Start, r.Finish, r.Milestone }).Where(d => d is not null).Select(d => d!.Value).Append(From!.Value.AddDays(28)).ToList();
+            var max = all.Max();
+            return new DateTime(max.Year, max.Month, 1).AddMonths(1);
+        }
+    }
+
+    private double X(DateTime d)
+    {
+        var span = Math.Max(1, (To - From!.Value).TotalDays);
+        return LabelW + (W - LabelW - 10) * Math.Clamp((d - From.Value).TotalDays / span, 0, 1);
+    }
+
+    /// <summary>A line per month (the label "Jan 27" on January, else the month); per week when the span is under three months.</summary>
+    private IEnumerable<(DateTime When, string Label, bool Strong)> Ticks
+    {
+        get
+        {
+            var weeks = (To - From!.Value).TotalDays < 92;
+            if (weeks)
+            {
+                for (var d = From.Value; d < To; d = d.AddDays(7)) yield return (d, d.ToString("d MMM"), d.Day <= 7);
+            }
+            else
+            {
+                for (var d = From.Value; d < To; d = d.AddMonths(1)) yield return (d, d.Month == 1 || d == From ? d.ToString("MMM yy") : d.ToString("MMM"), d.Month == 1);
+            }
+        }
+    }
+
+    private static string Cut(string s, int n) => s.Length > n ? s[..(n - 1)] + "…" : s;
+    private static string F(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    private static MarkupString Text(double x, double y, string css, string anchor, string content) =>
+        new($"<text x=\"{F(x)}\" y=\"{F(y)}\" class=\"{css}\" text-anchor=\"{anchor}\" dominant-baseline=\"middle\">{System.Net.WebUtility.HtmlEncode(content)}</text>");
+}

@@ -29,6 +29,10 @@ else
             else if (p.Level == "Workbook")
             {
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Insights" Href="@($"/reports/executive/{p.PlaybooksID}")">Executive summary</MudButton>
+                @if (hasTimeline)
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.ViewTimeline" Href="@($"/reports/timeline/{p.PlaybooksID}")">Timeline</MudButton>
+                }
             }
             <PlaybookActions P="p" CanEdit="CanEdit" Changed="ChangedAsync" ShowSelect="false" />
         </Actions>
@@ -308,6 +312,7 @@ else
     [Parameter] public string Id { get; set; } = "";
 
     private PbPlaybook? p;
+    private bool hasTimeline;
     private List<IGrouping<string, PbContent>> questions = [];
     private List<PbRule> rules = [];
     private List<PbSubmission> submissions = [];
@@ -387,6 +392,8 @@ else
     {
         p = await Db.FirstAsync<PbPlaybook>("select * from {S}.Portal_Playbooks where PlaybooksID = @Id", new { Id });
         if (p is null) return;
+        // a workbook whose answers ask for start, finish or decision dates has a timeline (the Gantt; 3 Dec 2026)
+        hasTimeline = p.Level == "Workbook" && await Db.CountAsync("select count(*) from {S}.Portal_Workbook_Timeline where PlaybooksID = @Id", new { Id }) > 0;
         var content = await Db.QueryAsync<PbContent>("select * from {S}.Portal_Playbook_Content where PlaybooksID = @Id order by DisplayOrder, AnswerOrder, DataOrder", new { Id });
         questions = content.GroupBy(c => c.Playbooks_QuestionsID).OrderBy(g => g.First().DisplayOrder).ToList();
         rules = await Db.QueryAsync<PbRule>("select * from {S}.Portal_Playbook_Rules where PlaybooksID = @Id order by RuleOrder", new { Id });

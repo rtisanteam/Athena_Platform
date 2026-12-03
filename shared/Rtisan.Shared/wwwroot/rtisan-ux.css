@@ -247,3 +247,22 @@ tr.cfg-selected td:first-child { box-shadow: inset 3px 0 0 var(--mud-palette-pri
 .rt-donut-empty { fill: none; stroke: var(--mud-palette-lines-default); stroke-width: 30; }
 .rt-radar-line { fill: none !important; }
 @media print { .rt-sum-item { break-inside: avoid; } .rt-sum-selected > .mud-paper { outline: none; } }
+
+/* ---------------------------------------------------------------- the timeline (Gantt), 3 Dec 2026 */
+.rt-gantt-wrap { overflow-x: auto; }
+.rt-gantt { width: 100%; min-width: 820px; height: auto; }
+.rt-gantt-axis { font-size: 11px; fill: var(--mud-palette-text-secondary); }
+.rt-gantt-tick { stroke: var(--mud-palette-lines-default); stroke-width: 1; }
+.rt-gantt-tick-strong { stroke: var(--mud-palette-text-secondary); }
+.rt-gantt-group { fill: var(--mud-palette-action-default-hover); }
+.rt-gantt-group-text { font-size: 12px; font-weight: 700; fill: var(--mud-palette-primary); text-transform: uppercase; letter-spacing: .04em; }
+.rt-gantt-label { font-size: 12px; fill: var(--mud-palette-text-primary); }
+.rt-gantt-sub { font-size: 10.5px; fill: var(--mud-palette-text-secondary); }
+.rt-gantt-none { font-size: 11px; fill: var(--mud-palette-text-disabled); font-style: italic; }
+.rt-gantt-row { stroke: var(--mud-palette-lines-default); stroke-width: .5; opacity: .6; }
+.rt-gantt-bar { stroke: rgba(0, 0, 0, .15); stroke-width: 1; }
+.rt-gantt-mile { stroke: rgba(0, 0, 0, .25); stroke-width: 1; }
+.rt-gantt-late { stroke: var(--mud-palette-error); stroke-width: 2.5; }
+.rt-gantt-today { stroke: var(--mud-palette-error); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.rt-gantt-today-text { font-size: 10px; fill: var(--mud-palette-error); }
+.rt-gantt-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }

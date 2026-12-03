@@ -1,0 +1,149 @@
+@page "/reports/timeline/{Id}"
+@* A workbook's timeline: the Gantt chart of its steps (Rab, 3 Dec 2026, the CHAS End-to-End Delivery playbook: "be creative
+   ... apps, like a Gantt chart"). Each step is a bar from its start to its finish, each decision a diamond, grouped by
+   phase (section), coloured by status or by the team responsible; what is late or coming up in the next fortnight is
+   listed underneath. Any workbook whose answers ask for START_ / FINISH_ / DECIDED_ dates has one
+   (Portal_Workbook_Timeline). Printable. *@
+@inherits AcePage
+@inject IJSRuntime JS
+
+<PageTitle>Timeline · @Product.Name</PageTitle>
+<PageHeading Title="@($"Timeline{(name is null ? "" : $": {name}")}")" Subtitle="Each step from its start to its finish, each decision as a diamond; late ones outlined in red">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.ArrowBack" Href="@($"/playbook/{Id}")" Class="ace-noprint">Back to the workbook</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Print" OnClick="PrintAsync" Class="ace-noprint">Print</MudButton>
+    </Actions>
+</PageHeading>
+
+@if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else if (rows.Count == 0)
+{
+    <MudAlert Severity="Severity.Info" Dense="true">This workbook has no timeline: its answers do not ask for start, finish or decision dates.</MudAlert>
+}
+else
+{
+    <div class="d-flex gap-2 flex-wrap align-center mb-3">
+        @foreach (var s in StatusOrder.Where(s => rows.Any(r => r.Status == s)))
+        {
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Style="@($"border-color:{StatusColour(s)}")">
+                <span class="rt-gantt-key" style="@($"background:{StatusColour(s)}")"></span> @rows.Count(r => r.Status == s) @s.ToLowerInvariant()
+            </MudChip>
+        }
+        @if (Late.Count > 0) { <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Filled">@Late.Count late</MudChip> }
+        <MudSpacer />
+        <span class="ace-muted ace-noprint" style="font-size:13px">Colour by</span>
+        <MudToggleGroup T="string" @bind-Value="colourBy" Size="Size.Small" Color="Color.Primary" Class="ace-noprint">
+            <MudToggleItem Value="@("Status")" Text="Status" />
+            <MudToggleItem Value="@("Team")" Text="Team" />
+        </MudToggleGroup>
+    </div>
+    @if (colourBy == "Team")
+    {
+        <div class="d-flex gap-3 flex-wrap mb-2" style="font-size:13px">
+            @foreach (var t in rows.Select(r => r.ResponsibleGroup ?? "Unassigned").Distinct())
+            {
+                <span><span class="rt-gantt-key" style="@($"background:{TeamColour(t)}")"></span> @t</span>
+            }
+        </div>
+    }
+
+    <MudPaper Outlined="true" Class="pa-3 mb-4">
+        <GanttChart Rows="@GanttRows" />
+    </MudPaper>
+
+    <MudGrid Spacing="3">
+        <MudItem xs="12" md="6">
+            <MudPaper Outlined="true" Class="pa-4 rt-exec-card">
+                <SectionHeader Title="Late" Caption="Its finish or decision date has passed and it is not done." Class="cfg-first" />
+                @if (Late.Count == 0) { <MudAlert Severity="Severity.Success" Dense="true">Nothing is late.</MudAlert> }
+                @foreach (var r in Late)
+                {
+                    <div class="rt-glance">
+                        <span class="rt-glance-name">@r.QuestionNumber @r.Title <span class="ace-muted">· @r.ResponsibleGroup</span></span>
+                        <span class="rt-sum-band" style="background:var(--mud-palette-error)">@Due(r)?.ToString("d MMM")</span>
+                    </div>
+                }
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="6">
+            <MudPaper Outlined="true" Class="pa-4 rt-exec-card">
+                <SectionHeader Title="Coming up" Caption="Due in the next two weeks." Class="cfg-first" />
+                @if (Soon.Count == 0) { <div class="ace-muted">Nothing due in the next two weeks.</div> }
+                @foreach (var r in Soon)
+                {
+                    <div class="rt-glance">
+                        <span class="rt-glance-name">@r.QuestionNumber @r.Title <span class="ace-muted">· @r.ResponsibleGroup</span></span>
+                        <span class="rt-sum-band" style="@($"background:{StatusColour(r.Status)}")">@Due(r)?.ToString("d MMM")</span>
+                    </div>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    public sealed class TimelineRow
+    {
+        public string Playbooks_QuestionsID { get; set; } = "";
+        public string? SectionName { get; set; }
+        public int DisplayOrder { get; set; }
+        public string? QuestionNumber { get; set; }
+        public string? Title { get; set; }
+        public string? ResponsibleGroup { get; set; }
+        public string? Answer { get; set; }
+        public string Status { get; set; } = "";
+        public DateTime? StartDate { get; set; }
+        public DateTime? FinishDate { get; set; }
+        public DateTime? MilestoneDate { get; set; }
+        public bool HasMilestone { get; set; }
+    }
+
+    private List<TimelineRow> rows = [];
+    private string? name;
+    private string colourBy = "Status";
+    private static readonly string[] StatusOrder = ["Done", "In progress", "Waiting", "Not started", "Declined", "Not needed", "Not answered"];
+
+    protected override Task OnParametersSetAsync() => LoadAsync(async () =>
+    {
+        name = await Db.FirstAsync<string>("select DisplayName from {S}.Portal_Playbooks where PlaybooksID = @Id", new { Id });
+        rows = await Db.QueryAsync<TimelineRow>("select * from {S}.Portal_Workbook_Timeline where PlaybooksID = @Id order by DisplayOrder", new { Id });
+    });
+
+    private static DateTime? Due(TimelineRow r) => r.HasMilestone ? r.MilestoneDate ?? r.FinishDate : r.FinishDate ?? r.MilestoneDate;
+    private static bool IsLate(TimelineRow r) => r.Status is not ("Done" or "Not needed" or "Declined") && Due(r) is { } d && d < DateTime.Today;
+    private List<TimelineRow> Late => rows.Where(IsLate).OrderBy(Due).ToList();
+    private List<TimelineRow> Soon => rows.Where(r => r.Status is not ("Done" or "Not needed" or "Declined") && Due(r) is { } d && d >= DateTime.Today && d <= DateTime.Today.AddDays(14)).OrderBy(Due).ToList();
+
+    private List<GanttChart.Row> GanttRows => rows.Select(r => new GanttChart.Row(
+        System.Text.RegularExpressions.Regex.Replace(r.SectionName ?? "", @"^\d+(\.\d+)*\s+", ""),
+        $"{r.QuestionNumber} {r.Title}".Trim(), r.ResponsibleGroup,
+        r.HasMilestone ? null : r.StartDate, r.HasMilestone ? null : r.FinishDate, r.HasMilestone ? r.MilestoneDate : null,
+        colourBy == "Team" ? TeamColour(r.ResponsibleGroup ?? "Unassigned") : StatusColour(r.Status), IsLate(r),
+        r.Answer ?? "not answered yet")).ToList();
+
+    private static string StatusColour(string s) => s switch
+    {
+        "Done" => "var(--mud-palette-success)", "In progress" => "var(--mud-palette-info)", "Waiting" => "var(--mud-palette-warning)", "Declined" => "var(--mud-palette-error)",
+        "Not started" => "#9e9e9e", "Not needed" => "#d0d0d0", _ => "#bdbdbd"
+    };
+
+    /// <summary>A team's colour: the CHAS delivery process legend's for its teams, otherwise one from a palette by name.</summary>
+    private static string TeamColour(string team)
+    {
+        var t = team.ToLowerInvariant();
+        if (t.Contains("project board")) return "#00b050";
+        if (t.Contains("pmo") || t.Contains("business partner")) return "#00b0f0";
+        if (t.Contains("product manager") || t.Contains("product owner")) return "#ffc000";
+        if (t.Contains("development")) return "#418ab3";
+        if (t.Contains("uat") || t.Contains("testing")) return "#c00000";
+        if (t.Contains("cab") || t.Contains("release")) return "#7030a0";
+        if (t.Contains("sales") || t.Contains("marketing")) return "#f4b183";
+        if (t.Contains("any")) return "#a5a5a5";
+        string[] palette = ["#1F8A8A", "#5B6BBF", "#C9822B", "#8E5BA6", "#3F8F4F", "#B5485D"];
+        return palette[team.Sum(c => c) % palette.Length];
+    }
+
+    private async Task PrintAsync() => await JS.InvokeVoidAsync("print");
+}
