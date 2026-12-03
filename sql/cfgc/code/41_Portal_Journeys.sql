@@ -1,4 +1,4 @@
--- Code: View  Portal_Journeys  v1.1  The courses and forms the signed-in person can take, with their own latest session
+-- Code: View  Portal_Journeys  v1.2  The courses and forms the signed-in person can take, with their own latest session
 CREATE OR ALTER VIEW {[SchemaName]}.Portal_Journeys AS
 -- QwikWins stage 2 (docs/qwikwins-journeys-design.md): workbooks that people take one by one (RunMode PerPerson), for
 -- everyone in the organisation that made it AND in every organisation below it (1.1, Rab 3 Dec 2026: John Elford's
@@ -6,6 +6,7 @@ CREATE OR ALTER VIEW {[SchemaName]}.Portal_Journeys AS
 -- session (attempt, status, how far) comes with each, so the shop can offer Start, Carry on or My results.
 -- Taken = how many people have submitted it (administrators only). OfferedBy: the organisation that offers it.
 SELECT p.PlaybooksID, p.OrganisationsID, OfferedBy = o.oName, IsOwn = CAST(CASE WHEN p.OrganisationsID = s.OrgID THEN 1 ELSE 0 END AS bit),
+       DesignID = p.SourcePlaybooksID,   -- 1.2: the Library playbook it was made from (the forms builder)
        Name = COALESCE(NULLIF(p.Title, ''), p.ShortName), p.ShortName, p.Description, p.Summary,
        PlaybookKind = ISNULL(p.PlaybookKind, 'Form'), p.RunMode, Version = CONCAT(p.VersionMajor, '.', p.VersionMinor), p.Price, p.Currency,
        Questions  = (SELECT COUNT(*) FROM {[SchemaName]}.Playbooks_Questions q WHERE q.PlaybooksID = p.PlaybooksID AND q.IsIncluded = 1

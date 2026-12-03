@@ -10,7 +10,14 @@
 <PageTitle>Courses and apps · @Product.Name</PageTitle>
 <PageHeading Title="Courses and apps"
              Subtitle="@(member ? "Pick what you would like to take, at your own pace. Your answers are saved as you go, and your results are kept for you."
-                                : "What people in your organisation, and those below it, can take one by one. Each person gets their own summary.")" />
+                                : "What people in your organisation, and those below it, can take one by one. Each person gets their own summary.")">
+    <Actions>
+        @if (IsAdmin && !member && Session.CanEdit)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add" OnClick="NewFormAsync">New course or app</MudButton>
+        }
+    </Actions>
+</PageHeading>
 
 @if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
 else if (rows.Count == 0)
@@ -102,7 +109,7 @@ else
                             <div class="rt-shop-admin">
                                 @if (j.Taken is { } n) { <span class="ace-muted">Taken by @n @(n == 1 ? "person" : "people")</span> }
                                 <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Groups" Href="@($"/journeys/responses/{j.PlaybooksID}")">Responses</MudButton>
-                                @if (j.IsOwn) { <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Article" Href="@($"/playbook/{j.PlaybooksID}")">Its design</MudButton> }
+                                @if (j.IsOwn && j.DesignID is not null) { <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.DesignServices" Href="@($"/forms/design/{j.DesignID}")">Its design</MudButton> }
                             </div>
                         }
                     </div>
@@ -132,6 +139,14 @@ else
         rows = await Db.QueryAsync<JourneyRow>("select * from {S}.Portal_Journeys order by Name");
         if (Open is not null && rows.Any(r => r.PlaybooksID == Open && !r.InProgress)) { starting = Open; consent = false; }
     });
+
+    [Inject] private IDialogService DialogService { get; set; } = default!;
+
+    private async Task NewFormAsync()
+    {
+        var d = await DialogService.ShowAsync<NewFormDialog>("A new course or app", new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        if ((await d.Result) is { Canceled: false, Data: string id }) Nav.NavigateTo($"/forms/design/{id}");
+    }
 
     private void Toggle(string id) { if (!expanded.Remove(id)) expanded.Add(id); }
 

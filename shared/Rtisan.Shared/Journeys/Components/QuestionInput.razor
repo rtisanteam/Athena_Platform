@@ -1,0 +1,131 @@
+@* One question as the person taking it sees it: the form runner's (SessionRun) and the forms builder's preview, so the
+   preview is exactly what people get (QwikWins stage 3). It keeps the answer in A (AnswerState) and says when it changed;
+   saving is the caller's. *@
+<MudPaper Outlined="true" Class="@($"pa-4 mb-3 rt-runner-q {(Missing ? "rt-runner-missing" : "")}")" id="@($"q-{Q.Playbooks_QuestionsID}")">
+    @if (Q.IsInfo)
+    {
+        <div class="rt-runner-lead">@Q.QuestionFormal</div>
+        @if (!string.IsNullOrEmpty(Q.Question)) { <div class="rt-runner-text">@Q.Question</div> }
+    }
+    else
+    {
+        <div class="rt-runner-ask">
+            @if (!string.IsNullOrEmpty(Q.QuestionNumber)) { <span class="rt-runner-num">@Q.QuestionNumber.</span> }
+            @Q.QuestionFormal
+            @if (Q.IsRequired) { <span class="rt-runner-req" title="Required">*</span> }
+        </div>
+        @if (!string.IsNullOrEmpty(Q.Question) && Q.Question != Q.QuestionFormal) { <div class="ace-muted mb-2">@Q.Question</div> }
+        @if (!string.IsNullOrEmpty(Q.Guidance)) { <div class="ace-muted mb-2" style="font-size:13px">@Q.Guidance</div> }
+
+        @switch (Q.QuestionType)
+        {
+            case "Choice":
+            case "Likert":
+                <MudRadioGroup T="string" Value="@A.Choice" ValueChanged="@(v => SetAsync(() => A.Choice = v))"
+                               Class="@(Q.QuestionType == "Likert" ? "rt-runner-likert" : "rt-runner-choices")">
+                    @foreach (var o in Options)
+                    {
+                        <MudRadio T="string" Value="@o.Playbooks_AnswersID" Color="Color.Primary" Dense="true">@o.AnswerFormal</MudRadio>
+                    }
+                </MudRadioGroup>
+                break;
+            case "MultiChoice":
+                <div class="rt-runner-choices">
+                    @foreach (var o in Options)
+                    {
+                        <MudCheckBox T="bool" Value="@A.Ticks.Contains(o.Playbooks_AnswersID)" Color="Color.Primary" Dense="true" Label="@o.AnswerFormal"
+                                     ValueChanged="@(v => SetAsync(() => { if (v) A.Ticks.Add(o.Playbooks_AnswersID); else A.Ticks.Remove(o.Playbooks_AnswersID); }))" />
+                    }
+                </div>
+                break;
+            case "Ranking":
+                <div class="ace-muted mb-2" style="font-size:13px">
+                    @(A.Touched ? "Your order, most likely first. Drag or use the arrows to change it." : "Drag the options, or use the arrows, to put them in order: most likely first.")
+                </div>
+                <ol class="@($"rt-rank {(A.Touched ? "rt-rank-set" : "")}")">
+                    @for (var i = 0; i < A.Order.Count; i++)
+                    {
+                        var at = i;
+                        var o = A.Order[i];
+                        <li class="@($"rt-rank-item {(dragFrom == at ? "rt-rank-dragging" : "")}")" draggable="true"
+                            @ondragstart="@(() => dragFrom = at)" @ondragover:preventDefault="true" @ondragover="@(() => { })"
+                            @ondrop="@(() => DropAsync(at))" @ondragend="@(() => dragFrom = -1)">
+                            <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Size="Size.Small" Class="rt-rank-handle" />
+                            <span class="rt-rank-pos">@(at + 1)</span>
+                            <span class="rt-rank-text">@o.AnswerFormal</span>
+                            <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowUp" Size="Size.Small" Disabled="@(at == 0)" aria-label="Move up" OnClick="@(() => MoveAsync(at, at - 1))" />
+                            <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowDown" Size="Size.Small" Disabled="@(at == A.Order.Count - 1)" aria-label="Move down" OnClick="@(() => MoveAsync(at, at + 1))" />
+                        </li>
+                    }
+                </ol>
+                @if (!A.Touched)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Check" OnClick="@(() => SetAsync(() => A.Touched = true))">This order is right</MudButton>
+                }
+                break;
+            case "LongText":
+                <MudTextField T="string" Value="@A.Text" ValueChanged="@(v => SetAsync(() => A.Text = v))" Variant="Variant.Outlined" Lines="4" AutoGrow="true" MaxLength="4000" Immediate="true" />
+                break;
+            case "Number":
+                <MudNumericField T="decimal?" Value="@A.Number" ValueChanged="@(v => SetAsync(() => A.Number = v))" Variant="Variant.Outlined" Style="max-width:220px" HideSpinButtons="true" />
+                break;
+            case "Rating":
+                <MudRating SelectedValue="@((int)(A.Number ?? 0))" MaxValue="5" SelectedValueChanged="@(v => SetAsync(() => A.Number = v))" />
+                break;
+            case "Date":
+                <MudDatePicker Date="@A.Date" DateChanged="@(v => SetAsync(() => A.Date = v))" Variant="Variant.Outlined" Style="max-width:220px" DateFormat="d MMM yyyy" />
+                break;
+            default: @* Text, Email *@
+                <MudTextField T="string" Value="@A.Text" ValueChanged="@(v => SetAsync(() => A.Text = v))" Variant="Variant.Outlined" MaxLength="400" Immediate="true"
+                              InputType="@(Q.QuestionType == "Email" ? InputType.Email : InputType.Text)" Style="max-width:520px" />
+                break;
+        }
+        @if (Missing) { <div class="rt-runner-missing-text">@MissingText</div> }
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public SessionQuestion Q { get; set; } = default!;
+    [Parameter, EditorRequired] public List<SessionOption> Options { get; set; } = [];
+    [Parameter, EditorRequired] public AnswerState A { get; set; } = default!;
+    /// <summary>Marked as still needing an answer.</summary>
+    [Parameter] public bool Missing { get; set; }
+    /// <summary>The answer changed (it is marked Dirty).</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private int dragFrom = -1;
+
+    private async Task SetAsync(Action set)
+    {
+        set();
+        A.Dirty = true;
+        await Changed.InvokeAsync();
+    }
+
+    private Task MoveAsync(int from, int to)
+    {
+        if (to < 0 || to >= A.Order.Count || from == to) return Task.CompletedTask;
+        return SetAsync(() =>
+        {
+            var o = A.Order[from];
+            A.Order.RemoveAt(from);
+            A.Order.Insert(to, o);
+            A.Touched = true;
+        });
+    }
+
+    private async Task DropAsync(int to)
+    {
+        var from = dragFrom;
+        dragFrom = -1;
+        if (from >= 0) await MoveAsync(from, to);
+    }
+
+    private string MissingText => Q.QuestionType switch
+    {
+        "Ranking" => "Put these in order (or keep the order shown) to carry on.",
+        "MultiChoice" => "Tick at least one.",
+        "Choice" or "Likert" => "Choose one.",
+        _ => "This needs an answer."
+    };
+}

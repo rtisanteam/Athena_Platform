@@ -1,0 +1,748 @@
+@page "/forms/design/{Id}"
+@* The forms builder (QwikWins stage 3; Rab, 3 Dec 2026: "start the forms builder"): a course or app is designed in the
+   Library without scripts.
+     Questions  drag a question type from the palette onto the form (or click it), drag questions to reorder them, and
+                set each one's wording, type, page break, required and what it counts towards; its options with their
+                score, band, tendency, pattern and strategy
+     Scoring    what it measures (e.g. the 15 blockers): each one's score formula, built from a pick-list and checked as
+                it is written, its scale and bands
+     Preview    exactly what people see (the runner's own QuestionInput), page by page; nothing is saved
+     Workbooks  the workbooks made from it, and bringing them up to date with the design
+   Form_Design; Portal_Form_Questions / _Options / _Dimensions. Only the organisation's administrators change a Library
+   playbook that is not read-only; anyone else sees it read-only. *@
+@inherits AcePage
+@inject IDialogService DialogService
+@using System.Text.Json
+
+<PageTitle>@(p?.DisplayName ?? "Forms builder") · @Product.Name</PageTitle>
+
+@if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else if (p is null) { <MudAlert Severity="Severity.Warning">This was not found, or it is not one of your organisation's.</MudAlert> }
+else
+{
+    <PageHeading Title="@p.DisplayName" Crumbs="crumbs"
+                 Subtitle="@($"Forms builder · {JourneyText.Kind(p.PlaybookKind)} · version {p.Version} · {questions.Count(q => !q.IsInfo)} questions on {Pages.Count} page(s)")">
+        <Actions>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Settings" OnClick="@(() => showSettings = !showSettings)">Settings</MudButton>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Article" Href="@($"/playbook/{Id}")">Its playbook page</MudButton>
+        </Actions>
+    </PageHeading>
+    @if (!canEdit)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+            Read-only: @(Session.Current?.Role is "OrgAdmin" or "PortalAdmin" ? "only a Library playbook that is not submitted, retired or downloaded read-only can be changed (make a new version of it first)." : "only your organisation's administrators change its design.")
+        </MudAlert>
+    }
+    @if (showSettings)
+    {
+        <MudPaper Outlined="true" Class="pa-4 mb-4">
+            <SectionHeader Title="Settings" Class="cfg-first" />
+            <MudGrid Spacing="2">
+                <MudItem xs="12" md="6"><MudTextField @bind-Value="settings.Name" Label="Name" Variant="Variant.Outlined" Disabled="!canEdit" MaxLength="80" /></MudItem>
+                <MudItem xs="12" md="6">
+                    <MudSelect T="string" @bind-Value="settings.Kind" Label="Kind" Variant="Variant.Outlined" Disabled="!canEdit">
+                        <MudSelectItem Value="@("Form")">App (a form, a diagnostic)</MudSelectItem>
+                        <MudSelectItem Value="@("Course")">Course</MudSelectItem>
+                        <MudSelectItem Value="@("Check")">Knowledge check</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12"><MudTextField @bind-Value="settings.Summary" Label="Summary (one line, on its card)" Variant="Variant.Outlined" Disabled="!canEdit" MaxLength="500" /></MudItem>
+                <MudItem xs="12"><MudTextField @bind-Value="settings.Description" Label="Description (More about it)" Variant="Variant.Outlined" Lines="3" AutoGrow="true" Disabled="!canEdit" /></MudItem>
+            </MudGrid>
+            @if (canEdit)
+            {
+                <MudButton Class="mt-2" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Save" Disabled="busy" OnClick="SaveSettingsAsync">Save settings</MudButton>
+            }
+        </MudPaper>
+    }
+
+    <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" @bind-ActivePanelIndex="tab">
+        @* ------------------------------------------------------------------------------------------ Questions *@
+        <MudTabPanel Text="Questions" Icon="@Icons.Material.Outlined.Quiz" BadgeData="@questions.Count">
+            <div class="rt-fb">
+                @if (canEdit)
+                {
+                    <div class="rt-fb-palette">
+                        <div class="rt-fb-head">Add a question</div>
+                        <div class="ace-muted mb-2" style="font-size:12px">Drag one onto the form, or click to add it @(selected is null ? "at the end" : "after the one selected").</div>
+                        @foreach (var t in FormTypes.All)
+                        {
+                            <div class="rt-fb-tool" draggable="true" title="@t.Hint" @ondragstart="@(() => { dragType = t.Type; dragQ = null; })" @ondragend="@(() => dragType = null)"
+                                 @onclick="@(() => AddAsync(t.Type, selected?.Playbooks_QuestionsID))">
+                                <MudIcon Icon="@t.Icon" Size="Size.Small" /> <span>@t.Label</span>
+                            </div>
+                        }
+                    </div>
+                }
+                <div class="rt-fb-canvas">
+                    @if (questions.Count == 0)
+                    {
+                        <div class="rt-fb-empty" @ondragover:preventDefault="true" @ondragover="@(() => { })" @ondrop="@(() => DropAsync(null))">
+                            Nothing on the form yet. @(canEdit ? "Drag a question type here, or click one on the left." : "")
+                        </div>
+                    }
+                    @for (var pi = 0; pi < Pages.Count; pi++)
+                    {
+                        <div class="rt-fb-page">Page @(pi + 1)</div>
+                        @foreach (var q in Pages[pi])
+                        {
+                            var info = FormTypes.Of(q.QuestionType);
+                            var dim = dimensions.FirstOrDefault(d => d.DimensionKey == q.DimensionKey);
+                            <div class="@($"rt-fb-card {(selected?.Playbooks_QuestionsID == q.Playbooks_QuestionsID ? "rt-fb-selected" : "")} {(dragQ == q.Playbooks_QuestionsID ? "rt-fb-dragging" : "")}")"
+                                 draggable="@(canEdit ? "true" : "false")" @ondragstart="@(() => { dragQ = q.Playbooks_QuestionsID; dragType = null; })" @ondragend="@(() => dragQ = null)"
+                                 @ondragover:preventDefault="true" @ondragover="@(() => { })" @ondrop="@(() => DropAsync(q))" @onclick="@(() => Select(q))">
+                                <MudIcon Icon="@info.Icon" Size="Size.Small" Class="rt-fb-card-icon" />
+                                <div class="rt-fb-card-body">
+                                    <div class="rt-fb-card-text">
+                                        @if (!string.IsNullOrEmpty(q.QuestionNumber)) { <span class="ace-muted">@q.QuestionNumber. </span> }
+                                        @Short(q.QuestionFormal)
+                                        @if (q.IsRequired) { <span class="rt-runner-req">*</span> }
+                                    </div>
+                                    <div class="rt-fb-card-meta">
+                                        @info.Label@(q.HasOptions ? $" · {q.Options} options" : "")@(dim is null ? "" : $" · {dim.ShortName ?? dim.Name}")@(q.ShowWhen is null ? "" : " · shown when …")
+                                    </div>
+                                </div>
+                                @if (canEdit) { <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Size="Size.Small" Class="rt-fb-handle" /> }
+                            </div>
+                        }
+                    }
+                    @if (canEdit && questions.Count > 0)
+                    {
+                        <div class="rt-fb-end" @ondragover:preventDefault="true" @ondragover="@(() => { })" @ondrop="@(() => DropAsync(null))">Drop here to put it at the end</div>
+                    }
+                </div>
+
+                <div class="rt-fb-props">
+                    @if (edit is null)
+                    {
+                        <div class="ace-muted pa-4">Click a question on the form to see and change it.</div>
+                    }
+                    else
+                    {
+                        <div class="rt-fb-head">@FormTypes.Of(edit.QuestionType).Label <span class="ace-muted" style="font-weight:400">· @edit.QuestionKey</span></div>
+                        <MudSelect T="string" @bind-Value="edit.QuestionType" Label="Type" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense" Disabled="!canEdit" Class="mb-2">
+                            @foreach (var t in FormTypes.All) { <MudSelectItem Value="@t.Type">@t.Label</MudSelectItem> }
+                        </MudSelect>
+                        <MudTextField @bind-Value="edit.QuestionFormal" Label="@(edit.IsInfo ? "Heading" : "The question, as people see it")" Variant="Variant.Outlined" Lines="3" AutoGrow="true" Disabled="!canEdit" Class="mb-2" />
+                        <MudTextField @bind-Value="edit.Question" Label="@(edit.IsInfo ? "The text to read" : "More words under it (optional)")" Variant="Variant.Outlined" Lines="2" AutoGrow="true" Disabled="!canEdit" Class="mb-2" />
+                        @if (!edit.IsInfo)
+                        {
+                            <MudTextField @bind-Value="edit.Guidance" Label="A hint (optional)" Variant="Variant.Outlined" Disabled="!canEdit" Class="mb-2" />
+                        }
+                        <MudGrid Spacing="1">
+                            <MudItem xs="4"><MudTextField @bind-Value="edit.QuestionNumber" Label="Number" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" /></MudItem>
+                            <MudItem xs="8"><MudTextField @bind-Value="edit.SectionName" Label="Section" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" /></MudItem>
+                        </MudGrid>
+                        <MudTextField @bind-Value="edit.Title" Label="Its own name (not shown to people)" HelperText="e.g. the blocker it is about" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" Class="my-2" />
+                        @if (!edit.IsInfo)
+                        {
+                            <MudSelect T="string" @bind-Value="edit.DimensionKey" Label="Counts towards" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" Clearable="true" Class="mb-1">
+                                @foreach (var d in dimensions) { <MudSelectItem Value="@d.DimensionKey">@d.Name</MudSelectItem> }
+                            </MudSelect>
+                            <MudSwitch T="bool" @bind-Value="edit.IsRequired" Color="Color.Primary" Label="Required" Disabled="!canEdit" />
+                        }
+                        <MudSwitch T="bool" @bind-Value="edit.PageBreak" Color="Color.Primary" Label="Starts a new page" Disabled="!canEdit" />
+                        <MudTextField @bind-Value="edit.ShowWhen" Label="Only shown when (optional)" HelperText="Kept with the design; the form applies it in a later stage" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" Class="mb-2" />
+                        @if (canEdit)
+                        {
+                            <div class="d-flex gap-2 mt-2 mb-4">
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Save" Disabled="@(busy || !QuestionChanged)" OnClick="SaveQuestionAsync">Save</MudButton>
+                                <MudButton Variant="Variant.Text" Disabled="@(!QuestionChanged)" OnClick="@(() => Select(questions.First(x => x.Playbooks_QuestionsID == edit.Playbooks_QuestionsID)))">Undo</MudButton>
+                                <MudSpacer />
+                                <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete" Disabled="busy" OnClick="DeleteQuestionAsync">Delete</MudButton>
+                            </div>
+                        }
+
+                        @if (edit.HasOptions)
+                        {
+                            <div class="rt-fb-head">Options <span class="ace-muted" style="font-weight:400">· in the order people see them</span></div>
+                            @for (var oi = 0; oi < editOptions.Count; oi++)
+                            {
+                                var at = oi;
+                                var o = editOptions[oi];
+                                <div class="@($"rt-fb-option {(OptionChanged(o) ? "rt-fb-option-changed" : "")}")">
+                                    <div class="d-flex align-center gap-1">
+                                        <MudTextField @bind-Value="o.AnswerFormal" Placeholder="The option" Variant="Variant.Text" Margin="Margin.Dense" Disabled="!canEdit" Immediate="true" Style="flex:1" />
+                                        <MudNumericField T="decimal?" @bind-Value="o.Score" Placeholder="Score" Variant="Variant.Text" Margin="Margin.Dense" HideSpinButtons="true" Disabled="!canEdit" Immediate="true" Style="max-width:70px" />
+                                        @if (canEdit)
+                                        {
+                                            <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowUp" Size="Size.Small" Disabled="@(at == 0 || busy)" OnClick="@(() => MoveOptionAsync(at, at - 1))" />
+                                            <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowDown" Size="Size.Small" Disabled="@(at == editOptions.Count - 1 || busy)" OnClick="@(() => MoveOptionAsync(at, at + 1))" />
+                                        }
+                                        <MudIconButton Icon="@(openOptions.Contains(o.Playbooks_AnswersID) ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" Size="Size.Small"
+                                                       OnClick="@(() => { if (!openOptions.Remove(o.Playbooks_AnswersID)) openOptions.Add(o.Playbooks_AnswersID); })" title="Band, tendency, pattern and strategy" />
+                                    </div>
+                                    @if (openOptions.Contains(o.Playbooks_AnswersID))
+                                    {
+                                        <div class="rt-fb-option-more">
+                                            <MudTextField @bind-Value="o.Band" Label="Band (e.g. Emerging)" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" Immediate="true" Class="mb-1" />
+                                            <MudTextField @bind-Value="o.Description" Label="Tendency" Variant="Variant.Outlined" Margin="Margin.Dense" Lines="2" AutoGrow="true" Disabled="!canEdit" Immediate="true" Class="mb-1" />
+                                            <MudTextField @bind-Value="o.Feedback" Label="What it says about the person (pattern)" Variant="Variant.Outlined" Margin="Margin.Dense" Lines="2" AutoGrow="true" Disabled="!canEdit" Immediate="true" Class="mb-1" />
+                                            <MudTextField @bind-Value="o.Advice" Label="What to try (strategy)" Variant="Variant.Outlined" Margin="Margin.Dense" Lines="2" AutoGrow="true" Disabled="!canEdit" Immediate="true" Class="mb-1" />
+                                            @if (canEdit)
+                                            {
+                                                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete" Disabled="busy" OnClick="@(() => DeleteOptionAsync(o))">Delete this option</MudButton>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            @if (canEdit)
+                            {
+                                <div class="d-flex gap-2 mt-2">
+                                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Add" Disabled="busy" OnClick="AddOptionAsync">Add an option</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Save" Disabled="@(busy || !editOptions.Any(OptionChanged))" OnClick="SaveOptionsAsync">
+                                        Save options@(editOptions.Count(OptionChanged) is var c and > 0 ? $" ({c})" : "")
+                                    </MudButton>
+                                </div>
+                            }
+                        }
+                    }
+                </div>
+            </div>
+        </MudTabPanel>
+
+        @* ------------------------------------------------------------------------------------------ Scoring *@
+        <MudTabPanel Text="Scoring" Icon="@Icons.Material.Outlined.Functions" BadgeData="@dimensions.Count">
+            <div class="rt-fb rt-fb-two">
+                <div class="rt-fb-canvas">
+                    <div class="ace-muted mb-2">What it measures (e.g. each blocker), and how each one scores. A question counts towards one of these (set on the question).</div>
+                    @foreach (var set in dimensions.GroupBy(d => d.DimensionSet ?? ""))
+                    {
+                        <div class="rt-fb-page">@(set.Key == "" ? "Not in a set" : set.Key)</div>
+                        @foreach (var d in set)
+                        {
+                            <div class="@($"rt-fb-card {(dimEdit?.DimensionKey == d.DimensionKey ? "rt-fb-selected" : "")}")" @onclick="@(() => SelectDimension(d))">
+                                <MudIcon Icon="@Icons.Material.Outlined.Insights" Size="Size.Small" Class="rt-fb-card-icon" />
+                                <div class="rt-fb-card-body">
+                                    <div class="rt-fb-card-text">@d.Name</div>
+                                    <div class="rt-fb-card-meta">@(d.ScoreFormula ?? "{AVG}") · @d.Questions question(s)@(d.MaxScore is { } m ? $" · out of {m:0.##}" : "")</div>
+                                </div>
+                                @if (canEdit)
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowUp" Size="Size.Small" Disabled="busy" OnClick="@(() => MoveDimensionAsync(d, -1))" />
+                                    <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowDown" Size="Size.Small" Disabled="busy" OnClick="@(() => MoveDimensionAsync(d, 1))" />
+                                }
+                            </div>
+                        }
+                    }
+                    @if (canEdit)
+                    {
+                        <MudButton Class="mt-2" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Add" OnClick="NewDimension">Add one</MudButton>
+                    }
+                </div>
+                <div class="rt-fb-props">
+                    @if (dimEdit is null)
+                    {
+                        <div class="ace-muted pa-4">Click one to see and change it, or add one.</div>
+                    }
+                    else
+                    {
+                        <div class="rt-fb-head">@(dimEdit.DimensionKey == "" ? "New" : dimEdit.Name) <span class="ace-muted" style="font-weight:400">@(dimEdit.DimensionKey == "" ? "" : $"· {dimEdit.DimensionKey}")</span></div>
+                        <MudTextField @bind-Value="dimEdit.Name" Label="Name" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" Class="mb-2" />
+                        <MudGrid Spacing="1">
+                            <MudItem xs="6"><MudTextField @bind-Value="dimEdit.ShortName" Label="Short name (charts)" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" MaxLength="30" /></MudItem>
+                            <MudItem xs="6"><MudTextField @bind-Value="dimEdit.DimensionSet" Label="Set (e.g. Blockers)" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" /></MudItem>
+                        </MudGrid>
+
+                        <div class="rt-fb-head mt-3">How it scores</div>
+                        <MudTextField @bind-Value="dimEdit.ScoreFormula" Label="Score formula" Placeholder="{AVG}" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit"
+                                      Immediate="true" DebounceInterval="600" OnDebounceIntervalElapsed="@(_ => CheckFormulaAsync())" Class="rt-fb-formula" />
+                        <div class="rt-fb-check">
+                            @if (formula is null) { <span class="ace-muted">…</span> }
+                            else if (formula.Problem is null)
+                            {
+                                <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Small" /> <span>@Means(formula.Formula)</span>
+                            }
+                            else { <MudIcon Icon="@Icons.Material.Filled.Error" Color="Color.Error" Size="Size.Small" /> <span class="rt-runner-missing-text" style="margin:0">@formula.Problem</span> }
+                        </div>
+                        @if (canEdit)
+                        {
+                            <div class="rt-fb-pick">
+                                <span class="ace-muted">Its questions:</span>
+                                @foreach (var t in new[] { "{SUM}", "{AVG}", "{MIN}", "{MAX}", "{COUNT}", "{RANK1}", "{RANK2}", "{RANK3}" })
+                                {
+                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => InsertAsync(t))" title="@Means(t)">@t</MudChip>
+                                }
+                            </div>
+                            <div class="rt-fb-pick">
+                                <span class="ace-muted">Sums:</span>
+                                @foreach (var t in new[] { " + ", " - ", " * ", " / ", "(", ")", "0.3 * ", "round(", ", 1)" })
+                                {
+                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text" OnClick="@(() => InsertAsync(t))">@t.Trim()</MudChip>
+                                }
+                            </div>
+                            <MudGrid Spacing="1" Class="mb-2">
+                                <MudItem xs="12" sm="6">
+                                    <MudSelect T="string" Value="@((string?)null)" ValueChanged="@(v => InsertAsync($"{{Q:{v}}}"))" Label="A question's score" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                        @foreach (var q in questions.Where(q => !q.IsInfo)) { <MudSelectItem Value="@q.QuestionKey">@($"{q.QuestionNumber} {Short(q.QuestionFormal, 50)}")</MudSelectItem> }
+                                    </MudSelect>
+                                </MudItem>
+                                <MudItem xs="12" sm="6">
+                                    <MudSelect T="string" Value="@((string?)null)" ValueChanged="@(v => InsertAsync(v))" Label="Others' scores" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                        @foreach (var d in dimensions.Where(d => d.DimensionKey != dimEdit.DimensionKey)) { <MudSelectItem Value="@($"{{D:{d.DimensionKey}}}")">@d.Name</MudSelectItem> }
+                                        @foreach (var s in dimensions.Select(d => d.DimensionSet).Where(s => s is not null).Distinct())
+                                        {
+                                            <MudSelectItem Value="@($"{{DSUM:{s}}}")">@($"Total of {s}")</MudSelectItem>
+                                            <MudSelectItem Value="@($"{{DAVG:{s}}}")">@($"Average of {s}")</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                </MudItem>
+                            </MudGrid>
+                        }
+                        <MudGrid Spacing="1">
+                            <MudItem xs="5"><MudNumericField T="decimal?" @bind-Value="dimEdit.MaxScore" Label="Top of the scale" HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" /></MudItem>
+                            <MudItem xs="7"><MudTextField @bind-Value="dimEdit.Colour" Label="Colour (e.g. #1F8A8A)" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" MaxLength="9" /></MudItem>
+                        </MudGrid>
+                        <MudTextField @bind-Value="dimEdit.Bands" Label="Bands (optional)" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!canEdit" Class="my-2"
+                                      HelperText="e.g. Emerging: <= 3 | Building: <= 5 | Thriving: otherwise. None: the band of the option ranked first (or chosen)." />
+                        <MudTextField @bind-Value="dimEdit.Description" Label="About it (the summary shows it)" Variant="Variant.Outlined" Lines="2" AutoGrow="true" Disabled="!canEdit" Class="mb-2" />
+                        <MudTextField @bind-Value="dimEdit.Guidance" Label="A helpful response" Variant="Variant.Outlined" Lines="2" AutoGrow="true" Disabled="!canEdit" Class="mb-2" />
+                        @if (canEdit)
+                        {
+                            <div class="d-flex gap-2">
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Save" Disabled="@(busy || formula?.Problem is not null)" OnClick="SaveDimensionAsync">Save</MudButton>
+                                <MudSpacer />
+                                @if (dimEdit.DimensionKey != "")
+                                {
+                                    <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete" Disabled="busy" OnClick="DeleteDimensionAsync">Delete</MudButton>
+                                }
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </MudTabPanel>
+
+        @* ------------------------------------------------------------------------------------------ Preview *@
+        <MudTabPanel Text="Preview" Icon="@Icons.Material.Outlined.Visibility">
+            @if (Pages.Count == 0) { <MudAlert Severity="Severity.Info" Dense="true">Add a question first.</MudAlert> }
+            else
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3" Icon="@Icons.Material.Outlined.Visibility">
+                    Exactly what people see, page @(previewPage + 1) of @Pages.Count. Nothing you answer here is saved.
+                    <MudLink Class="ml-2" OnClick="ResetPreview">Start again</MudLink>
+                </MudAlert>
+                <div class="rt-runner">
+                    @{ string? lastSection = null; }
+                    @foreach (var q in Pages[Math.Min(previewPage, Pages.Count - 1)])
+                    {
+                        var section = SessionRun.SectionText(q.SectionName);
+                        if (section is not null && section != lastSection)
+                        {
+                            lastSection = section;
+                            <div class="rt-runner-section">@section</div>
+                        }
+                        <QuestionInput Q="@q.AsSession()" Options="@options.Where(o => o.Playbooks_QuestionsID == q.Playbooks_QuestionsID).Select(o => o.AsSession()).ToList()"
+                                       A="@PreviewAnswer(q)" />
+                    }
+                    <div class="d-flex gap-2 align-center mt-4">
+                        @if (previewPage > 0) { <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.ArrowBack" OnClick="@(() => previewPage--)">Back</MudButton> }
+                        <MudSpacer />
+                        @if (previewPage < Pages.Count - 1) { <MudButton Variant="Variant.Filled" Color="Color.Primary" EndIcon="@Icons.Material.Outlined.ArrowForward" OnClick="@(() => previewPage++)">Next</MudButton> }
+                        else { <MudButton Variant="Variant.Filled" Color="Color.Primary" EndIcon="@Icons.Material.Outlined.Send" Disabled="true">Submit (not in a preview)</MudButton> }
+                    </div>
+                </div>
+            }
+        </MudTabPanel>
+
+        @* ------------------------------------------------------------------------------------------ Workbooks *@
+        <MudTabPanel Text="Workbooks" Icon="@Icons.Material.Outlined.MenuBook" BadgeData="@(workbooks.Count == 0 ? null : workbooks.Count)">
+            <div class="ace-muted mb-3">
+                The workbooks made from this design: what people actually take. A change here reaches them when you bring them up to date.
+            </div>
+            @if (workbooks.Count == 0)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true">None yet. Make one from its playbook page (Actions, Create workbook) to offer it to people.</MudAlert>
+            }
+            else
+            {
+                <MudPaper Outlined="true" Class="cfg-scroll-x mb-3">
+                    <MudSimpleTable Dense="true" Class="rt-report-table">
+                        <thead><tr><th>Workbook</th><th>Created</th><th class="num">Started</th><th class="num">Submitted</th><th>Last updated</th></tr></thead>
+                        <tbody>
+                            @foreach (var w in workbooks)
+                            {
+                                <tr>
+                                    <td><MudLink Href="@($"/playbook/{w.PlaybooksID}")">@w.Workbook</MudLink></td>
+                                    <td>@w.Created.ToString("d MMM yyyy")</td>
+                                    <td class="num">@w.InProgress</td>
+                                    <td class="num">@w.Submitted</td>
+                                    <td>@w.LastUpdated?.ToString("d MMM yyyy HH:mm")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                </MudPaper>
+                @if (canEdit)
+                {
+                    <div class="@($"rt-confirm {(confirmUpdate ? "rt-confirm-ok" : "rt-confirm-todo")} mb-2")">
+                        <MudCheckBox T="bool" @bind-Value="confirmUpdate" Dense="true" Color="Color.Primary"
+                                     Label="Bring them up to date: wording, options, scores and scoring change for everyone taking them from now on. Results already worked out stay as they are; questions or options taken out are switched off, never deleted." />
+                    </div>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Sync" Disabled="@(!confirmUpdate || busy)" OnClick="UpdateWorkbooksAsync">Bring them up to date</MudButton>
+                }
+            }
+        </MudTabPanel>
+    </MudTabs>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private PbPlaybook? p;
+    private List<FormQuestion> questions = [];
+    private List<FormOption> options = [];
+    private List<FormDimension> dimensions = [];
+    private List<FormWorkbook> workbooks = [];
+    private List<BreadcrumbItem> crumbs = [];
+    private bool canEdit, busy, showSettings, confirmUpdate;
+    private int tab, previewPage;
+
+    // questions tab
+    private FormQuestion? selected, edit;
+    private List<FormOption> editOptions = [];
+    private readonly Dictionary<string, string> optionOriginals = [];
+    private readonly HashSet<string> openOptions = [];
+    private string? dragType, dragQ;
+
+    // scoring tab
+    private FormDimension? dimEdit;
+    private FormulaCheck? formula;
+
+    // preview
+    private readonly Dictionary<string, AnswerState> preview = [];
+
+    private sealed class SettingsForm { public string? Name, Summary, Description; public string Kind = "Form"; }
+    private SettingsForm settings = new();
+
+    private List<List<FormQuestion>> Pages
+    {
+        get
+        {
+            List<List<FormQuestion>> pages = [];
+            foreach (var q in questions)
+            {
+                if (pages.Count == 0 || q.PageBreak && pages[^1].Count > 0) pages.Add([]);
+                pages[^1].Add(q);
+            }
+            return pages;
+        }
+    }
+
+    protected override Task OnParametersSetAsync() => LoadAsync(async () =>
+    {
+        p = await Db.FirstAsync<PbPlaybook>("select * from {S}.Portal_Playbooks where PlaybooksID = @Id and IsMine = 1", new { Id });
+        if (p is null) return;
+        crumbs = [new("Library", "/library"), new(p.DisplayName ?? "", $"/playbook/{Id}"), new("Forms builder", null, true)];
+        canEdit = Session.Current?.Role is "OrgAdmin" or "PortalAdmin" && Session.CanEdit && p.Level == "Library" && !p.IsReadOnly
+                  && p.PublishStatus is not ("Retired" or "Submitted");
+        settings = new SettingsForm { Name = p.ShortName, Summary = p.Summary, Description = p.Description, Kind = p.PlaybookKind is "Course" or "Check" ? p.PlaybookKind : "Form" };
+        await ReloadAsync();
+    });
+
+    private async Task ReloadAsync()
+    {
+        questions = await Db.QueryAsync<FormQuestion>("select * from {S}.Portal_Form_Questions where PlaybooksID = @Id and IsIncluded = 1 order by DisplayOrder", new { Id });
+        options = await Db.QueryAsync<FormOption>("select * from {S}.Portal_Form_Options where PlaybooksID = @Id and IsIncluded = 1 order by AnswerOrder", new { Id });
+        dimensions = await Db.QueryAsync<FormDimension>("select * from {S}.Portal_Form_Dimensions where PlaybooksID = @Id and IsIncluded = 1 order by DisplayOrder", new { Id });
+        workbooks = await Db.ProcAsync<FormWorkbook>("Form_Design", new { inCmd = "LISTWORKBOOKS", inPlaybookID = Id });
+        if (selected is not null)
+        {
+            var again = questions.FirstOrDefault(q => q.Playbooks_QuestionsID == selected.Playbooks_QuestionsID);
+            if (again is null) { selected = null; edit = null; editOptions = []; } else Select(again);
+        }
+    }
+
+    private static string Json(object values) => JsonSerializer.Serialize(values);
+    private static string Short(string? s, int n = 110) => s is null ? "" : s.Length > n ? s[..(n - 1)] + "…" : s;
+
+    // ------------------------------------------------------------------------------------------ settings
+    private async Task SaveSettingsAsync()
+    {
+        busy = true;
+        if (await TryAsync(() => Db.ProcAsync("Form_Design", new { inCmd = "SETTINGS", inPlaybookID = Id, inValues = Json(new { settings.Name, settings.Summary, settings.Description, settings.Kind }) }), "Saved."))
+        {
+            p = await Db.FirstAsync<PbPlaybook>("select * from {S}.Portal_Playbooks where PlaybooksID = @Id and IsMine = 1", new { Id });
+            showSettings = false;
+        }
+        busy = false;
+    }
+
+    // ------------------------------------------------------------------------------------------ questions
+    private void Select(FormQuestion q)
+    {
+        selected = q;
+        edit = q.Copy();
+        editOptions = options.Where(o => o.Playbooks_QuestionsID == q.Playbooks_QuestionsID).Select(o => o.Copy()).ToList();
+        optionOriginals.Clear();
+        foreach (var o in editOptions) optionOriginals[o.Playbooks_AnswersID] = Json(o.Values());
+    }
+
+    private bool QuestionChanged => edit is not null && selected is not null && Json(edit.Values()) != Json(selected.Values());
+    private bool OptionChanged(FormOption o) => !optionOriginals.TryGetValue(o.Playbooks_AnswersID, out var was) || was != Json(o.Values());
+
+    private async Task AddAsync(string type, string? afterId)
+    {
+        if (!canEdit || busy) return;
+        busy = true;
+        string? newId = null;
+        var text = type == "Info" ? "A heading" : "A new question";
+        await TryAsync(async () =>
+        {
+            var r = await Db.ProcAsync<FormQuestion>("Form_Design", new
+            {
+                inCmd = "QUESTIONSAVE", inPlaybookID = Id, inAfterID = afterId,
+                inValues = Json(new { QuestionFormal = text, QuestionType = type, IsRequired = type != "Info" })
+            });
+            newId = r.FirstOrDefault()?.Playbooks_QuestionsID;
+            await ReloadAsync();
+        });
+        if (newId is not null && questions.FirstOrDefault(q => q.Playbooks_QuestionsID == newId) is { } added) Select(added);
+        busy = false;
+    }
+
+    /// <summary>A palette type dropped on a question: added after it. A question dropped on another: moved to its place.
+    /// Dropped on the end (target null): added, or moved, to the end.</summary>
+    private async Task DropAsync(FormQuestion? target)
+    {
+        if (!canEdit || busy) return;
+        if (dragType is { } t) { dragType = null; await AddAsync(t, target?.Playbooks_QuestionsID ?? questions.LastOrDefault()?.Playbooks_QuestionsID); return; }
+        if (dragQ is not { } moving || moving == target?.Playbooks_QuestionsID) return;
+        dragQ = null;
+        var ids = questions.Select(q => q.Playbooks_QuestionsID).ToList();
+        ids.Remove(moving);
+        var at = target is null ? ids.Count : ids.IndexOf(target.Playbooks_QuestionsID);
+        ids.Insert(at < 0 ? ids.Count : at, moving);
+        busy = true;
+        await TryAsync(async () =>
+        {
+            await Db.ProcAsync("Form_Design", new { inCmd = "QUESTIONORDER", inPlaybookID = Id, inOrder = string.Join("|", ids) });
+            await ReloadAsync();
+        });
+        busy = false;
+    }
+
+    private async Task SaveQuestionAsync()
+    {
+        if (edit is null) return;
+        busy = true;
+        await TryAsync(async () =>
+        {
+            await Db.ProcAsync("Form_Design", new { inCmd = "QUESTIONSAVE", inPlaybookID = Id, inQuestionID = edit.Playbooks_QuestionsID, inValues = Json(edit.Values()) });
+            await ReloadAsync();
+        }, "Saved.");
+        busy = false;
+    }
+
+    private async Task DeleteQuestionAsync()
+    {
+        if (edit is null) return;
+        var ok = await DialogService.ShowMessageBoxAsync("Delete this question?",
+            $"\"{Short(edit.QuestionFormal, 80)}\" and its options come out of the design. Workbooks made from it keep it until they are brought up to date (then it is switched off there, never deleted).",
+            yesText: "Delete", cancelText: "Cancel");
+        if (ok != true) return;
+        busy = true;
+        await TryAsync(async () =>
+        {
+            await Db.ProcAsync("Form_Design", new { inCmd = "QUESTIONDELETE", inPlaybookID = Id, inQuestionID = edit.Playbooks_QuestionsID });
+            selected = null; edit = null; editOptions = [];
+            await ReloadAsync();
+        }, "Deleted.");
+        busy = false;
+    }
+
+    // ------------------------------------------------------------------------------------------ options
+    private async Task AddOptionAsync()
+    {
+        if (edit is null) return;
+        busy = true;
+        await TryAsync(async () =>
+        {
+            var r = await Db.ProcAsync<FormOption>("Form_Design", new { inCmd = "OPTIONSAVE", inPlaybookID = Id, inQuestionID = edit.Playbooks_QuestionsID, inValues = Json(new { AnswerFormal = "A new option" }) });
+            if (r.FirstOrDefault()?.Playbooks_AnswersID is { } id) openOptions.Add(id);
+            await ReloadAsync();
+        });
+        busy = false;
+    }
+
+    private async Task SaveOptionsAsync()
+    {
+        busy = true;
+        foreach (var o in editOptions.Where(OptionChanged).ToList())
+        {
+            if (!await TryAsync(() => Db.ProcAsync("Form_Design", new { inCmd = "OPTIONSAVE", inPlaybookID = Id, inAnswerID = o.Playbooks_AnswersID, inValues = Json(o.Values()) })))
+                break;
+            optionOriginals[o.Playbooks_AnswersID] = Json(o.Values());
+        }
+        await TryAsync(ReloadAsync, "Options saved.");
+        busy = false;
+    }
+
+    private async Task MoveOptionAsync(int from, int to)
+    {
+        if (to < 0 || to >= editOptions.Count) return;
+        var ids = editOptions.Select(o => o.Playbooks_AnswersID).ToList();
+        (ids[from], ids[to]) = (ids[to], ids[from]);
+        busy = true;
+        // unsaved option text is kept: only the order is sent
+        var unsaved = editOptions.Where(OptionChanged).ToDictionary(o => o.Playbooks_AnswersID, o => o);
+        await TryAsync(async () =>
+        {
+            await Db.ProcAsync("Form_Design", new { inCmd = "OPTIONORDER", inPlaybookID = Id, inOrder = string.Join("|", ids) });
+            await ReloadAsync();
+            editOptions = editOptions.Select(o => unsaved.TryGetValue(o.Playbooks_AnswersID, out var u) ? u : o).ToList();
+        });
+        busy = false;
+    }
+
+    private async Task DeleteOptionAsync(FormOption o)
+    {
+        var ok = await DialogService.ShowMessageBoxAsync("Delete this option?", $"\"{Short(o.AnswerFormal, 80)}\" comes out of the design.", yesText: "Delete", cancelText: "Cancel");
+        if (ok != true) return;
+        busy = true;
+        await TryAsync(async () =>
+        {
+            await Db.ProcAsync("Form_Design", new { inCmd = "OPTIONDELETE", inPlaybookID = Id, inAnswerID = o.Playbooks_AnswersID });
+            await ReloadAsync();
+        }, "Deleted.");
+        busy = false;
+    }
+
+    // ------------------------------------------------------------------------------------------ scoring
+    private void SelectDimension(FormDimension d) { dimEdit = d.Copy(); formula = null; _ = CheckFormulaAsync(); }
+
+    private void NewDimension()
+    {
+        dimEdit = new FormDimension { DimensionKey = "", Name = "", DimensionSet = dimensions.LastOrDefault()?.DimensionSet, ScoreFormula = "{AVG}", MaxScore = dimensions.LastOrDefault()?.MaxScore };
+        formula = null;
+        _ = CheckFormulaAsync();
+    }
+
+    private async Task InsertAsync(string? token)
+    {
+        if (dimEdit is null || string.IsNullOrEmpty(token)) return;
+        var f = dimEdit.ScoreFormula ?? "";
+        dimEdit.ScoreFormula = (f.Length > 0 && !f.EndsWith(' ') && !f.EndsWith('(') && !token.StartsWith(' ') && !token.StartsWith(',') && !token.StartsWith(')') ? f + " " : f) + token;
+        await CheckFormulaAsync();
+    }
+
+    private async Task CheckFormulaAsync()
+    {
+        if (dimEdit is null) return;
+        try
+        {
+            var r = await Db.ProcAsync<FormulaCheck>("Form_Design", new { inCmd = "FORMULACHECK", inPlaybookID = Id, inValues = Json(new { Formula = dimEdit.ScoreFormula }) });
+            formula = r.FirstOrDefault();
+        }
+        catch (AceUserException e) { formula = new FormulaCheck { Problem = e.Message }; }
+        StateHasChanged();
+    }
+
+    /// <summary>A formula in plain words, e.g. {RANK1} + 0.3 * {RANK2}: "the option ranked 1st + 0.3 × the option ranked 2nd".</summary>
+    private string Means(string? f)
+    {
+        if (string.IsNullOrWhiteSpace(f)) f = "{AVG}";
+        var s = System.Text.RegularExpressions.Regex.Replace(f, @"\{([^}]+)\}", m =>
+        {
+            var t = m.Groups[1].Value;
+            var up = t.ToUpperInvariant();
+            if (up == "SUM") return "the total of its questions' scores";
+            if (up == "AVG") return "the average of its questions' scores";
+            if (up == "MIN") return "its lowest question score";
+            if (up == "MAX") return "its highest question score";
+            if (up == "COUNT") return "how many of its questions were answered";
+            if (up.StartsWith("RANK") && int.TryParse(up[4..], out var n)) return $"the option ranked {Ordinal(n)}";
+            var colon = t.IndexOf(':');
+            if (colon > 0)
+            {
+                var kind = up[..colon]; var arg = t[(colon + 1)..];
+                if (kind == "Q")
+                {
+                    var hash = arg.IndexOf('#');
+                    var key = hash > 0 ? arg[..hash] : arg;
+                    var q = questions.FirstOrDefault(x => x.QuestionKey == key);
+                    var name = q is null ? key : $"question {q.QuestionNumber ?? key}";
+                    return hash > 0 ? $"{name}'s option ranked {Ordinal(int.TryParse(arg[(hash + 1)..], out var h) ? h : 0)}" : $"{name}'s score";
+                }
+                if (kind == "D") return $"{dimensions.FirstOrDefault(d => d.DimensionKey == arg)?.Name ?? arg}'s score";
+                return kind switch { "DSUM" => $"the total of {arg}", "DAVG" => $"the average of {arg}", "DMIN" => $"the lowest of {arg}", "DMAX" => $"the highest of {arg}", "DCOUNT" => $"how many of {arg} scored", _ => m.Value };
+            }
+            return m.Value;
+        });
+        return s.Replace("*", "×");
+    }
+
+    private static string Ordinal(int n) => n switch { 1 => "1st", 2 => "2nd", 3 => "3rd", _ => $"{n}th" };
+
+    private async Task SaveDimensionAsync()
+    {
+        if (dimEdit is null) return;
+        busy = true;
+        string? key = null;
+        if (await TryAsync(async () =>
+            {
+                var r = await Db.ProcAsync<FormDimension>("Form_Design", new { inCmd = "DIMENSIONSAVE", inPlaybookID = Id, inKey = dimEdit.DimensionKey == "" ? null : dimEdit.DimensionKey, inValues = Json(dimEdit.Values()) });
+                key = r.FirstOrDefault()?.DimensionKey;
+                await ReloadAsync();
+            }, "Saved."))
+        {
+            if (dimensions.FirstOrDefault(d => d.DimensionKey == key) is { } again) SelectDimension(again);
+        }
+        busy = false;
+    }
+
+    private async Task DeleteDimensionAsync()
+    {
+        if (dimEdit is null) return;
+        var ok = await DialogService.ShowMessageBoxAsync($"Delete {dimEdit.Name}?", "It comes out of the design. (It cannot while questions count towards it or another formula uses it.)", yesText: "Delete", cancelText: "Cancel");
+        if (ok != true) return;
+        busy = true;
+        if (await TryAsync(async () =>
+            {
+                await Db.ProcAsync("Form_Design", new { inCmd = "DIMENSIONDELETE", inPlaybookID = Id, inKey = dimEdit.DimensionKey });
+                await ReloadAsync();
+            }, "Deleted.")) dimEdit = null;
+        busy = false;
+    }
+
+    private async Task MoveDimensionAsync(FormDimension d, int by)
+    {
+        var keys = dimensions.Select(x => x.DimensionKey).ToList();
+        var at = keys.IndexOf(d.DimensionKey);
+        if (at + by < 0 || at + by >= keys.Count) return;
+        (keys[at], keys[at + by]) = (keys[at + by], keys[at]);
+        busy = true;
+        await TryAsync(async () =>
+        {
+            await Db.ProcAsync("Form_Design", new { inCmd = "DIMENSIONORDER", inPlaybookID = Id, inOrder = string.Join("|", keys) });
+            await ReloadAsync();
+        });
+        busy = false;
+    }
+
+    // ------------------------------------------------------------------------------------------ preview
+    private AnswerState PreviewAnswer(FormQuestion q)
+    {
+        if (!preview.TryGetValue(q.Playbooks_QuestionsID, out var a))
+        {
+            a = new AnswerState { Order = options.Where(o => o.Playbooks_QuestionsID == q.Playbooks_QuestionsID).Select(o => o.AsSession()).ToList() };
+            preview[q.Playbooks_QuestionsID] = a;
+        }
+        return a;
+    }
+
+    private void ResetPreview() { preview.Clear(); previewPage = 0; }
+
+    // ------------------------------------------------------------------------------------------ workbooks
+    private async Task UpdateWorkbooksAsync()
+    {
+        busy = true;
+        if (await TryAsync(() => Db.ProcAsync("Form_Design", new { inCmd = "UPDATEWORKBOOKS", inPlaybookID = Id }), "The workbooks are up to date with the design."))
+        {
+            confirmUpdate = false;
+            workbooks = await Db.ProcAsync<FormWorkbook>("Form_Design", new { inCmd = "LISTWORKBOOKS", inPlaybookID = Id });
+        }
+        busy = false;
+    }
+}

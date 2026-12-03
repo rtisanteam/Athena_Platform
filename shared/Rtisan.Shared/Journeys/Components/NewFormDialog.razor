@@ -1,0 +1,42 @@
+@* A new course or app, designed in the forms builder (Form_Design NEWFORM). Returns the new Library playbook's ID. *@
+@inject AceDb Db
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent><MudText Typo="Typo.h6">A new course or app</MudText></TitleContent>
+    <DialogContent>
+        <MudText Class="mb-3 ace-muted">It starts empty in your Library: the forms builder opens next to add its questions. People see it once you make a workbook from it.</MudText>
+        <MudTextField @bind-Value="name" Label="Name" Variant="Variant.Outlined" MaxLength="80" AutoFocus="true" Immediate="true" Class="mb-3" />
+        <MudSelect T="string" @bind-Value="kind" Label="Kind" Variant="Variant.Outlined" Class="mb-3">
+            <MudSelectItem Value="@("Form")">App (a form, a diagnostic)</MudSelectItem>
+            <MudSelectItem Value="@("Course")">Course</MudSelectItem>
+            <MudSelectItem Value="@("Check")">Knowledge check</MudSelectItem>
+        </MudSelect>
+        <MudTextField @bind-Value="summary" Label="Summary (one line, on its card)" Variant="Variant.Outlined" MaxLength="500" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()" Disabled="saving">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(saving || string.IsNullOrWhiteSpace(name))" OnClick="CreateAsync">@(saving ? "Creating…" : "Create and open the builder")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    private string? name, summary;
+    private string kind = "Form";
+    private bool saving;
+
+    private sealed class Created { public string? PlaybooksID { get; set; } }
+
+    private async Task CreateAsync()
+    {
+        saving = true;
+        try
+        {
+            var r = await Db.ProcAsync<Created>("Form_Design", new { inCmd = "NEWFORM", inValues = System.Text.Json.JsonSerializer.Serialize(new { Name = name, Summary = summary, Kind = kind }) });
+            Dialog.Close(DialogResult.Ok(r.FirstOrDefault()?.PlaybooksID));
+        }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
+        finally { saving = false; }
+    }
+}

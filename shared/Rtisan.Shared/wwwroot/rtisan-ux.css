@@ -190,3 +190,36 @@ tr.cfg-selected td:first-child { box-shadow: inset 3px 0 0 var(--mud-palette-pri
 .rt-shop-admin { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 13px; border-top: 1px dashed var(--mud-palette-lines-default); padding-top: 8px; margin-top: 4px; }
 .rt-heading-logo-row { display: flex; align-items: center; gap: 14px; }
 .rt-heading-logo { height: 56px; width: auto; max-width: 120px; object-fit: contain; border-radius: 8px; }
+
+/* ---------------------------------------------------------------- the forms builder (QwikWins stage 3, 3 Dec 2026) */
+.rt-fb { display: grid; grid-template-columns: 190px minmax(280px, 1fr) minmax(320px, 420px); gap: 16px; align-items: start; }
+.rt-fb-two { grid-template-columns: minmax(280px, 1fr) minmax(340px, 460px); }
+@media (max-width: 1100px) { .rt-fb, .rt-fb-two { grid-template-columns: 1fr; } }
+.rt-fb-head { font-weight: 600; margin-bottom: 6px; }
+.rt-fb-palette { position: sticky; top: 72px; }
+.rt-fb-tool { display: flex; align-items: center; gap: 8px; padding: 7px 10px; margin-bottom: 6px; border: 1px dashed var(--mud-palette-lines-default);
+              border-radius: 8px; cursor: grab; background: var(--mud-palette-surface); font-size: 14px; user-select: none; }
+.rt-fb-tool:hover { border-color: var(--mud-palette-primary); color: var(--mud-palette-primary); }
+.rt-fb-canvas { min-height: 200px; }
+.rt-fb-page { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--mud-palette-text-secondary); margin: 14px 0 6px;
+              border-bottom: 1px solid var(--mud-palette-lines-default); padding-bottom: 2px; }
+.rt-fb-card { display: flex; align-items: center; gap: 10px; padding: 9px 10px; margin-bottom: 6px; border: 1px solid var(--mud-palette-lines-default);
+              border-radius: 8px; background: var(--mud-palette-surface); cursor: pointer; }
+.rt-fb-card:hover { border-color: rgba(31, 138, 138, .5); }
+.rt-fb-selected { border-color: var(--mud-palette-primary); box-shadow: 0 0 0 2px rgba(31, 138, 138, .2); }
+.rt-fb-dragging { opacity: .45; }
+.rt-fb-card-icon { color: var(--mud-palette-primary); flex: none; }
+.rt-fb-card-body { flex: 1; min-width: 0; }
+.rt-fb-card-text { line-height: 1.35; }
+.rt-fb-card-meta { font-size: 12px; color: var(--mud-palette-text-secondary); margin-top: 2px; }
+.rt-fb-handle { color: var(--mud-palette-text-secondary); cursor: grab; flex: none; }
+.rt-fb-empty, .rt-fb-end { border: 2px dashed var(--mud-palette-lines-default); border-radius: 8px; padding: 18px; text-align: center; color: var(--mud-palette-text-secondary); font-size: 13px; }
+.rt-fb-end { padding: 10px; margin-top: 8px; }
+.rt-fb-props { position: sticky; top: 72px; border: 1px solid var(--mud-palette-lines-default); border-radius: 10px; padding: 14px; background: var(--mud-palette-surface);
+               max-height: calc(100vh - 100px); overflow-y: auto; }
+.rt-fb-option { border-bottom: 1px dashed var(--mud-palette-lines-default); padding: 2px 0 4px; }
+.rt-fb-option-changed { border-left: 3px solid var(--mud-palette-warning); padding-left: 6px; }
+.rt-fb-option-more { padding: 6px 0 6px 8px; }
+.rt-fb-formula input { font-family: Consolas, "Courier New", monospace; }
+.rt-fb-check { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 4px 0 8px; min-height: 22px; }
+.rt-fb-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin-bottom: 6px; font-size: 12px; }

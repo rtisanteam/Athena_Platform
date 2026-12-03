@@ -11,6 +11,8 @@ public sealed class JourneyRow
     /// <summary>The organisation that offers it (it may be one above the person's).</summary>
     public string? OfferedBy { get; set; }
     public bool IsOwn { get; set; }
+    /// <summary>The Library playbook it was made from (the forms builder).</summary>
+    public string? DesignID { get; set; }
     public decimal? Price { get; set; }
     public string? Currency { get; set; }
     /// <summary>How many summaries the person has had from it.</summary>
@@ -115,6 +117,42 @@ public sealed class SessionResult
     public string? Advice { get; set; }
 }
 
+/// <summary>What the person has given for one question (the runner and the builder's preview), and whether it changed
+/// since it was saved.</summary>
+public sealed class AnswerState
+{
+    public string? Choice { get; set; }
+    public HashSet<string> Ticks { get; set; } = [];
+    public List<SessionOption> Order { get; set; } = [];
+    public bool Touched { get; set; }
+    public string? Text { get; set; }
+    public decimal? Number { get; set; }
+    public DateTime? Date { get; set; }
+    public bool Dirty { get; set; }
+
+    public bool IsAnswered(SessionQuestion q) => q.QuestionType switch
+    {
+        "Choice" or "Likert" => Choice is not null,
+        "MultiChoice" => Ticks.Count > 0,
+        "Ranking" => Touched,
+        "Number" or "Rating" => Number is not null,
+        "Date" => Date is not null,
+        _ => !string.IsNullOrWhiteSpace(Text)
+    };
+
+    /// <summary>The questions in pages: a question with PageBreak starts a new one.</summary>
+    public static List<List<SessionQuestion>> Pages(IEnumerable<SessionQuestion> questions)
+    {
+        List<List<SessionQuestion>> pages = [];
+        foreach (var q in questions)
+        {
+            if (pages.Count == 0 || q.PageBreak && pages[^1].Count > 0) pages.Add([]);
+            pages[^1].Add(q);
+        }
+        return pages;
+    }
+}
+
 public static class JourneyText
 {
     /// <summary>A band's colour: the usual three-step words first (low, middle, high), anything else neutral.</summary>
@@ -126,7 +164,8 @@ public static class JourneyText
         _ => MudBlazor.Color.Default
     };
 
-    public static string Kind(string? kind) => kind switch { "Course" => "Course", "Check" => "Knowledge check", _ => "Form" };
+    /// <summary>What a kind is called on screen: a Form is an app (Rab, 3 Dec 2026: "courses and forms become courses and apps").</summary>
+    public static string Kind(string? kind) => kind switch { "Course" => "Course", "Check" => "Knowledge check", _ => "App" };
 
     /// <summary>A member of a community (QwikWins: a User of a Community organisation, not an administrator): they get the
     /// shop (Dashboard, Courses and apps, My results) instead of the Library, Workbooks and Store (Rab, 3 Dec 2026). The

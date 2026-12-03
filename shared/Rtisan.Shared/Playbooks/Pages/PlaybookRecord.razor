@@ -17,6 +17,11 @@ else
     <PageHeading Title="@p.DisplayName" Crumbs="crumbs"
                  Subtitle="@($"{LevelText} · version {p.Version}{(p.PlaybookType is null ? "" : $" · {p.TypeText}")}{(p.Publisher is null ? "" : $" · published by {p.Publisher}")}")">
         <Actions>
+            @if (p.Level == "Library" && p.IsPerPerson && p.IsMine)
+            {
+                @* the forms builder (QwikWins stage 3) *@
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.DesignServices" Href="@($"/forms/design/{p.PlaybooksID}")">Forms builder</MudButton>
+            }
             @if (p.Level == "Workbook" && p.IsPerPerson)
             {
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.PlayCircle" Href="@($"/journeys?open={p.PlaybooksID}")">Take it</MudButton>

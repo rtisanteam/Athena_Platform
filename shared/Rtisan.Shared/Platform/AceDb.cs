@@ -83,7 +83,7 @@ public sealed partial class AceDb(IPortalConnections connections, UserSession se
 
     /// <summary>Procedures that only read (never recorded), and commands that only read.</summary>
     private static readonly HashSet<string> ReadOnlyProcs = new(StringComparer.OrdinalIgnoreCase) { "Activity_Record", "Session_Resume", "Directory_Resolve" };
-    private static readonly HashSet<string> ReadOnlyCommands = new(StringComparer.OrdinalIgnoreCase) { "PREVIEW", "STATUS", "READ", "RULEDEPENDANTS" };
+    private static readonly HashSet<string> ReadOnlyCommands = new(StringComparer.OrdinalIgnoreCase) { "PREVIEW", "STATUS", "READ", "RULEDEPENDANTS", "FORMULACHECK" };
 
     /// <summary>Messages of the permission checks (Session_Check): the person was not allowed, so the outcome is Refused.</summary>
     private static readonly string[] RefusalMarks =
