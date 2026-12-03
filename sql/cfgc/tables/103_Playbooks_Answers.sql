@@ -1,4 +1,4 @@
--- Table: Playbooks_Answers  v2.0  The answers a question offers, each with its score and risk
+-- Table: Playbooks_Answers  v2.1  The answers a question offers, each with its score and risk
 CREATE TABLE {[SchemaName]}.{@TableName} (
 {@KeyColumns}
     [PlaybooksID] nvarchar(20) NOT NULL,
@@ -13,5 +13,10 @@ CREATE TABLE {[SchemaName]}.{@TableName} (
     [RequiresComment] bit NOT NULL DEFAULT (0),
     [IsIncluded] bit NOT NULL DEFAULT (1),
     [ChangedInVersion] varchar(10) NULL,
+    [NextStepKey] varchar(40) NULL,                     -- 2.1: the route: none = the next step in order | a step key (a jump, or a replay) | FINISH
+    [SelectWhen] nvarchar(500) NULL,                    -- 2.1: chosen automatically when this holds, e.g. {RESULT:CB_STRUCTURE} <= 2
+    [Band] nvarchar(50) NULL,                           -- 2.1: the band this answer shows, e.g. Emerging | Building | Thriving
+    [Feedback] nvarchar(2000) NULL,                     -- 2.1: what the answer says about the person (e.g. the pattern)
+    [Advice] nvarchar(2000) NULL,                       -- 2.1: what to do about it (e.g. the strategy for improvement)
 {@AuditColumns}
 );

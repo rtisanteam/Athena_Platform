@@ -46,11 +46,25 @@ public sealed class PbPlaybook
     public int Rules { get; set; }
     public DateTime? Created { get; set; }
     public string? CreatedBy { get; set; }
+    public string? CreatedByName { get; set; }
+    /// <summary>A workbook's last action: the latest of it changing and any answer given in it (Portal_Playbooks 1.1).</summary>
+    public DateTime? LastActionDate { get; set; }
+    public string? LastActionBy { get; set; }
+    public string? LastActionByName { get; set; }
     public bool IsMine { get; set; }
     public bool IsPublisher { get; set; }
     public bool IsStoreOwner { get; set; }
     public bool InMyLibrary { get; set; }
     public string? NewerVersionID { get; set; }
+    /// <summary>Some of its questions are copied from another playbook and keep the link (Playbook_Sync).</summary>
+    public bool HasLinks { get; set; }
+    /// <summary>A workbook filled with generated sample answers (Workbook_SampleData): not real data.</summary>
+    public bool IsSample { get; set; }
+    /// <summary>Assessment (a checklist), or a QwikWins Course, Form or Check.</summary>
+    public string? PlaybookKind { get; set; }
+    /// <summary>PerPerson: each person takes it in a session of their own (Courses and apps), instead of one set of answers.</summary>
+    public string? RunMode { get; set; }
+    public bool IsPerPerson => RunMode == "PerPerson";
 
     /// <summary>What it shows in a list: Draft, Submitted, Published ...; a downloaded Library playbook shows how it may be used.</summary>
     public string Status => PublishStatus switch
@@ -85,6 +99,14 @@ public sealed class PbContent
     public string? AccountableGroup { get; set; }
     public bool QuestionIncluded { get; set; }
     public string? QuestionChangedIn { get; set; }
+    /// <summary>Copied from another playbook: its name, the source question and the version copied (Playbook_Sync).</summary>
+    public string? LinkSource { get; set; }
+    public string? LinkKey { get; set; }
+    public string? LinkVersion { get; set; }
+    /// <summary>A workbook: the answer was proposed from another workbook, to be confirmed (Workbook_Prefill).</summary>
+    public string? ProposedFrom { get; set; }
+    /// <summary>The requirements of other standards this one maps to, e.g. "ISO 27001 A.8.5 (partly), Cyber Essentials E8 (partly)".</summary>
+    public string? MapsTo { get; set; }
     public string? Playbooks_AnswersID { get; set; }
     public int? AnswerOrder { get; set; }
     public string? AnswerFormal { get; set; }

@@ -66,9 +66,19 @@ else
         {
             <MudDrawer @bind-Open="drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="0" Variant="@DrawerVariant.Responsive" Class="ace-drawer">
                 <div class="ace-drawer-body">
-                    <NavMenu Role="@header.ActiveRole" AccessLevel="@header.AccessLevel" />
+                    <NavMenu Role="@header.ActiveRole" AccessLevel="@header.AccessLevel" OrgType="@header.ActiveOrganisationType" />
                     @* the product brand, then the version, at the foot of the sidebar (level with the signed-in details in the footer) *@
-                    <div class="ace-drawer-brand"><img src="images/qwikwins-logo.webp" alt="QwikWins: When Experience Mentors, you accelerate" /></div>
+                    @* the owning organisation's logo (the top of the active organisation's tree, e.g. John Elford for his community), else QwikWins (Rab, 3 Dec 2026) *@
+                    <div class="ace-drawer-brand">
+                        @if (!string.IsNullOrEmpty(header.OwnerLogoPath) && header.OwnerLogoPath != "/images/qwikwins-logo.webp")
+                        {
+                            <img src="@header.OwnerLogoPath" alt="@header.OwnerOrganisation" class="ace-drawer-owner" />
+                        }
+                        else
+                        {
+                            <img src="images/qwikwins-logo.webp" alt="QwikWins: When Experience Mentors, you accelerate" />
+                        }
+                    </div>
                     <div class="ace-drawer-version">@header.ProductName @AppInfo.Current.Version</div>
                 </div>
             </MudDrawer>

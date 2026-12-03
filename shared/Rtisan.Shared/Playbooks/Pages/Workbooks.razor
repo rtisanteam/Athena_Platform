@@ -3,7 +3,7 @@
 @inherits AcePage
 
 <PageTitle>Workbooks · @Product.Name</PageTitle>
-<PageHeading Title="Workbooks" Subtitle="@($"{Session.Current?.Organisation}'s playbooks in use. Create one from a playbook in your Library.")">
+<PageHeading Title="Workbooks" Subtitle="@($"{Session.Current?.Organisation}'s workbooks: each one is a playbook from your Library being worked through. Create one from your Library.")">
     <Actions><MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.LocalLibrary" Href="/library">Go to your Library</MudButton></Actions>
 </PageHeading>
 
@@ -12,7 +12,7 @@ else
 {
     <ScreenInstructions ScreenKey="Workbooks" ScreenName="Workbooks" />
     <SectionHeader Title="Your workbooks" Class="cfg-first"
-                   Caption="Each workbook keeps the playbook version it was created with. One nobody has started yet can move to a newer version." />
+                   Caption="Each workbook keeps the playbook version it was created with. Point at Created or Last action to see who." />
     <PlaybookTable Rows="rows" Mode="Workbook" CanEdit="CanEdit" Changed="ChangedAsync" Empty="No workbooks yet. Open your Library and choose Create workbook." />
 }
 

@@ -1,15 +1,95 @@
 ﻿@page "/"
-@* The dashboard: the organisation's playbooks at a glance (the restructured engine: Portal_Playbooks). Answering,
-   progress and the reports return with the workbook screens. *@
+@* The dashboard, with the organisation's logo before the title (Rab, 3 Dec 2026).
+   A community's members (JourneyText.IsMember): the courses and apps they have started and completed, and what else is
+   there to take (Portal_Journeys, Portal_Sessions). Everyone else: the organisation's playbooks at a glance
+   (Portal_Playbooks). *@
 @inherits AcePage
+@using Rtisan.Shared.Journeys
 
 <PageTitle>Dashboard · QwikWins</PageTitle>
 
-<PageHeading Title="Dashboard" Subtitle="@($"Welcome, {firstName}")" />
+<PageHeading Title="Dashboard" Subtitle="@($"Welcome, {firstName}")" LogoPath="@header?.LogoPath" LogoAlt="@($"{header?.ActiveOrganisation} logo")" />
 
 @if (Loading)
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (member)
+{
+    var started = apps.Where(a => a.InProgress).ToList();
+    <MudGrid Spacing="3" Class="mb-4">
+        <MudItem xs="12" sm="4">
+            <StatCard Label="In progress" Value="@started.Count.ToString()" Icon="@Icons.Material.Outlined.PendingActions" Href="/journeys" />
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <StatCard Label="Completed" Value="@done.Count.ToString()" Icon="@Icons.Material.Outlined.TaskAlt" Href="/journeys/results" />
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <StatCard Label="Courses and apps available" Value="@apps.Count.ToString()" Icon="@Icons.Material.Outlined.Apps" Href="/journeys" />
+        </MudItem>
+    </MudGrid>
+
+    @if (started.Count == 0 && done.Count == 0)
+    {
+        <MudPaper Outlined="true" Class="pa-6 mb-4 d-flex align-center gap-4 flex-wrap">
+            <MudIcon Icon="@Icons.Material.Outlined.Explore" Color="Color.Primary" Style="font-size:3rem" />
+            <div style="flex:1; min-width:220px">
+                <div class="rt-shop-title">Ready when you are</div>
+                <div class="ace-muted">Have a look at what is available and pick something to start. Your answers are saved as you go.</div>
+            </div>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Apps" Href="/journeys">See the courses and apps</MudButton>
+        </MudPaper>
+    }
+
+    @if (started.Count > 0)
+    {
+        <SectionHeader Title="Started" Caption="Carry on where you left off." />
+        <div class="rt-shop-continue mb-5">
+            @foreach (var j in started)
+            {
+                <MudPaper Outlined="true" Class="pa-3 d-flex align-center gap-3 flex-wrap">
+                    <MudIcon Icon="@Icons.Material.Outlined.PlayCircle" Color="Color.Primary" />
+                    <div style="flex:1; min-width:200px">
+                        <div class="rt-shop-name">@j.Name</div>
+                        <MudProgressLinear Value="@(j.Questions == 0 ? 0 : 100.0 * j.Answered / j.Questions)" Color="Color.Primary" Rounded="true" Size="Size.Small" Class="my-1" />
+                        <div class="ace-muted" style="font-size:12px">@j.Answered of @j.Questions answered · started @j.StartedDate?.ToString("d MMM yyyy")</div>
+                    </div>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.PlayArrow" Href="@($"/journeys/run/{j.Workbook_SessionsID}")">Carry on</MudButton>
+                </MudPaper>
+            }
+        </div>
+    }
+
+    @if (done.Count > 0)
+    {
+        <SectionHeader Title="Completed" Caption="Your latest results. Open one to see the full summary." >
+            <Actions><MudButton Size="Size.Small" Variant="Variant.Text" Href="/journeys/results" EndIcon="@Icons.Material.Outlined.ArrowForward">All my results</MudButton></Actions>
+        </SectionHeader>
+        <div class="rt-shop-continue mb-5">
+            @foreach (var s in done.Take(6))
+            {
+                <MudPaper Outlined="true" Class="pa-3 d-flex align-center gap-3 flex-wrap">
+                    <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" />
+                    <div style="flex:1; min-width:200px">
+                        <div class="rt-shop-name">@s.Workbook@(s.Attempt > 1 ? $" (attempt {s.Attempt})" : "")</div>
+                        <div class="ace-muted" style="font-size:12px">Completed @s.SubmittedDate?.ToString("d MMM yyyy HH:mm")</div>
+                    </div>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Insights" Href="@($"/journeys/summary/{s.Workbook_SessionsID}")">View summary</MudButton>
+                </MudPaper>
+            }
+        </div>
+    }
+
+    @if (apps.Any(a => a.MySessions == 0))
+    {
+        <SectionHeader Title="Not tried yet" Caption="More you can take." />
+        <div class="d-flex gap-2 flex-wrap mb-4">
+            @foreach (var a in apps.Where(a => a.MySessions == 0))
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Apps" Href="@($"/journeys?open={a.PlaybooksID}")">@a.Name</MudButton>
+            }
+        </div>
+    }
 }
 else
 {
@@ -31,14 +111,27 @@ else
 }
 
 @code {
+    private PortalHeader? header;
     private List<PbPlaybook> rows = [];
+    private List<JourneyRow> apps = [];
+    private List<SessionRow> done = [];
     private string? firstName;
+    private bool member;
 
     protected override Task OnInitializedAsync() => LoadAsync(ReadAsync);
 
     private async Task ReadAsync()
     {
-        firstName = (await Db.HeaderAsync())?.ActiveUser?.Split(' ')[0];
+        header = await Db.HeaderAsync();
+        firstName = header?.ActiveUser?.Split(' ')[0];
+        member = JourneyText.IsMember(header?.ActiveOrganisationType, header?.ActiveRole, header?.AccessLevel);
+        if (member)
+        {
+            apps = await Db.QueryAsync<JourneyRow>("select * from {S}.Portal_Journeys order by Name");
+            done = await Db.QueryAsync<SessionRow>(
+                "select * from {S}.Portal_Sessions where IsMine = 1 and SessionStatus in ('Submitted', 'Complete') order by SubmittedDate desc");
+            return;
+        }
         rows = await Db.QueryAsync<PbPlaybook>("select * from {S}.Portal_Playbooks where (Level in ('Library', 'Workbook') and IsMine = 1) or Level = 'Store' order by Created desc");
     }
 }

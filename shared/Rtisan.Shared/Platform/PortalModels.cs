@@ -27,6 +27,12 @@ public sealed class PortalHeader
     public string? ActiveUser { get; set; }
     public string? ActiveUserID { get; set; }
     public string? ActiveOrganisation { get; set; }
+    /// <summary>The active organisation's type (QwikWins: Admin, Wayfinder, Community, Client), where the portal gives it.</summary>
+    public string? ActiveOrganisationType { get; set; }
+    /// <summary>The organisation at the top of the active one's tree (e.g. John Elford, for his community), and its logo:
+    /// shown at the foot of the sidebar.</summary>
+    public string? OwnerOrganisation { get; set; }
+    public string? OwnerLogoPath { get; set; }
     public string? ActiveRole { get; set; }
     public string? AccessLevel { get; set; }
     public string? SignedInUser { get; set; }

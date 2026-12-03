@@ -5,7 +5,18 @@
     {
         <MudBreadcrumbs Items="Crumbs" Class="ace-crumbs" />
     }
-    <h1 class="ace-title">@Title</h1>
+    @if (!string.IsNullOrEmpty(LogoPath))
+    {
+        @* the organisation's logo before the title (the dashboard: Rab, 3 Dec 2026) *@
+        <div class="rt-heading-logo-row">
+            <img src="@LogoPath" class="rt-heading-logo" alt="@LogoAlt" />
+            <h1 class="ace-title">@Title</h1>
+        </div>
+    }
+    else
+    {
+        <h1 class="ace-title">@Title</h1>
+    }
     @if (!string.IsNullOrEmpty(Subtitle))
     {
         <div class="ace-subtitle">@Subtitle</div>
@@ -21,4 +32,7 @@
     [Parameter] public string? Subtitle { get; set; }
     [Parameter] public List<BreadcrumbItem>? Crumbs { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }
+    /// <summary>An organisation logo shown before the title.</summary>
+    [Parameter] public string? LogoPath { get; set; }
+    [Parameter] public string? LogoAlt { get; set; }
 }

@@ -1,4 +1,4 @@
--- Table: Playbooks  v2.0  One playbook: in the Store, an organisation's Library, or in use as a Workbook
+-- Table: Playbooks  v2.2  One playbook: in the Store, an organisation's Library, or in use as a Workbook
 CREATE TABLE {[SchemaName]}.{@TableName} (
 {@KeyColumns}
     [LevelID] nvarchar(20) NOT NULL,                    -- PlaybookLevel: Store | Library | Workbook
@@ -32,5 +32,8 @@ CREATE TABLE {[SchemaName]}.{@TableName} (
     [CompletedDate] datetime NULL,
     [ScorePct] decimal(6,2) NULL,                       -- workbook: the score so far
     [RiskLevelID] nvarchar(20) NULL,                    -- workbook: the overall risk (RiskLevel)
+    [IsSample] bit NOT NULL DEFAULT (0),                -- workbook: filled with generated sample answers to show the reports (2.1; not real data)
+    [PlaybookKind] varchar(20) NULL,                    -- 2.2: Assessment (Athena-CE, CFGC) | Course | Form | Check (QwikWins journeys)
+    [RunMode] varchar(10) NULL,                         -- 2.2: OneSet (one set of answers per workbook: today) | PerPerson (sessions: Workbook_Sessions)
 {@AuditColumns}
 );

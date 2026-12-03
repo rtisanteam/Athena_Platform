@@ -1,0 +1,101 @@
+@* Copies sections of a Store playbook into one of your own Library playbooks, keeping the link (Playbook_Sync SECTIONS,
+   INCLUDE), e.g. CMMC taking the NIST SP 800-171 requirements. Later changes to the source can be pulled in with
+   "Update from its sources". Returns true when questions were copied. (1 Dec 2026) *@
+@inject AceDb Db
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent><MudText Typo="Typo.h6">Copy questions from another playbook</MudText></TitleContent>
+    <DialogContent>
+        <MudText Class="mb-3 ace-muted">
+            The questions you choose are copied into <strong>@Name</strong> with what their answers ask for, and stay linked to the
+            playbook they came from: when it changes in the Store, a new version of yours can take the changes.
+        </MudText>
+        <MudSelect T="string" Value="sourceId" ValueChanged="SourceChangedAsync" Label="Copy from (a playbook in the Store)" Variant="Variant.Outlined"
+                   Margin="Margin.Dense" Class="mb-3">
+            @foreach (var s in sources) { <MudSelectItem T="string" Value="@s.PlaybooksID">@s.ShortName @s.Version · @s.Publisher</MudSelectItem> }
+        </MudSelect>
+        @if (loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+        else if (sections.Count > 0)
+        {
+            <div class="d-flex align-center gap-2 mb-1">
+                <MudText Typo="Typo.subtitle2">Sections</MudText>
+                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => SetAll(true))">All</MudButton>
+                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => SetAll(false))">None</MudButton>
+            </div>
+            <div style="max-height:45vh; overflow:auto">
+                @foreach (var s in sections)
+                {
+                    var done = s.AlreadyCopied >= s.Questions;
+                    <MudCheckBox T="bool" Value="@(chosen.Contains(s.SectionName))" ValueChanged="@(v => Toggle(s.SectionName, v))" Dense="true" Disabled="done"
+                                 Label="@($"{(s.SectionName == "" ? "(no section)" : s.SectionName)} · {s.Questions} question(s){(s.AlreadyCopied > 0 ? $", {s.AlreadyCopied} copied already" : "")}")" />
+                }
+            </div>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()" Disabled="busy">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(busy || chosen.Count == 0)" OnClick="CopyAsync">
+            @(busy ? "Copying…" : $"Copy {QuestionsChosen} question(s)")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter, EditorRequired] public string PlaybookID { get; set; } = "";
+    [Parameter] public string? Name { get; set; }
+
+    private List<PbPlaybook> sources = [];
+    private List<SectionRow> sections = [];
+    private readonly HashSet<string> chosen = [];
+    private string? sourceId;
+    private bool loading, busy;
+    private int QuestionsChosen => sections.Where(s => chosen.Contains(s.SectionName)).Sum(s => s.Questions - s.AlreadyCopied);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            sources = await Db.QueryAsync<PbPlaybook>("select * from {S}.Portal_Playbooks where Level = 'Store' and PublishStatus = 'Published' order by ShortName");
+        }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
+    }
+
+    private async Task SourceChangedAsync(string? id)
+    {
+        sourceId = id; chosen.Clear(); sections = [];
+        if (id is null) return;
+        loading = true;
+        try { sections = await Db.ProcAsync<SectionRow>("Playbook_Sync", new { inCmd = "SECTIONS", inPlaybookID = PlaybookID, inSourceID = id }); }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
+        loading = false;
+    }
+
+    private void Toggle(string section, bool on) { if (on) chosen.Add(section); else chosen.Remove(section); }
+    private void SetAll(bool on) { chosen.Clear(); if (on) foreach (var s in sections.Where(s => s.AlreadyCopied < s.Questions)) chosen.Add(s.SectionName); }
+
+    private async Task CopyAsync()
+    {
+        busy = true;
+        try
+        {
+            var rows = await Db.ProcAsync<object>("Playbook_Sync", new
+            {
+                inCmd = "INCLUDE", inPlaybookID = PlaybookID, inSourceID = sourceId, inSections = string.Join("|", chosen)
+            });
+            Snackbar.Add($"{rows.Count} question(s) copied, linked to their source.", Severity.Success);
+            Dialog.Close(DialogResult.Ok(true));
+        }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
+        busy = false;
+    }
+
+    public sealed class SectionRow
+    {
+        public string SectionName { get; set; } = "";
+        public int Questions { get; set; }
+        public int FirstOrder { get; set; }
+        public int AlreadyCopied { get; set; }
+    }
+}

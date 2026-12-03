@@ -43,11 +43,11 @@
                         <MudSelectItem T="string" Value="@("Higher")">Higher</MudSelectItem>
                     </MudSelect>
                 </MudItem>
-                <MudItem xs="6" sm="3"><MudNumericField @bind-Value="f.PassValue" Label="Target (pass)" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
-                <MudItem xs="6" sm="3"><MudNumericField @bind-Value="f.WarnValue" Label="Close (warn)" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="6" sm="3"><MudNumericField @bind-Value="f.PassValue" Format="0.####" Label="Target (pass)" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="6" sm="3"><MudNumericField @bind-Value="f.WarnValue" Format="0.####" Label="Close (warn)" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
             }
             <MudItem xs="12"><MudTextField @bind-Value="f.RiskStatement" Label="The risk if it is not met" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="1000" /></MudItem>
-            <MudItem xs="12" sm="4"><MudNumericField @bind-Value="f.Weighting" Label="Weighting" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0m" /></MudItem>
+            <MudItem xs="12" sm="4"><MudNumericField @bind-Value="f.Weighting" Format="0.####" Label="Weighting" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0m" /></MudItem>
             <MudItem xs="12" sm="8" Class="d-flex gap-4 align-center flex-wrap">
                 <MudCheckBox T="bool" @bind-Value="f.CommentRequired" Label="Comment required" Dense="true" />
                 <MudCheckBox T="bool" @bind-Value="f.EvidenceRequired" Label="Evidence required" Dense="true" />
@@ -67,7 +67,7 @@
                         <tr>
                             <td><MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="@(() => o.Deleted = true)" title="Remove this answer" /></td>
                             <td><MudTextField @bind-Value="o.Text" Variant="Variant.Text" Margin="Margin.Dense" /></td>
-                            <td><MudNumericField @bind-Value="o.Score" Variant="Variant.Text" Margin="Margin.Dense" Min="0m" Max="100m" /></td>
+                            <td><MudNumericField @bind-Value="o.Score" Format="0.####" Variant="Variant.Text" Margin="Margin.Dense" Min="0m" Max="100m" /></td>
                             <td><MudCheckBox T="bool" @bind-Value="o.Comment" Dense="true" /></td>
                         </tr>
                     }

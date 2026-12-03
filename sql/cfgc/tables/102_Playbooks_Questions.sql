@@ -1,4 +1,4 @@
--- Table: Playbooks_Questions  v2.2  A playbook's questions (with the answer given, in a workbook)
+-- Table: Playbooks_Questions  v2.4  A playbook's questions (with the answer given, in a workbook)
 CREATE TABLE {[SchemaName]}.{@TableName} (
 {@KeyColumns}
     [PlaybooksID] nvarchar(20) NOT NULL,
@@ -31,5 +31,15 @@ CREATE TABLE {[SchemaName]}.{@TableName} (
     [Score] decimal(8,2) NULL,                          -- workbook: from the answer, or the upload's score rule
     [RiskLevelID] nvarchar(20) NULL,                    -- workbook: RiskLevel
     [ResponseStatusID] nvarchar(20) NULL,               -- workbook: ResponseStatus
+    [LinkSource] nvarchar(80) NULL,                     -- copied from another playbook (2.3): its name, e.g. NIST SP 800-171
+    [LinkKey] varchar(40) NULL,                         -- the source question`s QuestionKey (what updates from the source match on)
+    [LinkVersion] varchar(10) NULL,                     -- the source version last copied
+    [ProposedFrom] nvarchar(500) NULL,                  -- workbook: the answer was proposed from another workbook, to be confirmed
+    [QuestionType] varchar(20) NULL,                    -- 2.4: Choice (none: as today) | MultiChoice | Ranking | Likert | Rating | Text | LongText | Number | Date | Email | Info | Content | Form | Payment
+    [DimensionKey] varchar(40) NULL,                    -- 2.4: what it counts towards (Playbooks_Dimensions), e.g. a blocker
+    [IsRequired] bit NULL,                              -- 2.4: a session cannot be submitted without it
+    [PageBreak] bit NULL,                               -- 2.4: the form runner starts a new page here
+    [ShowWhen] nvarchar(1000) NULL,                     -- 2.4: shown only when this holds, e.g. {Q:ROLE} = `Manager`
+    [MaxAttempts] int NULL,                             -- 2.4: a course step that can be replayed, at most this often
 {@AuditColumns}
 );

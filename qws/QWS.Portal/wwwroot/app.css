@@ -310,3 +310,4 @@ html, body {
 /* QwikWins: the full logo (image with its own name and tagline) on the sign-in card */
 .acc-brand-full { justify-content: center; margin-bottom: 8px; }
 .acc-logo-full { width: 100%; max-width: 230px; height: auto; }
+.ace-drawer-brand img.ace-drawer-owner { max-width: 120px; max-height: 120px; object-fit: contain; }

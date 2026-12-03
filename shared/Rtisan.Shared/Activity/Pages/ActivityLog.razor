@@ -1,0 +1,166 @@
+@page "/admin/activity"
+@* The activity log (Portal_Activity_Log): what people did in the portal, newest first, for tracking misuse (Rab, 1 Dec
+   2026). Organisation administrators see their organisation; Portal Admins can also see every organisation. The
+   standard: the status (how it ended) first, then what the row is. Read-only: the log cannot be changed. *@
+@inherits AcePage
+
+<PageTitle>Activity log · @Product.Name</PageTitle>
+<PageHeading Title="Activity log" Subtitle="@($"What people have done in the portal for {Session.Current?.Organisation}, newest first.")" />
+
+@if (!Session.IsOrgAdmin)
+{
+    <MudAlert Severity="Severity.Info" Dense="true">The activity log is for organisation administrators.</MudAlert>
+}
+else if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else
+{
+    <ScreenInstructions ScreenKey="ActivityLog" ScreenName="Activity log" />
+    <SectionHeader Title="Activity" Class="cfg-first"
+                   Caption="@($"{shown.Count:N0} of {all.Count:N0} actions in the period{(all.Count >= Max ? $" (the latest {Max:N0})" : "")}.")">
+        <Actions>
+            @if (Session.IsPortalAdmin)
+            {
+                <MudSwitch T="bool" Value="allOrgs" ValueChanged="AllOrgsChanged" Color="Color.Primary" Label="Every organisation" />
+            }
+        </Actions>
+    </SectionHeader>
+
+    <div class="d-flex gap-3 align-end flex-wrap mb-3">
+        <MudSelect T="int" Value="days" ValueChanged="DaysChanged" Label="Period" Dense="true" Variant="Variant.Outlined" Style="width:160px">
+            <MudSelectItem Value="1">Today</MudSelectItem>
+            <MudSelectItem Value="7">Last 7 days</MudSelectItem>
+            <MudSelectItem Value="30">Last 30 days</MudSelectItem>
+            <MudSelectItem Value="90">Last 90 days</MudSelectItem>
+            <MudSelectItem Value="0">Everything</MudSelectItem>
+        </MudSelect>
+        <MudSelect T="string" Value="person" ValueChanged="PersonChanged" Label="Person" Dense="true" Variant="Variant.Outlined" Style="width:220px" Clearable="true">
+            @foreach (var p in people) { <MudSelectItem Value="p">@p</MudSelectItem> }
+        </MudSelect>
+        <MudSelect T="string" Value="outcome" ValueChanged="OutcomeChanged" Label="Outcome" Dense="true" Variant="Variant.Outlined" Style="width:160px" Clearable="true">
+            @foreach (var o in Outcomes) { <MudSelectItem Value="o">@o</MudSelectItem> }
+        </MudSelect>
+        <MudTextField T="string" Value="search" ValueChanged="SearchChanged" Label="Search" Placeholder="what, on what, details" Margin="Margin.Dense"
+                      Variant="Variant.Outlined" Immediate="true" DebounceInterval="300" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Style="width:260px" />
+        @foreach (var o in Outcomes.Where(o => o is "Refused" or "Error"))
+        {
+            var n = all.Count(a => a.Outcome == o);
+            if (n > 0)
+            {
+                <MudChip T="string" Size="Size.Small" Color="@OutcomeColor(o)" Variant="Variant.Outlined" OnClick="@(() => OutcomeChanged(o))">@n @o.ToLowerInvariant()</MudChip>
+            }
+        }
+    </div>
+
+    <div class="cfg-scroll-x"><MudSimpleTable Dense="true" Bordered="true" Hover="true">
+        <thead>
+            <tr>
+                <th style="width:100px">Outcome</th>
+                <th style="width:150px">When</th>
+                <th style="width:170px">Who</th>
+                @if (allOrgs) { <th style="width:160px">Organisation</th> }
+                <th>What</th>
+                <th>On</th>
+                <th>Details</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var a in shown)
+            {
+                <tr>
+                    <td><MudChip T="string" Size="Size.Small" Color="@OutcomeColor(a.Outcome)" Variant="Variant.Text">@a.Outcome</MudChip></td>
+                    <td class="text-nowrap">@a.ActivityDate.ToString("d MMM yyyy HH:mm:ss")</td>
+                    <td title="@WhoHover(a)">
+                        @(a.UserName ?? a.UserID ?? "System")
+                        @if (a.ViewingAs is not null) { <div class="ace-muted" style="font-size:12px">viewing as @a.ViewingAs</div> }
+                    </td>
+                    @if (allOrgs) { <td>@a.OrgName</td> }
+                    <td>
+                        @(a.Description ?? a.ProcName)
+                        <div class="ace-muted" style="font-size:12px">@a.ProcName@(a.Command is null ? "" : $" · {a.Command}")</div>
+                    </td>
+                    <td title="@a.TargetID">@(a.TargetName ?? a.TargetID)</td>
+                    <td style="max-width:380px">
+                        @if (a.Message is not null) { <div class="@(a.Outcome == "Done" ? "" : "ace-text-red")" style="font-size:12px">@a.Message</div> }
+                        @if (a.Details is not null)
+                        {
+                            <div class="ace-muted" style="font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap" title="@a.Details">@a.Details</div>
+                        }
+                    </td>
+                </tr>
+            }
+            @if (shown.Count == 0) { <tr><td colspan="7" class="ace-muted">Nothing recorded for this choice.</td></tr> }
+        </tbody>
+    </MudSimpleTable></div>
+}
+
+@code {
+    private const int Max = 2000;
+    private static readonly string[] Outcomes = ["Done", "Stopped", "Refused", "Error"];
+    private List<ActivityRow> all = [], shown = [];
+    private List<string> people = [];
+    private int days = 7;
+    private bool allOrgs;
+    private string? person, outcome, search;
+
+    protected override Task OnInitializedAsync() => Session.IsOrgAdmin ? LoadAsync(ReadAsync) : Task.CompletedTask;
+
+    private async Task ReadAsync()
+    {
+        all = await Db.QueryAsync<ActivityRow>(
+            $"select top ({Max}) * from {{S}}.Portal_Activity_Log where (@from is null or ActivityDate >= @from) and (@all = 1 or IsOtherOrg = 0) order by ActivityDate desc, ID desc",
+            new { from = days == 0 ? (DateTime?)null : DateTime.Today.AddDays(1 - days), all = allOrgs });
+        people = all.Select(a => a.UserName ?? a.UserID ?? "System").Distinct().Order().ToList();
+        if (person is not null && !people.Contains(person)) person = null;
+        Filter();
+    }
+
+    private void Filter()
+    {
+        IEnumerable<ActivityRow> q = all;
+        if (person is not null) q = q.Where(a => (a.UserName ?? a.UserID ?? "System") == person);
+        if (outcome is not null) q = q.Where(a => a.Outcome == outcome);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.Trim();
+            q = q.Where(a => new[] { a.Description, a.ProcName, a.Command, a.TargetName, a.TargetID, a.Details, a.Message, a.OrgName }
+                              .Any(t => t?.Contains(s, StringComparison.OrdinalIgnoreCase) == true));
+        }
+        shown = q.ToList();
+    }
+
+    private Task DaysChanged(int d) { days = d; return TryAsync(ReadAsync); }
+    private Task AllOrgsChanged(bool on) { allOrgs = on; return TryAsync(ReadAsync); }
+    private void PersonChanged(string? p) { person = p; Filter(); }
+    private void OutcomeChanged(string? o) { outcome = o; Filter(); }
+    private void SearchChanged(string? s) { search = s; Filter(); }
+
+    private static Color OutcomeColor(string? o) => o switch
+    {
+        "Done" => Color.Success, "Stopped" => Color.Warning, "Refused" => Color.Error, "Error" => Color.Error, _ => Color.Default
+    };
+
+    private static string WhoHover(ActivityRow a) =>
+        string.Join(" · ", new[] { a.UserID, a.Role, a.ViewingAs is null ? null : $"viewing as {a.ViewingAs}" }.Where(x => x is not null));
+
+    public sealed class ActivityRow
+    {
+        public long ID { get; set; }
+        public DateTime ActivityDate { get; set; }
+        public string? OrganisationsID { get; set; }
+        public string? OrgName { get; set; }
+        public string? UsersID { get; set; }
+        public string? UserID { get; set; }
+        public string? UserName { get; set; }
+        public string? Role { get; set; }
+        public string? ViewingAs { get; set; }
+        public string ProcName { get; set; } = "";
+        public string? Command { get; set; }
+        public string? Description { get; set; }
+        public string? TargetID { get; set; }
+        public string? TargetName { get; set; }
+        public string Outcome { get; set; } = "";
+        public string? Message { get; set; }
+        public string? Details { get; set; }
+        public bool IsOtherOrg { get; set; }
+    }
+}

@@ -1,5 +1,18 @@
+@if (IsMember)
+{
+    @* a Community's members (Rab, 3 Dec 2026: "they should not see the playbook and workbooks ... it should feel like a shop
+       where they pick and take what they want, and view previous results") *@
+    <MudNavMenu Class="ace-nav" Color="Color.Primary" Bordered="true">
+        <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Dashboard">Dashboard</MudNavLink>
+        <MudNavLink Href="/journeys" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Apps">Courses and apps</MudNavLink>
+        <MudNavLink Href="/journeys/results" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Insights">My results</MudNavLink>
+    </MudNavMenu>
+}
+else
+{
 <MudNavMenu Class="ace-nav" Color="Color.Primary" Bordered="true">
     <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Dashboard">Dashboard</MudNavLink>
+    <MudNavLink Href="/journeys" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Apps">Courses and apps</MudNavLink>
     <MudNavLink Href="/library" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.LocalLibrary">Library</MudNavLink>
     <MudNavLink Href="/workbooks" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.MenuBook">Workbooks</MudNavLink>
 
@@ -11,6 +24,7 @@
         <MudDivider Class="ace-nav-divider" />
         <MudNavGroup Title="Admin" Icon="@Icons.Material.Outlined.AdminPanelSettings" Expanded="false">
             <MudNavLink Href="/organisations" Icon="@Icons.Material.Outlined.Domain">Organisations</MudNavLink>
+            <MudNavLink Href="/admin/activity" Icon="@Icons.Material.Outlined.ManageHistory">Activity log</MudNavLink>
             @if (Role == "PortalAdmin")
             {
                 <MudNavLink Href="/admin/tasks" Icon="@Icons.Material.Outlined.Schedule">Task queue</MudNavLink>
@@ -28,12 +42,16 @@
         </div>
     }
 </MudNavMenu>
+}
 
 @code {
     /// <summary>The ACTIVE role (a persona's role while one is on), so the menu matches what that person would see.</summary>
     [Parameter] public string? Role { get; set; }
     [Parameter] public string? AccessLevel { get; set; }
+    /// <summary>The active organisation's type: a Community's members (Users) get the shop menu only.</summary>
+    [Parameter] public string? OrgType { get; set; }
 
     /// <summary>Administrators see the Store (downloading, submitting and reviewing playbooks) and the Admin pages.</summary>
     private bool IsAdmin => Role is "OrgAdmin" or "PortalAdmin" || AccessLevel == "Full";
+    private bool IsMember => Rtisan.Shared.Journeys.JourneyText.IsMember(OrgType, Role, AccessLevel);
 }

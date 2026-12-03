@@ -1,0 +1,157 @@
+@page "/journeys/summary/{Id}"
+@* The personal summary (QwikWins stage 2): a submitted session's results per dimension, as John Elford's report gives
+   them: a radar of the scores, where the person is strongest and where to focus, then each dimension's score and band,
+   what the answer says about them (the pattern) and what to try (the strategy). Printable. A person sees their own;
+   an organisation's administrator sees anyone's in it (Portal_Session_Results). The chart designer (stage 4) will let
+   this layout be chosen per form; this is the default. *@
+@inherits AcePage
+@inject IJSRuntime JS
+
+<PageTitle>Summary · @Product.Name</PageTitle>
+
+@if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else if (session is null) { <MudAlert Severity="Severity.Warning">This session was not found, or it is not one you can see.</MudAlert> }
+else if (!session.Done)
+{
+    <MudAlert Severity="Severity.Info">
+        This has not been submitted yet, so there is no summary.
+        @if (session.IsMine) { <MudLink Href="@($"/journeys/run/{Id}")">Carry on with it</MudLink> }
+    </MudAlert>
+}
+else
+{
+    <PageHeading Title="@(session.IsMine ? "Your summary" : $"{session.Person}'s summary")"
+                 Subtitle="@($"{session.Workbook} · submitted {session.SubmittedDate:d MMMM yyyy}{(session.Attempt > 1 ? $" · attempt {session.Attempt}" : "")}")">
+        <Actions>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.ArrowBack" Href="@(session.IsMine ? "/journeys/results" : $"/journeys/responses/{session.PlaybooksID}")" Class="ace-noprint">
+                @(session.IsMine ? "My results" : "All responses")
+            </MudButton>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Print" OnClick="PrintAsync" Class="ace-noprint">Print</MudButton>
+        </Actions>
+    </PageHeading>
+
+    @if (results.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true">Nothing in this form is scored, so there is no chart: thank you for your answers.</MudAlert>
+    }
+    else
+    {
+        <div class="rt-exec">
+            @if (session.IsSample)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3" Icon="@Icons.Material.Outlined.Science"><strong>Sample data:</strong> made-up answers, not a real person's.</MudAlert>
+            }
+            @foreach (var set in Sets)
+            {
+                var list = set.ToList();
+                var max = (double)(list.Max(r => r.MaxScore) ?? list.Max(r => r.Score) ?? 1);
+                <MudGrid Spacing="4" Class="mb-2">
+                    @if (list.Count >= 3)
+                    {
+                        <MudItem xs="12" lg="7">
+                            <MudPaper Outlined="true" Class="pa-4 rt-exec-card">
+                                <SectionHeader Title="@(set.Key ?? "Your results")" Class="cfg-first" Caption="@($"Each score out of {max:0.#}: further out is stronger.")" />
+                                <RadarChart Axes="@list.Select(r => (r.ShortName, (double)(r.Score ?? 0))).ToList()" Max="max" Unit="" Format="0.#" />
+                            </MudPaper>
+                        </MudItem>
+                        <MudItem xs="12" lg="5">
+                            <MudPaper Outlined="true" Class="pa-4 rt-exec-card">
+                                <SectionHeader Title="At a glance" Class="cfg-first" />
+                                <div class="rt-glance-head">Where you are strongest</div>
+                                @foreach (var r in list.OrderByDescending(Pct).Take(3)) { <GlanceRow R="r" /> }
+                                <div class="rt-glance-head mt-4">Where to focus first</div>
+                                @foreach (var r in list.OrderBy(Pct).Take(3)) { <GlanceRow R="r" /> }
+                                <div class="d-flex gap-2 flex-wrap mt-4">
+                                    @foreach (var band in list.Where(r => r.Band is not null).GroupBy(r => r.Band!).OrderBy(g => g.Min(Pct)))
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@JourneyText.BandColor(band.Key)">@band.Count() @band.Key</MudChip>
+                                    }
+                                </div>
+                            </MudPaper>
+                        </MudItem>
+                    }
+                    else
+                    {
+                        @foreach (var r in list)
+                        {
+                            <MudItem xs="12" sm="6" md="4">
+                                <MudPaper Outlined="true" Class="pa-4">
+                                    <div class="ace-muted">@r.Name</div>
+                                    <div class="rt-score-big">@Show(r.Score)@(r.MaxScore is { } m ? $" / {m:0.#}" : "")</div>
+                                    @if (r.Band is not null) { <MudChip T="string" Size="Size.Small" Color="@JourneyText.BandColor(r.Band)">@r.Band</MudChip> }
+                                </MudPaper>
+                            </MudItem>
+                        }
+                    }
+                </MudGrid>
+
+                @if (list.Count >= 3)
+                {
+                    <SectionHeader Title="@($"{set.Key ?? "Each result"}, one by one")" Caption="What your answers say, and what to try. Weakest first." />
+                    <MudGrid Spacing="3" Class="mb-4">
+                        @foreach (var r in list.OrderBy(Pct).ThenBy(r => r.DisplayOrder))
+                        {
+                            <MudItem xs="12" md="6">
+                                <MudPaper Outlined="true" Class="pa-4 rt-result">
+                                    <div class="d-flex align-center gap-2 flex-wrap mb-1">
+                                        <span class="rt-result-name">@r.Name</span>
+                                        @if (r.Band is not null) { <MudChip T="string" Size="Size.Small" Color="@JourneyText.BandColor(r.Band)">@r.Band</MudChip> }
+                                        <span class="ml-auto rt-result-score">@Show(r.Score)<span class="ace-muted"> / @(r.MaxScore?.ToString("0.#") ?? "")</span></span>
+                                    </div>
+                                    <MudProgressLinear Value="@Pct(r)" Color="@JourneyText.BandColor(r.Band)" Rounded="true" Size="Size.Small" Class="mb-3" />
+                                    @if (!string.IsNullOrEmpty(r.Feedback))
+                                    {
+                                        <div class="rt-result-label">What this says about you</div>
+                                        <div class="mb-2">@r.Feedback</div>
+                                    }
+                                    @if (!string.IsNullOrEmpty(r.Advice))
+                                    {
+                                        <div class="rt-result-label">What to try</div>
+                                        <div class="mb-2">@r.Advice</div>
+                                    }
+                                    @if (!string.IsNullOrEmpty(r.DimensionSummary))
+                                    {
+                                        <details class="rt-result-more ace-noprint">
+                                            <summary>About @r.Name</summary>
+                                            <div class="mt-1">@r.DimensionSummary</div>
+                                            @if (!string.IsNullOrEmpty(r.DimensionGuidance)) { <div class="mt-2"><strong>A helpful response:</strong> @r.DimensionGuidance</div> }
+                                        </details>
+                                    }
+                                </MudPaper>
+                            </MudItem>
+                        }
+                    </MudGrid>
+                }
+            }
+            <MudText Typo="Typo.caption" Class="ace-muted d-block">
+                Prepared @DateTime.Now.ToString("d MMMM yyyy HH:mm") from the answers given on @session.SubmittedDate?.ToString("d MMMM yyyy"). This is a reflection, not a test.
+            </MudText>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private SessionRow? session;
+    private List<SessionResult> results = [];
+
+    /// <summary>The dimensions by set (e.g. Blockers, then Overall), in the order of their first dimension.</summary>
+    private IEnumerable<IGrouping<string?, SessionResult>> Sets =>
+        results.OrderBy(r => r.DisplayOrder).GroupBy(r => r.DimensionSet).OrderByDescending(g => g.Count() >= 3).ThenBy(g => g.Min(r => r.DisplayOrder));
+
+    protected override Task OnParametersSetAsync() => LoadAsync(async () =>
+    {
+        session = await Db.FirstAsync<SessionRow>("select * from {S}.Portal_Sessions where Workbook_SessionsID = @Id", new { Id });
+        results = session is null ? [] : await Db.QueryAsync<SessionResult>(
+            "select * from {S}.Portal_Session_Results where Workbook_SessionsID = @Id order by DisplayOrder", new { Id });
+    });
+
+    /// <summary>A score as a share of its scale (for ordering and the bars).</summary>
+    private static double Pct(SessionResult r) =>
+        r.Score is not { } s ? 0 : r.MaxScore is { } m && m > 0 ? (double)(s / m * 100) : (double)s;
+
+    private static string Show(decimal? v) => v?.ToString("0.#") ?? "–";
+
+    private async Task PrintAsync() => await JS.InvokeVoidAsync("print");
+}

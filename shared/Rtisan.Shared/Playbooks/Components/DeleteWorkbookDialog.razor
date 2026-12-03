@@ -1,0 +1,86 @@
+@* Deleting a workbook (Workbook_Delete), e.g. to start again after testing it: the first "are you sure". Shows what will be
+   removed (PREVIEW) and needs a tick before Delete can be pressed; PlaybookActions asks once more before it runs.
+   Returns true when the user confirms. (1 Dec 2026) *@
+@inject AceDb Db
+
+<MudDialog>
+    <TitleContent><MudText Typo="Typo.h6"><MudIcon Icon="@Icons.Material.Filled.DeleteForever" Color="Color.Error" Class="mr-2" Style="vertical-align:middle" />Delete workbook @Name?</MudText></TitleContent>
+    <DialogContent>
+        @if (preview is null && error is null)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Error" />
+        }
+        else if (error is not null)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true">@error</MudAlert>
+        }
+        else if (preview is not null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+                The workbook and everything in it are deleted. This cannot be undone from the portal.
+            </MudAlert>
+            <MudSimpleTable Dense="true" Elevation="0" Class="mb-3">
+                <tbody>
+                    <tr><td>Questions answered</td><td><strong>@preview.QuestionsAnswered</strong></td></tr>
+                    <tr><td>Details filled in (dates, text, numbers)</td><td><strong>@preview.ItemsFilled</strong></td></tr>
+                    <tr><td>Documents uploaded</td><td><strong>@preview.Documents</strong></td></tr>
+                    <tr><td>Data files uploaded</td><td><strong>@preview.FilesUploaded</strong></td></tr>
+                    @if (preview.FileChecks > 0)
+                    {
+                        <tr><td>File checks on this workbook</td><td><strong>@preview.FileChecks</strong></td></tr>
+                    }
+                    @if (preview.DataSetsDeleted is not null)
+                    {
+                        <tr><td>Data deleted completely (with its column map)</td><td><strong>@preview.DataSetsDeleted</strong></td></tr>
+                    }
+                    @if (preview.DataSetsShared is not null)
+                    {
+                        <tr><td>Data shared with other workbooks (only this workbook's files go)</td><td><strong>@preview.DataSetsShared</strong></td></tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+            <MudText Typo="Typo.caption" Class="ace-muted d-block mb-2">
+                A record of the deletion is kept for audit (who deleted it and when), and the uploaded files stay in storage.
+            </MudText>
+            <div class="rt-confirm @(understood ? "rt-confirm-ok" : "rt-confirm-todo")">
+                <MudCheckBox T="bool" @bind-Value="understood" Color="Color.Error"
+                             Label="I understand the workbook, its answers and its uploaded data will be deleted." />
+            </div>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">Cancel</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.DeleteForever"
+                   Disabled="@(!understood || preview is null)" OnClick="() => Dialog.Close(DialogResult.Ok(true))">Delete</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter, EditorRequired] public string PlaybookID { get; set; } = "";
+    [Parameter] public string? Name { get; set; }
+
+    private WorkbookDeletePreview? preview;
+    private string? error;
+    private bool understood;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { preview = (await Db.ProcAsync<WorkbookDeletePreview>("Workbook_Delete", new { inCmd = "PREVIEW", inPlaybookID = PlaybookID })).FirstOrDefault(); }
+        catch (AceUserException e) { error = e.Message; }
+        if (preview is null && error is null) error = "The workbook was not found.";
+    }
+
+    public sealed class WorkbookDeletePreview
+    {
+        public string PlaybooksID { get; set; } = "";
+        public string? Title { get; set; }
+        public int QuestionsAnswered { get; set; }
+        public int ItemsFilled { get; set; }
+        public int Documents { get; set; }
+        public int FilesUploaded { get; set; }
+        public string? DataSetsDeleted { get; set; }
+        public string? DataSetsShared { get; set; }
+        public int FileChecks { get; set; }
+    }
+}

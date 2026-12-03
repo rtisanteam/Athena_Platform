@@ -11,6 +11,7 @@
         <MudDivider Class="ace-nav-divider" />
         <MudNavGroup Title="Admin" Icon="@Icons.Material.Outlined.AdminPanelSettings" Expanded="false">
             <MudNavLink Href="/organisations" Icon="@Icons.Material.Outlined.Domain">Organisations</MudNavLink>
+            <MudNavLink Href="/admin/activity" Icon="@Icons.Material.Outlined.ManageHistory">Activity log</MudNavLink>
             @if (Role == "PortalAdmin")
             {
                 <MudNavLink Href="/admin/tasks" Icon="@Icons.Material.Outlined.Schedule">Task queue</MudNavLink>

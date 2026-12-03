@@ -1,13 +1,13 @@
--- Code: Procedure  Playbook_Manage  v2.1  The life of a playbook: submit to the Store, approve or reject, download, new version, workbooks
+-- Code: Procedure  Playbook_Manage  v2.2  The life of a playbook: submit to the Store, approve or reject, download, new version, workbooks
 CREATE OR ALTER PROCEDURE {[SchemaName]}.Playbook_Manage (
-        @inCmd          varchar(20),                -- SUBMIT | APPROVE | REJECT | DOWNLOAD | NEWVERSION | CREATEWORKBOOK | MOVEWORKBOOK | RETIRE
+        @inCmd          varchar(20),                -- SUBMIT | APPROVE | REJECT | DOWNLOAD | NEWVERSION | CREATEWORKBOOK | RENAMEWORKBOOK | MOVEWORKBOOK | RETIRE
         @inPlaybookID   nvarchar(20),               -- the playbook acted on
         @inType         varchar(20)   = null,       -- SUBMIT: Configure | Customise | ComingSoon (what downloaders may do)
         @inPrice        decimal(10,2) = null,       -- SUBMIT: the download price (default 0)
         @inReason       nvarchar(1000) = null,      -- REJECT (required), APPROVE (a note), RETIRE
         @inCustomise    bit           = 0,          -- DOWNLOAD: 1 = take a Customise copy (only if the Store entry allows it)
         @inMajor        bit           = 0,          -- NEWVERSION: 1 = the next major version (2.0), else the next minor one (1.1)
-        @inTitle        nvarchar(200) = null,       -- CREATEWORKBOOK: its name (default the playbook's)
+        @inTitle        nvarchar(200) = null,       -- CREATEWORKBOOK, RENAMEWORKBOOK: its name (unique among the organisation's workbooks)
         @inDueDate      date          = null,       -- CREATEWORKBOOK
         @inIsLive       bit           = 0,          -- CREATEWORKBOOK: a standing workbook
         @inToPlaybookID nvarchar(20)  = null,       -- MOVEWORKBOOK: the newer Library version to move to
@@ -22,14 +22,16 @@ as
 --[    DOWNLOAD        a Published Store entry into the caller's Library (Configure, or Customise if the entry allows it);
 --[                    it keeps the link to the Store entry, so the publisher's usage counts include it
 --[    NEWVERSION      a read-only Library playbook is copied as the next version (1.1, or 2.0) to change and submit again
---[    CREATEWORKBOOK  a Library playbook into a workbook (the workbook is a snapshot: later changes never reach it)
+--[    CREATEWORKBOOK  a Library playbook into a workbook (the workbook is a snapshot: later changes never reach it); its
+--[                    name must be unique among the organisation's workbooks (no name given: the playbook's, numbered)
+--[    RENAMEWORKBOOK  a workbook's name changes (unique among the organisation's workbooks)
 --[    MOVEWORKBOOK    a workbook nobody has started yet moves to a newer version of its Library playbook
 --[    RETIRE          a Library playbook or a Store entry is retired (never deleted: the usage counts read it)
 --[          Each action is written to the top of the notes history of the playbooks it touches (Notes_Log).
---[          Each action is written to the top of the notes history of the playbooks it touches (Notes_Log).
 --[1.0              23/11/26    Rab / Claude    Initial release (the CFGC restructure)
 --[2.1              24/11/26    Rab / Claude    every action logged in the notes history
---[2.1              24/11/26    Rab / Claude    every action logged in the notes history
+--[2.2              01/12/26    Rab / Claude    workbook names unique in the organisation ("otherwise it's going to get really
+--[                                             confusing"); RENAMEWORKBOOK
 set nocount on
 set xact_abort on
 declare @Org nvarchar(20), @Level varchar(20), @Status varchar(20), @Type varchar(20), @ReadOnly bit, @Store nvarchar(20) = {[SchemaName]}.Store_OwnerID(),
@@ -37,8 +39,8 @@ declare @Org nvarchar(20), @Level varchar(20), @Status varchar(20), @Type varcha
         @Active nvarchar(20) = {[SchemaName]}.KW('RecordState', 'Active'), @Major int, @Minor int, @Name nvarchar(80), @Msg nvarchar(400), @Ver varchar(20), @Log nvarchar(2000)
 if {[SchemaName]}.Session_IsPortal() = 1 set @inBy = coalesce(cast(SESSION_CONTEXT(N'{[SchemaName]}.UserID') as varchar(60)), @inBy)
 set @inCmd = upper(trim(@inCmd))
-if @inCmd not in ('SUBMIT', 'APPROVE', 'REJECT', 'DOWNLOAD', 'NEWVERSION', 'CREATEWORKBOOK', 'MOVEWORKBOOK', 'RETIRE')
-BEGIN raiserror('Use SUBMIT, APPROVE, REJECT, DOWNLOAD, NEWVERSION, CREATEWORKBOOK, MOVEWORKBOOK or RETIRE.', 16, 1); return 1; END
+if @inCmd not in ('SUBMIT', 'APPROVE', 'REJECT', 'DOWNLOAD', 'NEWVERSION', 'CREATEWORKBOOK', 'RENAMEWORKBOOK', 'MOVEWORKBOOK', 'RETIRE')
+BEGIN raiserror('Use SUBMIT, APPROVE, REJECT, DOWNLOAD, NEWVERSION, CREATEWORKBOOK, RENAMEWORKBOOK, MOVEWORKBOOK or RETIRE.', 16, 1); return 1; END
 select @Org = p.OrganisationsID, @Level = {[SchemaName]}.KWName(p.LevelID), @Status = {[SchemaName]}.KWName(p.PublishStatusID),
        @Type = {[SchemaName]}.KWName(p.PlaybookTypeID), @ReadOnly = p.IsReadOnly, @Major = p.VersionMajor, @Minor = p.VersionMinor, @Name = p.ShortName
 from   {[SchemaName]}.Playbooks p where p.PlaybooksID = @inPlaybookID
@@ -167,10 +169,27 @@ if @inCmd = 'CREATEWORKBOOK' BEGIN
     if @Level <> 'Library' throw 50000, N'Create a workbook from a playbook in your Library.', 1
     if @Type = 'ComingSoon' throw 50000, N'This playbook is coming soon: it cannot be used yet.', 1
     BEGIN TRAN
+    -- the name: unique among the organisation's workbooks (2.2); none given: the playbook's, numbered if it is taken
+    declare @WbName nvarchar(200) = nullif(trim(@inTitle), ''), @Base nvarchar(200), @n int = 1
+    if @WbName is not null BEGIN
+        if exists (select 1 from {[SchemaName]}.Playbooks with (updlock, holdlock) where OrganisationsID = @Org
+                   and LevelID = {[SchemaName]}.KW('PlaybookLevel', 'Workbook') and trim(Title) = @WbName)
+        BEGIN
+            set @Msg = concat(N'There is a workbook called "', @WbName, N'" already: give this one another name.');
+            throw 50000, @Msg, 1
+        END
+    END
+    else BEGIN
+        select @Base = left(coalesce(nullif(trim(Title), ''), ShortName), 190) from {[SchemaName]}.Playbooks where PlaybooksID = @inPlaybookID
+        set @WbName = @Base
+        while exists (select 1 from {[SchemaName]}.Playbooks with (updlock, holdlock) where OrganisationsID = @Org
+                      and LevelID = {[SchemaName]}.KW('PlaybookLevel', 'Workbook') and trim(Title) = @WbName)
+        BEGIN set @n += 1; set @WbName = concat(@Base, N' (', @n, N')'); END
+    END
     insert into {[SchemaName]}.Playbooks (StatusID, OrganisationsID, LevelID, ShortName, Title, Description, Summary, StandardName, StandardVersion,
            VersionMajor, VersionMinor, PlaybookTypeID, SourcePlaybooksID, StorePlaybooksID, PublisherOrganisationsID, IsCustomised, IsReadOnly,
            DueDate, IsLive, Price, Currency, Created, CreatedBy)
-    select @Active, OrganisationsID, {[SchemaName]}.KW('PlaybookLevel', 'Workbook'), ShortName, coalesce(nullif(trim(@inTitle), ''), Title, ShortName),
+    select @Active, OrganisationsID, {[SchemaName]}.KW('PlaybookLevel', 'Workbook'), ShortName, @WbName,
            Description, Summary, StandardName, StandardVersion, VersionMajor, VersionMinor, PlaybookTypeID, PlaybooksID, StorePlaybooksID,
            PublisherOrganisationsID, IsCustomised, 0, @inDueDate, @inIsLive, Price, Currency, @Now, @inBy
     from   {[SchemaName]}.Playbooks where PlaybooksID = @inPlaybookID
@@ -181,6 +200,24 @@ if @inCmd = 'CREATEWORKBOOK' BEGIN
     set @Log = concat(N'Workbook "', (select Title from {[SchemaName]}.Playbooks where PlaybooksID = @New), N'" created from it.')
     exec {[SchemaName]}.Notes_Log 'Playbooks', @inPlaybookID, @Log, null, @inBy
     COMMIT
+END
+
+if @inCmd = 'RENAMEWORKBOOK' BEGIN
+    if @Level <> 'Workbook' throw 50000, N'Only a workbook can be renamed here.', 1
+    declare @NewName nvarchar(200) = nullif(trim(@inTitle), ''), @OldName nvarchar(200) = (select Title from {[SchemaName]}.Playbooks where PlaybooksID = @inPlaybookID)
+    if @NewName is null throw 50000, N'Give the workbook a name.', 1
+    BEGIN TRAN
+    if exists (select 1 from {[SchemaName]}.Playbooks with (updlock, holdlock) where OrganisationsID = @Org and PlaybooksID <> @inPlaybookID
+               and LevelID = {[SchemaName]}.KW('PlaybookLevel', 'Workbook') and trim(Title) = @NewName)
+    BEGIN
+        set @Msg = concat(N'There is a workbook called "', @NewName, N'" already: choose another name.');
+        throw 50000, @Msg, 1
+    END
+    update {[SchemaName]}.Playbooks set Title = @NewName, Modified = @Now, ModifiedBy = @inBy where PlaybooksID = @inPlaybookID
+    set @Log = concat(N'Renamed from "', @OldName, N'" to "', @NewName, N'".')
+    exec {[SchemaName]}.Notes_Log 'Playbooks', @inPlaybookID, @Log, null, @inBy
+    COMMIT
+    set @New = @inPlaybookID
 END
 
 if @inCmd = 'MOVEWORKBOOK' BEGIN

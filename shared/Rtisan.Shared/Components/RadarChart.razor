@@ -1,0 +1,63 @@
+@* Spider (radar) chart: one axis per category. By default the values are % achieved (0-100); with Max (and Unit) any
+   scale, e.g. Change Blockers scores out of 7.2. Plain SVG, so it prints. *@
+<svg viewBox="0 0 @W @H" class="rt-radar" role="img" aria-label="@AriaLabel">
+    @* rings at a quarter, a half, three quarters and the top of the scale *@
+    @foreach (var ring in new[] { 25, 50, 75, 100 })
+    {
+        <polygon points="@Polygon(Enumerable.Repeat((double)ring, N))" class="rt-radar-ring" />
+        @SvgText(Cx + 4, Cy - R * ring / 100.0 + 12, "rt-radar-scale", "start", Show(Max * ring / 100.0))
+    }
+    @* axes and labels *@
+    @for (var i = 0; i < N; i++)
+    {
+        var (x, y) = Point(i, 100);
+        var (lx, ly) = Point(i, 118);
+        <line x1="@F(Cx)" y1="@F(Cy)" x2="@F(x)" y2="@F(y)" class="rt-radar-axis" />
+        @SvgText(lx, ly - 6, "rt-radar-label", Anchor(lx), Axes[i].Label)
+        @SvgText(lx, ly + 9, "rt-radar-value", Anchor(lx), Show(Axes[i].Value))
+    }
+    @* the achieved shape *@
+    @if (N > 2)
+    {
+        <polygon points="@Polygon(Axes.Select(a => Pct(a.Value)))" class="rt-radar-shape" />
+        @for (var i = 0; i < N; i++)
+        {
+            var (x, y) = Point(i, Pct(Axes[i].Value));
+            <circle cx="@F(x)" cy="@F(y)" r="4" class="rt-radar-dot" />
+        }
+    }
+</svg>
+
+@code {
+    [Parameter] public List<(string Label, double Value)> Axes { get; set; } = [];
+    /// <summary>The top of the scale (default 100, for percentages).</summary>
+    [Parameter] public double Max { get; set; } = 100;
+    /// <summary>After each value (default %); empty for a plain score.</summary>
+    [Parameter] public string Unit { get; set; } = "%";
+    /// <summary>How values are written (default whole numbers).</summary>
+    [Parameter] public string Format { get; set; } = "0";
+
+    // wide enough for long category names either side; R leaves room for the labels at 118%
+    private const double W = 720, H = 470, Cx = W / 2, Cy = H / 2 + 4, R = 150;
+    private int N => Axes.Count;
+    private string AriaLabel => "By category: " + string.Join(", ", Axes.Select(a => $"{a.Label} {Show(a.Value)}"));
+
+    private double Pct(double value) => Math.Clamp(Max <= 0 ? 0 : value / Max * 100.0, 0, 100);
+    private string Show(double value) => value.ToString(Format, System.Globalization.CultureInfo.CurrentCulture) + Unit;
+
+    private (double X, double Y) Point(int i, double pct)
+    {
+        var angle = -Math.PI / 2 + 2 * Math.PI * i / Math.Max(1, N);
+        return (Cx + Math.Cos(angle) * R * pct / 100.0, Cy + Math.Sin(angle) * R * pct / 100.0);
+    }
+
+    private string Polygon(IEnumerable<double> values) =>
+        string.Join(" ", values.Select((v, i) => Point(i, v)).Select(p => $"{F(p.X)},{F(p.Y)}"));
+
+    private static string Anchor(double x) => Math.Abs(x - Cx) < 12 ? "middle" : x < Cx ? "end" : "start";
+
+    // SVG <text> clashes with Razor's own <text> tag, so it is written out (encoded) here
+    private static MarkupString SvgText(double x, double y, string css, string anchor, string content) =>
+        new($"<text x=\"{F(x)}\" y=\"{F(y)}\" class=\"{css}\" text-anchor=\"{anchor}\" dominant-baseline=\"middle\">{System.Net.WebUtility.HtmlEncode(content)}</text>");
+    private static string F(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+}

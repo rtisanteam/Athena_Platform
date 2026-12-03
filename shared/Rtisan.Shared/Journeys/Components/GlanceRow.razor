@@ -1,0 +1,10 @@
+@* One line of the summary's "at a glance": the dimension, its score and its band. *@
+<div class="rt-glance">
+    <span class="rt-glance-name">@R.Name</span>
+    <span class="rt-glance-score">@(R.Score?.ToString("0.#") ?? "–")</span>
+    @if (R.Band is not null) { <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@JourneyText.BandColor(R.Band)">@R.Band</MudChip> }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SessionResult R { get; set; } = default!;
+}

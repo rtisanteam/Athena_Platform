@@ -2,9 +2,11 @@
    Select (open it to work on it, green), then an Actions dropdown holding the rest, so a row stays quiet. The dropdown
    is for organisation administrators only, appears only when something can be done, and every item asks for
    confirmation (a dialog) before anything is done. Which items appear depends on where the playbook is and its status:
-     Library:  Create workbook · Submit to the Store (own, Draft or Rejected) · New version (own, read-only) · Retire
+     Library:  Create workbook · Submit to the Store (own, Draft or Rejected) · New version (own, read-only) · Copy questions from
+               another playbook, Update from its sources (own, editable; Playbook_Sync) · Retire
      Store:    Download (Published, not Coming soon, not already in the Library) · Approve / Reject (the Store's own organisation)
-     Workbook: Move to the newer version (not started yet) *@
+     Workbook: Rename (unique name) · Move to the newer version (not started) or Update to it (started: wording and new questions,
+               answers kept) · Pre-fill from other workbooks (Workbook_Prefill) · Delete workbook (Workbook_Delete: two confirmations) *@
 @inject AceDb Db
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
@@ -62,6 +64,11 @@
                     list.Add(new("Submit to the Store", Icons.Material.Filled.Storefront, Color.Primary, SubmitAsync));
                 if (P.IsMine && P.IsReadOnly && P.Status is "Submitted" or "Published")
                     list.Add(new("New version", Icons.Material.Filled.ContentCopy, Color.Primary, NewVersionAsync));
+                // linked playbooks (Playbook_Sync): copy sections of another playbook, and take its changes later
+                if (Editable)
+                    list.Add(new("Copy questions from another playbook", Icons.Material.Filled.LibraryAdd, Color.Primary, IncludeAsync));
+                if (P.IsMine && P.HasLinks)
+                    list.Add(new(Editable ? "Update from its sources" : "Check its sources for changes", Icons.Material.Filled.Sync, Color.Primary, SourceUpdateAsync));
                 if (P.Status is not ("Retired" or "Submitted"))
                     list.Add(new("Retire", Icons.Material.Outlined.Archive, Color.Error, RetireAsync));
             }
@@ -75,10 +82,128 @@
                 else if (P.PublishStatus == "Published" && P.PlaybookType != "ComingSoon" && !P.InMyLibrary)
                     list.Add(new("Download to your Library", Icons.Material.Filled.Download, Color.Primary, DownloadAsync));
             }
-            else if (P.Level == "Workbook" && P.NewerVersionID is not null)
-                list.Add(new("Move to the newer version", Icons.Material.Filled.Upgrade, Color.Primary, MoveAsync));
+            else if (P.Level == "Workbook")
+            {
+                list.Add(new("Rename workbook", Icons.Material.Filled.DriveFileRenameOutline, Color.Primary, RenameWorkbookAsync));
+                // not started: moved whole (its rules too); started: wording and new questions only, answers kept (Playbook_Sync)
+                if (P.NewerVersionID is not null)
+                    list.Add(P.StartedDate is null
+                        ? new("Move to the newer version", Icons.Material.Filled.Upgrade, Color.Primary, MoveAsync)
+                        : new("Update to the newer version", Icons.Material.Filled.Upgrade, Color.Primary, WorkbookUpdateAsync));
+                if (P.CompletedDate is null)
+                    list.Add(new("Pre-fill from other workbooks", Icons.Material.Filled.AutoFixHigh, Color.Primary, PrefillAsync));
+                if (P.StartedDate is null)
+                    list.Add(new("Fill with sample answers", Icons.Material.Outlined.Science, Color.Warning, SampleAsync));
+                list.Add(new("Delete workbook", Icons.Material.Filled.DeleteForever, Color.Error, DeleteWorkbookAsync));
+            }
             return list;
         }
+    }
+
+    /// <summary>One of your own Library playbooks that can still be changed (copying into it, or updating it from its sources).</summary>
+    private bool Editable => P.Level == "Library" && P.IsMine && !P.IsReadOnly && P.Status is "Draft" or "Rejected" && (P.StorePlaybooksID is null || P.IsCustomised);
+
+    /// <summary>A row of Playbook_Sync SOURCECHECK / WORKBOOKCHECK.</summary>
+    private sealed class SyncRow
+    {
+        public string Change { get; set; } = "";
+        public bool Blocking { get; set; }
+        public string? Number { get; set; }
+        public string? Title { get; set; }
+        public string? Detail { get; set; }
+        public string? ToVersion { get; set; }
+    }
+
+    /// <summary>A row of Workbook_Prefill PREVIEW.</summary>
+    private sealed class PrefillRow
+    {
+        public string? Number { get; set; }
+        public string? Title { get; set; }
+        public string? Answer { get; set; }
+        public string? FromText { get; set; }
+        public string? Strength { get; set; }
+        public int Questions { get; set; }
+        public int Proposed { get; set; }
+    }
+
+    private async Task IncludeAsync()
+    {
+        var d = await DialogService.ShowAsync<IncludeDialog>("Copy questions", new DialogParameters<IncludeDialog>
+        {
+            { x => x.PlaybookID, P.PlaybooksID }, { x => x.Name, P.DisplayName }
+        }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        if ((await d.Result) is { Canceled: false }) await Changed.InvokeAsync(null);
+    }
+
+    private async Task SourceUpdateAsync()
+    {
+        var done = await ChangesDialog.ShowAsync(DialogService, $"Changes in the sources of {P.DisplayName}",
+            async () => (await Db.ProcAsync<SyncRow>("Playbook_Sync", new { inCmd = "SOURCECHECK", inPlaybookID = P.PlaybooksID }))
+                        .Select(r => new ChangesDialog.ChangeRow(r.Change, r.Blocking, r.Number, r.Title, r.Detail)).ToList(),
+            Editable ? async () =>
+            {
+                var rows = await Db.ProcAsync<SyncRow>("Playbook_Sync", new { inCmd = "SOURCEUPDATE", inPlaybookID = P.PlaybooksID });
+                return $"{P.DisplayName} updated: {rows.Count} change(s) taken from its sources.";
+            } : null,
+            explanation: Editable
+                ? "What has changed in the playbooks its questions were copied from, since they were copied. Updating takes every change: reworded questions, new questions in the sections you copied, and questions the source no longer has (excluded)."
+                : "What has changed in the playbooks its questions were copied from. This version can no longer be changed: make a new version, then update that from its sources.",
+            empty: "Up to date: nothing has changed in its sources.", applyText: "Update from the sources");
+        if (done) await Changed.InvokeAsync(null);
+    }
+
+    private async Task WorkbookUpdateAsync()
+    {
+        var done = await ChangesDialog.ShowAsync(DialogService, "Update the workbook to the newer version",
+            async () => (await Db.ProcAsync<SyncRow>("Playbook_Sync", new { inCmd = "WORKBOOKCHECK", inPlaybookID = P.PlaybooksID, inToPlaybookID = P.NewerVersionID }))
+                        .Select(r => new ChangesDialog.ChangeRow(r.Change, r.Blocking, r.Number, r.Title, r.Detail)).ToList(),
+            async () =>
+            {
+                await Db.ProcAsync<SyncRow>("Playbook_Sync", new { inCmd = "WORKBOOKUPDATE", inPlaybookID = P.PlaybooksID, inToPlaybookID = P.NewerVersionID });
+                return "Workbook updated to the newer version. Every answer given is kept.";
+            },
+            explanation: "Work has started in this workbook, so it takes the newer version's wording and new questions only. Every answer given is kept; questions the newer version no longer has are excluded.",
+            empty: "Nothing differs from the newer version.", applyText: "Update the workbook",
+            blockedText: "The newer version changes answers or rules this workbook already uses: create a new workbook from it instead.");
+        if (done) await Changed.InvokeAsync(null);
+    }
+
+    /// <summary>Sample answers for a workbook nobody has started (Workbook_SampleData), to see the reports in context.</summary>
+    private async Task SampleAsync()
+    {
+        var ok = await DialogService.ShowMessageBoxAsync("Fill with sample answers?",
+            "Every question gets a made-up answer (mostly in place, some partly, a few gaps) so the reports and the executive summary can be seen in context. The workbook is marked Sample data: delete it when you have finished with it.",
+            yesText: "Fill with sample answers", cancelText: "Cancel");
+        if (ok != true) return;
+        busy = true;
+        try
+        {
+            var r = await Db.ProcAsync<SampleRow>("Workbook_SampleData", new { inCmd = "FILL", inPlaybookID = P.PlaybooksID }, 300);
+            Snackbar.Add($"Sample answers given to {r.FirstOrDefault()?.Answered ?? 0} question(s).", Severity.Success);
+        }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); busy = false; return; }
+        busy = false;
+        await Changed.InvokeAsync(null);
+    }
+
+    private sealed class SampleRow { public int Answered { get; set; } public int Questions { get; set; } }
+
+    private async Task PrefillAsync()
+    {
+        var done = await ChangesDialog.ShowAsync(DialogService, "Pre-fill from your other workbooks",
+            async () => (await Db.ProcAsync<PrefillRow>("Workbook_Prefill", new { inCmd = "PREVIEW", inPlaybookID = P.PlaybooksID }))
+                        .Where(r => r.Number is not null)
+                        .Select(r => new ChangesDialog.ChangeRow(r.Answer ?? "", false, r.Number, r.Title,
+                                                                 $"{r.FromText}{(r.Strength == "Full" ? " · the same requirement" : "")}")).ToList(),
+            async () =>
+            {
+                var r = await Db.ProcAsync<PrefillRow>("Workbook_Prefill", new { inCmd = "APPLY", inPlaybookID = P.PlaybooksID });
+                return $"{r.FirstOrDefault()?.Proposed ?? 0} answer(s) proposed: confirm each one in the workbook.";
+            },
+            explanation: "Questions not answered yet that your other workbooks already answer, for the same requirement or one mapped to it (e.g. ISO 27001 to NIST). Each is proposed, not counted: it needs confirming in the workbook. Where the other standard covers only part of the requirement, at most the half-way answer is proposed.",
+            empty: "Nothing to propose: no other workbook of yours answers these requirements yet.", applyText: "Propose these answers",
+            changeHeading: "Proposed answer", detailHeading: "From");
+        if (done) await Changed.InvokeAsync(null);
     }
 
     private async Task<bool> RunAsync(object args, string done, bool openResult = false)
@@ -127,7 +252,7 @@
     {
         var d = await DialogService.ShowAsync<NewWorkbookDialog>("Create a workbook", new DialogParameters<NewWorkbookDialog>
         {
-            { x => x.PlaybookID, P.PlaybooksID }, { x => x.Name, P.DisplayName }, { x => x.Version, P.Version }
+            { x => x.PlaybookID, P.PlaybooksID }, { x => x.Name, P.DisplayName }, { x => x.Version, P.Version }, { x => x.PerPerson, P.IsPerPerson }
         }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
         if ((await d.Result) is { Canceled: false, Data: string id })
         {
@@ -191,5 +316,42 @@
             yesText: "Move", cancelText: "Cancel");
         if (ok != true) return;
         await RunAsync(new { inCmd = "MOVEWORKBOOK", inPlaybookID = P.PlaybooksID, inToPlaybookID = P.NewerVersionID }, "Workbook moved to the newer version.");
+    }
+
+    /// <summary>A new name, unique among the organisation's workbooks (Playbook_Manage RENAMEWORKBOOK checks it).</summary>
+    private async Task RenameWorkbookAsync()
+    {
+        var current = P.Title ?? P.DisplayName;
+        var name = await ReasonDialog.AskAsync(DialogService, "Rename workbook", "Workbook name",
+            "Each workbook in your organisation needs its own name. The old name is kept in the workbook's notes history.",
+            "Rename", initial: current, lines: 1, maxLength: 200);
+        if (string.IsNullOrWhiteSpace(name) || name == current) return;
+        await RunAsync(new { inCmd = "RENAMEWORKBOOK", inPlaybookID = P.PlaybooksID, inTitle = name }, $"Workbook renamed to \"{name}\".");
+    }
+
+    /// <summary>Two "are you sure"s (Rab, 1 Dec 2026): the dialog shows what goes and needs a tick, then one last question.</summary>
+    private async Task DeleteWorkbookAsync()
+    {
+        var name = P.Title ?? P.DisplayName;
+        var d = await DialogService.ShowAsync<DeleteWorkbookDialog>("Delete workbook", new DialogParameters<DeleteWorkbookDialog>
+        {
+            { x => x.PlaybookID, P.PlaybooksID }, { x => x.Name, name }
+        }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        if ((await d.Result) is not { Canceled: false }) return;
+        var sure = await DialogService.ShowMessageBoxAsync("Are you sure?",
+            $"\"{name}\" is deleted now, with its answers and uploaded data. There is no undo.",
+            yesText: "Yes, delete it", cancelText: "No, keep it");
+        if (sure != true) return;
+        busy = true;
+        try
+        {
+            await Db.ProcAsync<object>("Workbook_Delete", new { inCmd = "DELETE", inPlaybookID = P.PlaybooksID });
+            Snackbar.Add($"Workbook \"{name}\" deleted.", Severity.Success);
+        }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); busy = false; return; }
+        busy = false;
+        // on the workbook's own page there is nothing left to show: back to the list
+        if (!ShowSelect) Nav.NavigateTo("/workbooks");
+        else await Changed.InvokeAsync(null);
     }
 }

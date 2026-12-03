@@ -1,0 +1,327 @@
+@page "/reports/executive/{Id}"
+@* The executive summary of a workbook on the restructured engine (Rab, 1 Dec 2026: "add the static reports with the
+   exec radar diagram for demo purposes"), as Athena-CE had before the restructure: the headline in plain words, the
+   radar of achievement by area, the risks that need attention, and the area table. Printable.
+   Portal_Workbook_Report, Portal_Workbook_Report_Sections, Portal_Workbook_Report_Risks. *@
+@inherits AcePage
+@inject IJSRuntime JS
+
+<PageTitle>Executive summary · @Product.Name</PageTitle>
+<PageHeading Title="Executive summary" Subtitle="Where you stand, and the risks that need attention, in plain words">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.ArrowBack" Href="@($"/playbook/{Id}")" Class="ace-noprint">Back to the workbook</MudButton>
+        @if (summary is not null)
+        {
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Print" OnClick="PrintAsync" Class="ace-noprint">Print</MudButton>
+        }
+    </Actions>
+</PageHeading>
+
+@if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else if (summary is null) { <MudAlert Severity="Severity.Info" Dense="true">This workbook was not found.</MudAlert> }
+else
+{
+    <div class="rt-exec">
+        @if (summary.IsSample)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3" Icon="@Icons.Material.Outlined.Science">
+                <strong>Sample data:</strong> this workbook was filled with made-up answers to show the reports in context. It is not a real assessment.
+            </MudAlert>
+        }
+        <MudPaper Outlined="true" Class="pa-6 mb-4 rt-exec-headline">
+            <div class="rt-exec-score">
+                <div class="@($"rt-rag rt-rag-{summary.Rag.ToLowerInvariant()}")">@($"{summary.AchievedPct:0}%")</div>
+                <div class="ace-muted">achieved</div>
+            </div>
+            <div>
+                <div class="rt-exec-kind">@summary.Standard · @summary.WorkbookName</div>
+                <p class="rt-exec-lead">@Headline</p>
+                <p class="ace-muted mb-0">@Progress</p>
+            </div>
+        </MudPaper>
+
+        <MudGrid Spacing="4">
+            <MudItem xs="12" lg="6">
+                <MudPaper Outlined="true" Class="pa-4 rt-exec-card">
+                    <SectionHeader Title="Achieved by area" Class="cfg-first" />
+                    <MudText Typo="Typo.body2" Class="ace-muted mb-2">How much of each area is in place (100% = everything met). Unanswered questions count as not yet in place.</MudText>
+                    @if (RadarAreas.Count >= 3)
+                    {
+                        <RadarChart Axes="@RadarAreas.Select(c => (AxisLabel(c.Section), (double)c.AchievedPct)).ToList()" />
+                    }
+                    else { <MudText Class="ace-muted">At least three areas are needed for the chart.</MudText> }
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" lg="6">
+                <MudPaper Outlined="true" Class="pa-4 rt-exec-card">
+                    <SectionHeader Title="Risks that need attention" Class="cfg-first" />
+                    @if (risks.Count == 0) { <MudAlert Severity="Severity.Success" Dense="true">No gaps found in the answers so far.</MudAlert> }
+                    @foreach (var level in new[] { "Critical", "High", "Medium" })
+                    {
+                        var list = risks.Where(r => r.RiskLevel == level).ToList();
+                        if (list.Count == 0) continue;
+                        <div class="@($"rt-risk-group rt-risk-{level.ToLowerInvariant()}")">
+                            <div class="rt-risk-heading">@level risk <span class="ace-muted">(@list.Count)</span></div>
+                            @foreach (var r in list)
+                            {
+                                <div class="rt-risk">
+                                    <div class="rt-risk-text">@(r.Gap ?? r.RiskStatement ?? r.Title)</div>
+                                    <div class="rt-risk-meta">
+                                        @r.QuestionNumber @r.Title · @r.Answer@(r.DueDate is { } due ? $" · planned by {due:d MMM yyyy}" : "")@(r.ResponsibleGroup is null ? "" : $" · {r.ResponsibleGroup}")
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12">
+                <MudPaper Outlined="true" Class="pa-4">
+                    <SectionHeader Title="By area" Class="cfg-first" Caption="Click an area to see what is done and what is not.">
+                        <Actions>
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.List" Class="ace-noprint"
+                                       OnClick="@(() => OpenArea(AllAreas))">All areas</MudButton>
+                        </Actions>
+                    </SectionHeader>
+                    <MudSimpleTable Dense="true" Hover="true" Class="rt-report-table">
+                        <thead><tr><th>Area</th><th class="num">Questions</th><th class="num">Met</th><th class="num">Partly</th><th class="num">Not met</th><th class="num">N/A</th><th style="min-width:180px">Achieved</th><th>In a sentence</th></tr></thead>
+                        <tbody>
+                            @foreach (var c in sections)
+                            {
+                                <tr class="ace-row-link @(area == c.Section ? "rt-area-selected" : null)" @onclick="@(() => OpenArea(c.Section))">
+                                    <td><strong>@c.Section</strong></td>
+                                    <td class="num">@c.Questions</td>
+                                    <td class="num">@c.Met</td>
+                                    <td class="num">@c.PartlyMet</td>
+                                    <td class="num">@c.NotMet</td>
+                                    <td class="num">@c.NotApplicable</td>
+                                    <td>
+                                        <div class="d-flex align-center gap-2">
+                                            <MudProgressLinear Value="@((double)c.AchievedPct)" Color="@AreaColor(c.AchievedPct)" Rounded="true" Size="Size.Medium" />
+                                            <span>@($"{c.AchievedPct:0}%")</span>
+                                        </div>
+                                    </td>
+                                    <td>@AreaSentence(c)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                </MudPaper>
+            </MudItem>
+
+            @* the drill-down: one area (or all), what is done and what is not (Rab, 2 Dec 2026) *@
+            @if (area is not null)
+            {
+                <MudItem xs="12">
+                    <MudPaper Outlined="true" Class="pa-4" id="rt-area">
+                        <SectionHeader Title="@(area == AllAreas ? "Every area" : area)" Class="cfg-first"
+                                       Caption="@($"{AreaRows.Count} question(s): gaps first. Click a count to show only those.")">
+                            <Actions>
+                                <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Close" Class="ace-noprint" OnClick="@(() => { area = null; status = null; })">Close</MudButton>
+                            </Actions>
+                        </SectionHeader>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            @foreach (var s in StatusOrder)
+                            {
+                                var n = AreaRows.Count(q => q.Status == s);
+                                if (n == 0) continue;
+                                <MudChip T="string" Size="Size.Small" Color="@StatusColor(s)" Variant="@(status == s ? Variant.Filled : Variant.Outlined)"
+                                         OnClick="@(() => status = status == s ? null : s)">@n @s.ToLowerInvariant()</MudChip>
+                            }
+                        </div>
+                        <div class="cfg-scroll-x"><MudSimpleTable Dense="true" Bordered="true" Class="rt-report-table">
+                            <thead>
+                                <tr>
+                                    <th style="width:120px">Status</th>
+                                    @if (area == AllAreas) { <th>Area</th> }
+                                    <th style="width:110px">Number</th>
+                                    <th>Requirement</th>
+                                    <th>Answer</th>
+                                    <th>What is missing, or the note given</th>
+                                    <th style="width:110px">Planned</th>
+                                    <th>Responsible</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var q in AreaRows.Where(q => status is null || q.Status == status))
+                                {
+                                    <tr>
+                                        <td><MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@StatusColor(q.Status)">@q.Status</MudChip></td>
+                                        @if (area == AllAreas) { <td class="ace-muted">@q.Section</td> }
+                                        <td>@q.QuestionNumber</td>
+                                        <td>@q.Title</td>
+                                        <td>
+                                            @q.Answer@(q.Figure is { } f ? $" ({f:0.####})" : "")
+                                            @if (q.Evidence > 0) { <MudIcon Icon="@Icons.Material.Outlined.AttachFile" Size="Size.Small" Class="ace-muted" Style="vertical-align:middle" Title="Evidence uploaded" /> }
+                                        </td>
+                                        <td class="ace-muted" style="font-size:13px">@q.Detail</td>
+                                        <td>@q.PlannedDate?.ToString("d MMM yyyy")</td>
+                                        <td>@q.ResponsibleGroup</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable></div>
+                        <div class="mt-2 ace-noprint">
+                            <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.OpenInNew" Href="@($"/playbook/{Id}")">Open the workbook to change an answer</MudButton>
+                        </div>
+                    </MudPaper>
+                </MudItem>
+            }
+        </MudGrid>
+        <MudText Typo="Typo.caption" Class="ace-muted mt-3 d-block">
+            Prepared @DateTime.Now.ToString("d MMMM yyyy HH:mm") for @summary.Organisation from the answers recorded in @Product.Name.
+            @(summary.Proposed > 0 ? $"{summary.Proposed} proposed answer(s) are not counted until confirmed." : "")
+        </MudText>
+    </div>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private ReportRow? summary;
+    private List<SectionRow> sections = [];
+    private List<RiskRow> risks = [];
+    private List<QuestionRow> questions = [];
+    private string? area, status;
+    private const string AllAreas = "*";
+    private static readonly string[] StatusOrder = ["Not met", "Partly met", "Not answered", "Proposed", "Met", "Not applicable"];
+
+    private List<QuestionRow> AreaRows => questions.Where(q => area == AllAreas || q.Section == area).ToList();
+
+    private async Task OpenArea(string section)
+    {
+        area = section; status = null;
+        if (questions.Count == 0)
+            await TryAsync(async () => questions = await Db.QueryAsync<QuestionRow>(
+                "select * from {S}.Portal_Workbook_Report_Questions where PlaybooksID = @Id order by StatusOrder, DisplayOrder", new { Id }));
+        StateHasChanged();
+        try { await JS.InvokeVoidAsync("eval", "setTimeout(() => document.getElementById('rt-area')?.scrollIntoView({behavior:'smooth', block:'start'}), 50)"); } catch { }
+    }
+
+    private static Color StatusColor(string? s) => s switch
+    {
+        "Met" => Color.Success, "Partly met" => Color.Warning, "Not met" => Color.Error, "Proposed" => Color.Info, "Not answered" => Color.Dark, _ => Color.Default
+    };
+
+    public sealed class QuestionRow
+    {
+        public string Section { get; set; } = "";
+        public string? QuestionNumber { get; set; }
+        public string? Title { get; set; }
+        public string Status { get; set; } = "";
+        public string? Answer { get; set; }
+        public decimal? Figure { get; set; }
+        public string? Detail { get; set; }
+        public DateTime? PlannedDate { get; set; }
+        public int Evidence { get; set; }
+        public string? ResponsibleGroup { get; set; }
+    }
+
+    protected override Task OnParametersSetAsync() => LoadAsync(async () =>
+    {
+        questions = []; area = null; status = null;
+        summary = await Db.FirstAsync<ReportRow>("select * from {S}.Portal_Workbook_Report where PlaybooksID = @Id", new { Id });
+        sections = await Db.QueryAsync<SectionRow>("select * from {S}.Portal_Workbook_Report_Sections where PlaybooksID = @Id order by SectionOrder", new { Id });
+        risks = await Db.QueryAsync<RiskRow>("select * from {S}.Portal_Workbook_Report_Risks where PlaybooksID = @Id order by RiskOrder, DisplayOrder", new { Id });
+    });
+
+    /// <summary>The control areas on the radar: not the scope, declaration or affirmation sections (they are not controls).</summary>
+    private List<SectionRow> RadarAreas => sections.Where(s => !System.Text.RegularExpressions.Regex.IsMatch(s.Section, @"\b(Scope|Affirmation|Declaration|Organisation and scope)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToList();
+
+    /// <summary>A section's label on the radar: its code (AC, AU ...) when there are many areas, else its name without the code.</summary>
+    private string AxisLabel(string section)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(section, @"^([A-Z0-9]{1,4})\s+(.+)$");
+        if (!m.Success) return section.Length > 22 ? section[..21] + "…" : section;
+        if (RadarAreas.Count > 8) return m.Groups[1].Value;
+        var name = m.Groups[2].Value;
+        return name.Length > 22 ? name[..21] + "…" : name;
+    }
+
+    private string Headline
+    {
+        get
+        {
+            if (summary is null) return "";
+            var weakest = RadarAreas.Where(c => c.AchievedPct < 80).OrderBy(c => c.AchievedPct).Take(2).Select(c => c.Section).ToList();
+            var verdict = summary.Rag switch
+            {
+                "Green" => "is in a strong position",
+                "Amber" => "has good foundations but important gaps remain",
+                _ => "has significant gaps that need attention"
+            };
+            var serious = summary.CriticalRisks + summary.HighRisks;
+            var high = serious switch { 0 => "There are no high risks.", 1 => "There is 1 high risk to address first.", var n => $"There are {n} high risks to address first." };
+            var focus = weakest.Count == 0 ? "" : $" The weakest areas are {string.Join(" and ", weakest)}.";
+            return $"{summary.Organisation} {verdict}: {summary.AchievedPct:0}% of {summary.Standard} is in place. {high}{focus}";
+        }
+    }
+
+    private string Progress => summary is null ? "" :
+        $"{summary.Answered} of {summary.Questions} questions answered ({summary.CompletePct:0}%): {summary.Met} met, {summary.PartlyMet} partly met, " +
+        $"{summary.NotMet} not met, {summary.NotApplicable} not applicable, {summary.Missing} not yet answered" + (summary.DueDate is { } due ? $". Due {due:d MMMM yyyy}." : ".");
+
+    private static Color AreaColor(decimal pct) => pct >= 80 ? Color.Success : pct >= 50 ? Color.Warning : Color.Error;
+
+    private static string AreaSentence(SectionRow c) => c switch
+    {
+        { Answered: 0 } => "Not yet started.",
+        { NotMet: > 0 } => $"{c.NotMet} requirement{(c.NotMet == 1 ? " is" : "s are")} not in place.",
+        { PartlyMet: > 0 } => $"{c.PartlyMet} partly in place; work is planned.",
+        { Missing: > 0 } => $"{c.Missing} question{(c.Missing == 1 ? "" : "s")} still to answer.",
+        _ => "In good shape."
+    };
+
+    private async Task PrintAsync() => await JS.InvokeVoidAsync("print");
+
+    public sealed class ReportRow
+    {
+        public string PlaybooksID { get; set; } = "";
+        public string? Organisation { get; set; }
+        public string? WorkbookName { get; set; }
+        public string? Standard { get; set; }
+        public bool IsSample { get; set; }
+        public DateTime? DueDate { get; set; }
+        public int Questions { get; set; }
+        public int Answered { get; set; }
+        public int Proposed { get; set; }
+        public int Met { get; set; }
+        public int PartlyMet { get; set; }
+        public int NotMet { get; set; }
+        public int NotApplicable { get; set; }
+        public int Missing { get; set; }
+        public decimal AchievedPct { get; set; }
+        public decimal CompletePct { get; set; }
+        public int CriticalRisks { get; set; }
+        public int HighRisks { get; set; }
+        public int MediumRisks { get; set; }
+        public string Rag { get; set; } = "Red";
+    }
+
+    public sealed class SectionRow
+    {
+        public string Section { get; set; } = "";
+        public int Questions { get; set; }
+        public int Answered { get; set; }
+        public int Met { get; set; }
+        public int PartlyMet { get; set; }
+        public int NotMet { get; set; }
+        public int NotApplicable { get; set; }
+        public int Missing { get; set; }
+        public decimal AchievedPct { get; set; }
+    }
+
+    public sealed class RiskRow
+    {
+        public string? QuestionNumber { get; set; }
+        public string? Title { get; set; }
+        public string? RiskLevel { get; set; }
+        public string? RiskStatement { get; set; }
+        public string? Answer { get; set; }
+        public string? ResponsibleGroup { get; set; }
+        public string? Gap { get; set; }
+        public DateTime? DueDate { get; set; }
+    }
+}

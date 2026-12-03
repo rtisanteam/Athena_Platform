@@ -1,0 +1,343 @@
+@page "/journeys/run/{Id}"
+@* The form runner (QwikWins stage 2): one person's session, page by page (a question with PageBreak starts a page).
+   Answers are saved as each page is left, so the person can stop and carry on later; the last page submits, the results
+   are worked out once (Session_Manage SUBMIT) and the summary opens. Rankings: drag the options, or use the arrows,
+   most likely first; an order is only taken once the person has set it (or kept the one shown). Nothing here shows a
+   score: the summary does, after submitting. *@
+@inherits AcePage
+@using System.Text.RegularExpressions
+
+<PageTitle>@(session?.Workbook ?? "Course or form") · @Product.Name</PageTitle>
+
+@if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else if (session is null) { <MudAlert Severity="Severity.Warning">This session was not found, or it is not one you can see.</MudAlert> }
+else if (!session.IsMine) { <MudAlert Severity="Severity.Info">This is @session.Person's session: only they can answer it. <MudLink Href="@($"/journeys/summary/{Id}")">See its summary</MudLink>.</MudAlert> }
+else if (pages.Count == 0) { <MudAlert Severity="Severity.Info">This has no questions yet.</MudAlert> }
+else
+{
+    <PageHeading Title="@session.Workbook" Subtitle="@($"{JourneyText.Kind(session.PlaybookKind)} · page {page + 1} of {pages.Count}{(session.Attempt > 1 ? $" · attempt {session.Attempt}" : "")}")">
+        <Actions>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Save" Disabled="busy" OnClick="SaveAndLeaveAsync">Save and finish later</MudButton>
+        </Actions>
+    </PageHeading>
+    <MudProgressLinear Value="@Progress" Color="Color.Primary" Rounded="true" Size="Size.Small" Class="mb-4" />
+
+    <div class="rt-runner">
+        @{ string? lastSection = null; }
+        @foreach (var q in pages[page])
+        {
+            var section = SectionText(q.SectionName);
+            if (section is not null && section != lastSection)
+            {
+                lastSection = section;
+                <div class="rt-runner-section">@section</div>
+            }
+            var a = answers[q.Playbooks_QuestionsID];
+            <MudPaper Outlined="true" Class="@($"pa-4 mb-3 rt-runner-q {(missing.Contains(q.Playbooks_QuestionsID) ? "rt-runner-missing" : "")}")" id="@($"q-{q.Playbooks_QuestionsID}")">
+                @if (q.IsInfo)
+                {
+                    <div class="rt-runner-lead">@q.QuestionFormal</div>
+                    @if (!string.IsNullOrEmpty(q.Question)) { <div class="rt-runner-text">@q.Question</div> }
+                }
+                else
+                {
+                    <div class="rt-runner-ask">
+                        @if (!string.IsNullOrEmpty(q.QuestionNumber)) { <span class="rt-runner-num">@q.QuestionNumber.</span> }
+                        @q.QuestionFormal
+                        @if (q.IsRequired) { <span class="rt-runner-req" title="Required">*</span> }
+                    </div>
+                    @if (!string.IsNullOrEmpty(q.Question) && q.Question != q.QuestionFormal) { <div class="ace-muted mb-2">@q.Question</div> }
+                    @if (!string.IsNullOrEmpty(q.Guidance)) { <div class="ace-muted mb-2" style="font-size:13px">@q.Guidance</div> }
+
+                    @switch (q.QuestionType)
+                    {
+                        case "Choice":
+                        case "Likert":
+                            <MudRadioGroup T="string" Value="@a.Choice" ValueChanged="@(v => { a.Choice = v; a.Dirty = true; missing.Remove(q.Playbooks_QuestionsID); })"
+                                           Class="@(q.QuestionType == "Likert" ? "rt-runner-likert" : "rt-runner-choices")">
+                                @foreach (var o in Options(q))
+                                {
+                                    <MudRadio T="string" Value="@o.Playbooks_AnswersID" Color="Color.Primary" Dense="true">@o.AnswerFormal</MudRadio>
+                                }
+                            </MudRadioGroup>
+                            break;
+                        case "MultiChoice":
+                            <div class="rt-runner-choices">
+                                @foreach (var o in Options(q))
+                                {
+                                    <MudCheckBox T="bool" Value="@a.Ticks.Contains(o.Playbooks_AnswersID)" Color="Color.Primary" Dense="true" Label="@o.AnswerFormal"
+                                                 ValueChanged="@(v => { if (v) a.Ticks.Add(o.Playbooks_AnswersID); else a.Ticks.Remove(o.Playbooks_AnswersID); a.Dirty = true; missing.Remove(q.Playbooks_QuestionsID); })" />
+                                }
+                            </div>
+                            break;
+                        case "Ranking":
+                            <div class="ace-muted mb-2" style="font-size:13px">
+                                @(a.Touched ? "Your order, most likely first. Drag or use the arrows to change it." : "Drag the options, or use the arrows, to put them in order: most likely first.")
+                            </div>
+                            <ol class="@($"rt-rank {(a.Touched ? "rt-rank-set" : "")}")">
+                                @for (var i = 0; i < a.Order.Count; i++)
+                                {
+                                    var at = i;
+                                    var o = a.Order[i];
+                                    <li class="@($"rt-rank-item {(dragQ == q.Playbooks_QuestionsID && dragFrom == at ? "rt-rank-dragging" : "")}")" draggable="true"
+                                        @ondragstart="@(() => { dragQ = q.Playbooks_QuestionsID; dragFrom = at; })"
+                                        @ondragover:preventDefault="true" @ondragover="@(() => { })"
+                                        @ondrop="@(() => Drop(q, a, at))" @ondragend="@(() => { dragQ = null; dragFrom = -1; })">
+                                        <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Size="Size.Small" Class="rt-rank-handle" />
+                                        <span class="rt-rank-pos">@(at + 1)</span>
+                                        <span class="rt-rank-text">@o.AnswerFormal</span>
+                                        <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowUp" Size="Size.Small" Disabled="@(at == 0)" aria-label="Move up"
+                                                       OnClick="@(() => Move(q, a, at, at - 1))" />
+                                        <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowDown" Size="Size.Small" Disabled="@(at == a.Order.Count - 1)" aria-label="Move down"
+                                                       OnClick="@(() => Move(q, a, at, at + 1))" />
+                                    </li>
+                                }
+                            </ol>
+                            @if (!a.Touched)
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Check"
+                                           OnClick="@(() => { a.Touched = true; a.Dirty = true; missing.Remove(q.Playbooks_QuestionsID); })">This order is right</MudButton>
+                            }
+                            break;
+                        case "LongText":
+                            <MudTextField T="string" Value="@a.Text" ValueChanged="@(v => { a.Text = v; a.Dirty = true; missing.Remove(q.Playbooks_QuestionsID); })"
+                                          Variant="Variant.Outlined" Lines="4" AutoGrow="true" MaxLength="4000" Immediate="true" />
+                            break;
+                        case "Number":
+                            <MudNumericField T="decimal?" Value="@a.Number" ValueChanged="@(v => { a.Number = v; a.Dirty = true; missing.Remove(q.Playbooks_QuestionsID); })"
+                                             Variant="Variant.Outlined" Style="max-width:220px" HideSpinButtons="true" />
+                            break;
+                        case "Rating":
+                            <MudRating SelectedValue="@((int)(a.Number ?? 0))" MaxValue="5"
+                                       SelectedValueChanged="@(v => { a.Number = v; a.Dirty = true; missing.Remove(q.Playbooks_QuestionsID); })" />
+                            break;
+                        case "Date":
+                            <MudDatePicker Date="@a.Date" DateChanged="@(v => { a.Date = v; a.Dirty = true; missing.Remove(q.Playbooks_QuestionsID); })"
+                                           Variant="Variant.Outlined" Style="max-width:220px" DateFormat="d MMM yyyy" />
+                            break;
+                        default: @* Text, Email *@
+                            <MudTextField T="string" Value="@a.Text" ValueChanged="@(v => { a.Text = v; a.Dirty = true; missing.Remove(q.Playbooks_QuestionsID); })"
+                                          Variant="Variant.Outlined" MaxLength="400" Immediate="true" InputType="@(q.QuestionType == "Email" ? InputType.Email : InputType.Text)"
+                                          Style="max-width:520px" />
+                            break;
+                    }
+                    @if (missing.Contains(q.Playbooks_QuestionsID)) { <div class="rt-runner-missing-text">@MissingText(q)</div> }
+                }
+            </MudPaper>
+        }
+
+        <div class="d-flex gap-2 align-center mt-4 rt-runner-nav">
+            @if (page > 0)
+            {
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.ArrowBack" Disabled="busy" OnClick="@(() => GoAsync(page - 1))">Back</MudButton>
+            }
+            <MudSpacer />
+            @if (page < pages.Count - 1)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" EndIcon="@Icons.Material.Outlined.ArrowForward" Disabled="busy" OnClick="@(() => GoAsync(page + 1))">Next</MudButton>
+            }
+            else
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" EndIcon="@Icons.Material.Outlined.Send" Disabled="busy" OnClick="SubmitAsync">Submit</MudButton>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private SessionRow? session;
+    private List<List<SessionQuestion>> pages = [];
+    private List<SessionOption> options = [];
+    private readonly Dictionary<string, Given> answers = [];
+    private readonly HashSet<string> missing = [];
+    private int page;
+    private bool busy;
+    private string? dragQ;
+    private int dragFrom = -1;
+
+    /// <summary>What the person has given for one question, and whether it changed since it was saved.</summary>
+    private sealed class Given
+    {
+        public string? Choice;
+        public HashSet<string> Ticks = [];
+        public List<SessionOption> Order = [];
+        public bool Touched;
+        public string? Text;
+        public decimal? Number;
+        public DateTime? Date;
+        public bool Dirty;
+    }
+
+    protected override Task OnParametersSetAsync() => LoadAsync(async () =>
+    {
+        session = await Db.FirstAsync<SessionRow>("select * from {S}.Portal_Sessions where Workbook_SessionsID = @Id", new { Id });
+        if (session is null) return;
+        if (session.Done) { Nav.NavigateTo($"/journeys/summary/{Id}"); return; }
+        var questions = await Db.QueryAsync<SessionQuestion>("select * from {S}.Portal_Session_Questions where PlaybooksID = @P order by DisplayOrder", new { P = session.PlaybooksID });
+        options = await Db.QueryAsync<SessionOption>("select * from {S}.Portal_Session_Options where PlaybooksID = @P order by AnswerOrder", new { P = session.PlaybooksID });
+        var given = await Db.QueryAsync<SessionResponse>("select * from {S}.Portal_Session_Responses where Workbook_SessionsID = @Id", new { Id });
+
+        // the pages: a question with PageBreak starts a new one
+        pages = [];
+        foreach (var q in questions)
+        {
+            if (pages.Count == 0 || q.PageBreak && pages[^1].Count > 0) pages.Add([]);
+            pages[^1].Add(q);
+        }
+        answers.Clear();
+        foreach (var q in questions)
+        {
+            var mine = given.Where(g => g.Playbooks_QuestionsID == q.Playbooks_QuestionsID).ToList();
+            var a = new Given
+            {
+                Choice = mine.FirstOrDefault()?.Playbooks_AnswersID,
+                Ticks = mine.Where(g => g.Playbooks_AnswersID is not null).Select(g => g.Playbooks_AnswersID!).ToHashSet(),
+                Text = mine.FirstOrDefault()?.ValueText,
+                Number = mine.FirstOrDefault()?.ValueNumber,
+                Date = mine.FirstOrDefault()?.ValueDate,
+                Touched = mine.Count > 0
+            };
+            var opts = Options(q).ToList();
+            a.Order = q.QuestionType == "Ranking" && mine.Count > 0
+                ? opts.OrderBy(o => mine.FirstOrDefault(g => g.Playbooks_AnswersID == o.Playbooks_AnswersID)?.ResponseRank ?? int.MaxValue).ThenBy(o => o.AnswerOrder).ToList()
+                : opts;
+            answers[q.Playbooks_QuestionsID] = a;
+        }
+        // carry on at the first page with something still to answer
+        page = Math.Max(0, pages.FindIndex(p => p.Any(q => !q.IsInfo && !Answered(q))));
+    });
+
+    private IEnumerable<SessionOption> Options(SessionQuestion q) => options.Where(o => o.Playbooks_QuestionsID == q.Playbooks_QuestionsID);
+
+    private bool Answered(SessionQuestion q)
+    {
+        var a = answers[q.Playbooks_QuestionsID];
+        return q.QuestionType switch
+        {
+            "Choice" or "Likert" => a.Choice is not null,
+            "MultiChoice" => a.Ticks.Count > 0,
+            "Ranking" => a.Touched,
+            "Number" or "Rating" => a.Number is not null,
+            "Date" => a.Date is not null,
+            _ => !string.IsNullOrWhiteSpace(a.Text)
+        };
+    }
+
+    private double Progress
+    {
+        get
+        {
+            var all = answers.Count == 0 ? 0 : pages.SelectMany(p => p).Count(q => !q.IsInfo);
+            return all == 0 ? 0 : 100.0 * pages.SelectMany(p => p).Count(q => !q.IsInfo && Answered(q)) / all;
+        }
+    }
+
+    private void Move(SessionQuestion q, Given a, int from, int to)
+    {
+        if (to < 0 || to >= a.Order.Count || from == to) return;
+        var o = a.Order[from];
+        a.Order.RemoveAt(from);
+        a.Order.Insert(to, o);
+        a.Touched = true; a.Dirty = true;
+        missing.Remove(q.Playbooks_QuestionsID);
+    }
+
+    private void Drop(SessionQuestion q, Given a, int to)
+    {
+        if (dragQ == q.Playbooks_QuestionsID && dragFrom >= 0) Move(q, a, dragFrom, to);
+        dragQ = null; dragFrom = -1;
+    }
+
+    /// <summary>Saves the page's changed answers; false (with the questions marked) when a required one is missing and
+    /// <paramref name="check"/> is on.</summary>
+    private async Task<bool> SavePageAsync(bool check)
+    {
+        if (check)
+        {
+            foreach (var q in pages[page].Where(q => !q.IsInfo && q.IsRequired && !Answered(q))) missing.Add(q.Playbooks_QuestionsID);
+            if (pages[page].Any(q => missing.Contains(q.Playbooks_QuestionsID)))
+            {
+                Snackbar.Add("Answer the questions marked first.", Severity.Warning);
+                return false;
+            }
+        }
+        foreach (var q in pages[page].Where(q => !q.IsInfo && answers[q.Playbooks_QuestionsID].Dirty))
+        {
+            var a = answers[q.Playbooks_QuestionsID];
+            string? picked = q.QuestionType switch
+            {
+                "Choice" or "Likert" => a.Choice,
+                "MultiChoice" => string.Join("|", a.Ticks),
+                "Ranking" => a.Touched ? string.Join("|", a.Order.Select(o => o.Playbooks_AnswersID)) : null,
+                _ => null
+            };
+            var ok = await TryAsync(() => Db.ProcAsync("Session_Manage", new
+            {
+                inCmd = "RESPOND", inSessionID = Id, inQuestionID = q.Playbooks_QuestionsID,
+                inAnswers = string.IsNullOrEmpty(picked) ? null : picked,
+                inText = q.QuestionType is "Text" or "LongText" or "Email" ? a.Text : null,
+                inNumber = q.QuestionType is "Number" or "Rating" ? a.Number : null,
+                inDate = q.QuestionType == "Date" ? a.Date : null
+            }));
+            if (!ok) { missing.Add(q.Playbooks_QuestionsID); return false; }
+            a.Dirty = false;
+        }
+        return true;
+    }
+
+    private async Task GoAsync(int to)
+    {
+        busy = true;
+        var ok = await SavePageAsync(check: to > page);
+        busy = false;
+        if (!ok) return;
+        page = to;
+        missing.Clear();
+        await ScrollTopAsync();
+    }
+
+    private async Task SaveAndLeaveAsync()
+    {
+        busy = true;
+        var ok = await SavePageAsync(check: false);
+        busy = false;
+        if (ok) { Snackbar.Add("Saved: carry on whenever you like.", Severity.Success); Nav.NavigateTo("/journeys"); }
+    }
+
+    private async Task SubmitAsync()
+    {
+        busy = true;
+        if (await SavePageAsync(check: true))
+        {
+            // anything still missing on an earlier page: go there
+            var first = pages.FindIndex(p => p.Any(q => !q.IsInfo && q.IsRequired && !Answered(q)));
+            if (first >= 0)
+            {
+                page = first;
+                foreach (var q in pages[page].Where(q => !q.IsInfo && q.IsRequired && !Answered(q))) missing.Add(q.Playbooks_QuestionsID);
+                Snackbar.Add("A few questions still need an answer.", Severity.Warning);
+            }
+            else if (await TryAsync(() => Db.ProcAsync("Session_Manage", new { inCmd = "SUBMIT", inSessionID = Id })))
+            {
+                Nav.NavigateTo($"/journeys/summary/{Id}");
+            }
+        }
+        busy = false;
+    }
+
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+    private async Task ScrollTopAsync() { try { await JS.InvokeVoidAsync("scrollTo", 0, 0); } catch { } }
+
+    /// <summary>A section's name without its leading number ("1 Contact information" → "Contact information").</summary>
+    private static string? SectionText(string? s) => string.IsNullOrWhiteSpace(s) ? null : Regex.Replace(s, @"^\d+(\.\d+)*\s+", "");
+
+    private static string MissingText(SessionQuestion q) => q.QuestionType switch
+    {
+        "Ranking" => "Put these in order (or keep the order shown) to carry on.",
+        "MultiChoice" => "Tick at least one.",
+        "Choice" or "Likert" => "Choose one.",
+        _ => "This needs an answer."
+    };
+}

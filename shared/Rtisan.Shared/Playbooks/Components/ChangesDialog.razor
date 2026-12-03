@@ -1,0 +1,110 @@
+@* What an action would change, shown before it is done (Playbook_Sync SOURCECHECK / WORKBOOKCHECK, Workbook_Prefill
+   PREVIEW), with the button that does it. Rows that block the action are shown first, in red, and the button is off
+   while there are any. Returns true when the action was done. (1 Dec 2026) *@
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent><MudText Typo="Typo.h6">@Title</MudText></TitleContent>
+    <DialogContent>
+        @if (rows is null && error is null) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+        else if (error is not null) { <MudAlert Severity="Severity.Warning" Dense="true">@error</MudAlert> }
+        else
+        {
+            @if (!string.IsNullOrEmpty(Explanation)) { <MudText Class="mb-2 ace-muted">@Explanation</MudText> }
+            @if (rows!.Count == 0)
+            {
+                <MudAlert Severity="Severity.Success" Dense="true">@Empty</MudAlert>
+            }
+            else
+            {
+                @if (Blocked) { <MudAlert Severity="Severity.Error" Dense="true" Class="mb-2">@BlockedText</MudAlert> }
+                <div style="max-height:55vh; overflow:auto"><MudSimpleTable Dense="true" Bordered="true">
+                    <thead><tr><th style="width:150px">@ChangeHeading</th><th style="width:110px">Number</th><th>Question</th><th>@DetailHeading</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in rows)
+                        {
+                            <tr class="@(r.Blocking ? "ace-text-red" : null)">
+                                <td><MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@ChipColor(r)">@r.Change</MudChip></td>
+                                <td>@r.Number</td>
+                                <td>@r.Title</td>
+                                <td class="ace-muted" style="font-size:13px">@r.Detail</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable></div>
+                <MudText Typo="Typo.caption" Class="ace-muted d-block mt-2">@rows.Count change(s).</MudText>
+            }
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()" Disabled="busy">@(Apply is null || rows is { Count: 0 } ? "Close" : "Cancel")</MudButton>
+        @if (Apply is not null)
+        {
+            <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(busy || rows is null || rows.Count == 0 || Blocked)" OnClick="ApplyAsync">
+                @(busy ? "Working…" : ApplyText)
+            </MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter] public string Title { get; set; } = "Changes";
+    [Parameter] public string? Explanation { get; set; }
+    [Parameter] public string Empty { get; set; } = "Nothing to change.";
+    [Parameter] public string BlockedText { get; set; } = "This cannot be done: see the rows in red.";
+    [Parameter] public string ChangeHeading { get; set; } = "Change";
+    [Parameter] public string DetailHeading { get; set; } = "Detail";
+    [Parameter] public string ApplyText { get; set; } = "Apply";
+    /// <summary>Reads what would change.</summary>
+    [Parameter, EditorRequired] public Func<Task<List<ChangeRow>>> Load { get; set; } = default!;
+    /// <summary>Does it (none: the dialog only shows the changes). Its message is shown when it is done.</summary>
+    [Parameter] public Func<Task<string>>? Apply { get; set; }
+
+    private List<ChangeRow>? rows;
+    private string? error;
+    private bool busy;
+    private bool Blocked => rows?.Any(r => r.Blocking) == true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { rows = (await Load()).OrderByDescending(r => r.Blocking).ToList(); }
+        catch (AceUserException e) { error = e.Message; }
+    }
+
+    private async Task ApplyAsync()
+    {
+        if (Apply is null) return;
+        busy = true;
+        try
+        {
+            var done = await Apply();
+            Snackbar.Add(done, Severity.Success);
+            Dialog.Close(DialogResult.Ok(true));
+        }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
+        busy = false;
+    }
+
+    private static Color ChipColor(ChangeRow r) => r.Blocking ? Color.Error : r.Change switch
+    {
+        "Added" => Color.Success, "Removed" => Color.Warning, "Changed" or "Wording" => Color.Info, _ => Color.Default
+    };
+
+    /// <summary>One change: what kind, the question it concerns, and the detail.</summary>
+    public sealed record ChangeRow(string Change, bool Blocking, string? Number, string? Title, string? Detail);
+
+    /// <summary>Shows the dialog; true when the action was done.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialogs, string title, Func<Task<List<ChangeRow>>> load, Func<Task<string>>? apply,
+                                             string? explanation = null, string empty = "Nothing to change.", string applyText = "Apply",
+                                             string changeHeading = "Change", string detailHeading = "Detail", string? blockedText = null)
+    {
+        var d = await dialogs.ShowAsync<ChangesDialog>(title, new DialogParameters<ChangesDialog>
+        {
+            { x => x.Title, title }, { x => x.Load, load }, { x => x.Apply, apply }, { x => x.Explanation, explanation }, { x => x.Empty, empty },
+            { x => x.ApplyText, applyText }, { x => x.ChangeHeading, changeHeading }, { x => x.DetailHeading, detailHeading },
+            { x => x.BlockedText, blockedText ?? "This cannot be done: see the rows in red." }
+        }, new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true });
+        return await d.Result is { Canceled: false };
+    }
+}

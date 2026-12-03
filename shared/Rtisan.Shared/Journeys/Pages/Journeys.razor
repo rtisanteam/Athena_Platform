@@ -1,0 +1,155 @@
+@page "/journeys"
+@* Courses and apps (QwikWins; Rab, 3 Dec 2026: "courses and forms become courses and apps"): what the person can take, like a shop (Rab, 3 Dec 2026: "their view should feel
+   like a shop where they pick and take what they want, and view previous results"). A course or form made by the
+   organisation, or by one above it (John Elford's, offered to the JE-Recovery Learning System community), each with
+   its price (free until payments come, stage 6), length, and the person's own progress: Start (with consent), Carry on,
+   Take it again, My results. Administrators also see how many people have taken each and their responses.
+   Portal_Journeys; Session_Manage START. *@
+@inherits AcePage
+
+<PageTitle>Courses and apps · @Product.Name</PageTitle>
+<PageHeading Title="Courses and apps"
+             Subtitle="@(member ? "Pick what you would like to take, at your own pace. Your answers are saved as you go, and your results are kept for you."
+                                : "What people in your organisation, and those below it, can take one by one. Each person gets their own summary.")" />
+
+@if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else if (rows.Count == 0)
+{
+    <MudAlert Severity="Severity.Info" Dense="true">
+        There is nothing to take yet. @(IsAdmin ? "Make a workbook from a course or form in the Library to offer it here." : "Have a look again soon.")
+    </MudAlert>
+}
+else
+{
+    @if (rows.Any(r => r.InProgress))
+    {
+        <SectionHeader Title="Carry on where you left off" Class="cfg-first" />
+        <div class="rt-shop-continue mb-5">
+            @foreach (var j in rows.Where(r => r.InProgress))
+            {
+                <MudPaper Outlined="true" Class="pa-3 d-flex align-center gap-3 flex-wrap">
+                    <MudIcon Icon="@KindIcon(j.PlaybookKind)" Color="Color.Primary" />
+                    <div style="flex:1; min-width:200px">
+                        <div class="rt-shop-name">@j.Name</div>
+                        <MudProgressLinear Value="@(j.Questions == 0 ? 0 : 100.0 * j.Answered / j.Questions)" Color="Color.Primary" Rounded="true" Size="Size.Small" Class="my-1" />
+                        <div class="ace-muted" style="font-size:12px">@j.Answered of @j.Questions answered · started @j.StartedDate?.ToString("d MMM yyyy")</div>
+                    </div>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.PlayArrow" Href="@($"/journeys/run/{j.Workbook_SessionsID}")">Carry on</MudButton>
+                </MudPaper>
+            }
+        </div>
+    }
+
+    <SectionHeader Title="@(member ? "Available to you" : "Offered")" Class="@(rows.Any(r => r.InProgress) ? null : "cfg-first")"
+                   Caption="@(member ? "Choose one to start. You can take each one again later and compare your results." : null)" />
+    <MudGrid Spacing="3">
+        @foreach (var j in Ordered)
+        {
+            <MudItem xs="12" sm="6" lg="4">
+                <div class="@($"rt-shop-card {(j.PlaybooksID == Open ? "rt-shop-open" : "")}")">
+                    <div class="@($"rt-shop-top rt-shop-{j.PlaybookKind.ToLowerInvariant()}")">
+                        <MudIcon Icon="@KindIcon(j.PlaybookKind)" Class="rt-shop-icon" />
+                        <span class="rt-shop-kind">@JourneyText.Kind(j.PlaybookKind)</span>
+                        <span class="rt-shop-price">@JourneyText.Price(j.Price, j.Currency)</span>
+                    </div>
+                    <div class="rt-shop-body">
+                        <div class="rt-shop-title">@j.Name</div>
+                        @if (!string.IsNullOrEmpty(j.Summary)) { <div class="rt-shop-summary">@j.Summary</div> }
+                        @if (!string.IsNullOrEmpty(j.Description))
+                        {
+                            <div class="@(expanded.Contains(j.PlaybooksID) ? "rt-shop-desc" : "rt-shop-desc rt-shop-clamp")">@j.Description</div>
+                            <MudLink Typo="Typo.caption" OnClick="@(() => Toggle(j.PlaybooksID))">@(expanded.Contains(j.PlaybooksID) ? "Less" : "More about it")</MudLink>
+                        }
+                        <div class="rt-shop-meta">
+                            <span><MudIcon Icon="@Icons.Material.Outlined.Quiz" Size="Size.Small" /> @j.Questions questions</span>
+                            <span><MudIcon Icon="@Icons.Material.Outlined.Schedule" Size="Size.Small" /> @JourneyText.Duration(j.Questions)</span>
+                            @if (!j.IsOwn && j.OfferedBy is not null) { <span><MudIcon Icon="@Icons.Material.Outlined.Person" Size="Size.Small" /> @j.OfferedBy</span> }
+                        </div>
+                        @if (j.Done)
+                        {
+                            <div class="rt-shop-done"><MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" Color="Color.Success" /> Taken @j.SubmittedDate?.ToString("d MMM yyyy")@(j.MyResults > 1 ? $" · {j.MyResults} results" : "")</div>
+                        }
+                    </div>
+
+                    <div class="rt-shop-actions">
+                        @if (starting == j.PlaybooksID)
+                        {
+                            @* tick to confirm (UX standard), then begin *@
+                            <div class="@($"rt-confirm {(consent ? "" : "rt-confirm-todo")} mb-2")">
+                                <MudCheckBox T="bool" @bind-Value="consent" Dense="true" Size="Size.Small" Color="Color.Primary"
+                                             Label="@($"I agree to my answers being kept, and used to prepare my summary{(j.IsOwn ? "" : $" and by {j.OfferedBy} to support me")}")" />
+                            </div>
+                            <div class="d-flex gap-2">
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.PlayCircle" Disabled="@(!consent || busy)" OnClick="@(() => StartAsync(j))">Begin</MudButton>
+                                <MudButton Variant="Variant.Text" OnClick="@(() => starting = null)">Not now</MudButton>
+                            </div>
+                        }
+                        else if (j.InProgress)
+                        {
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.PlayArrow" Href="@($"/journeys/run/{j.Workbook_SessionsID}")">Carry on</MudButton>
+                        }
+                        else
+                        {
+                            <MudButton Variant="@(j.Done ? Variant.Outlined : Variant.Filled)" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.PlayCircle"
+                                       OnClick="@(() => { starting = j.PlaybooksID; consent = false; })">@(j.Done ? "Take it again" : "Start")</MudButton>
+                        }
+                        @if (j.MyResults > 0 && starting != j.PlaybooksID)
+                        {
+                            <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Insights" Href="@($"/journeys/results?w={j.PlaybooksID}")">My results</MudButton>
+                        }
+                        @if (IsAdmin && starting != j.PlaybooksID)
+                        {
+                            <div class="rt-shop-admin">
+                                @if (j.Taken is { } n) { <span class="ace-muted">Taken by @n @(n == 1 ? "person" : "people")</span> }
+                                <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Groups" Href="@($"/journeys/responses/{j.PlaybooksID}")">Responses</MudButton>
+                                @if (j.IsOwn) { <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Article" Href="@($"/playbook/{j.PlaybooksID}")">Its design</MudButton> }
+                            </div>
+                        }
+                    </div>
+                </div>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    /// <summary>A workbook to show first (the playbook page's Take it button).</summary>
+    [SupplyParameterFromQuery(Name = "open")] public string? Open { get; set; }
+
+    private List<JourneyRow> rows = [];
+    private readonly HashSet<string> expanded = [];
+    private string? starting, firstName;
+    private bool consent, busy, member;
+
+    private bool IsAdmin => Session.Current?.Role is "OrgAdmin" or "PortalAdmin";
+    private IEnumerable<JourneyRow> Ordered => rows.OrderByDescending(r => r.PlaybooksID == Open).ThenBy(r => r.Done).ThenBy(r => r.Name);
+
+    protected override Task OnInitializedAsync() => LoadAsync(async () =>
+    {
+        var header = await Db.HeaderAsync();
+        member = JourneyText.IsMember(header?.ActiveOrganisationType, header?.ActiveRole, header?.AccessLevel);
+        firstName = header?.ActiveUser?.Split(' ')[0];
+        rows = await Db.QueryAsync<JourneyRow>("select * from {S}.Portal_Journeys order by Name");
+        if (Open is not null && rows.Any(r => r.PlaybooksID == Open && !r.InProgress)) { starting = Open; consent = false; }
+    });
+
+    private void Toggle(string id) { if (!expanded.Remove(id)) expanded.Add(id); }
+
+    private async Task StartAsync(JourneyRow j)
+    {
+        busy = true;
+        string? id = null;
+        await TryAsync(async () =>
+        {
+            var s = await Db.ProcAsync<SessionRow>("Session_Manage", new { inCmd = "START", inPlaybookID = j.PlaybooksID, inConsent = true });
+            id = s.FirstOrDefault()?.Workbook_SessionsID;
+        });
+        busy = false;
+        if (id is not null) Nav.NavigateTo($"/journeys/run/{id}");
+    }
+
+    private static string KindIcon(string kind) => kind switch
+    {
+        "Course" => Icons.Material.Outlined.School, "Check" => Icons.Material.Outlined.FactCheck, _ => Icons.Material.Outlined.Psychology
+    };
+}

@@ -1,0 +1,82 @@
+@page "/journeys/results"
+@* My results (QwikWins): every summary the person has had, newest first, so they can look back and compare (Rab, 3 Dec
+   2026: "view previous results"). Each shows its bands at a glance and opens the full summary. ?w= shows one course or
+   form only. Portal_Sessions (their own), Portal_Session_Results. *@
+@inherits AcePage
+
+<PageTitle>My results · @Product.Name</PageTitle>
+<PageHeading Title="My results" Subtitle="Everything you have taken, newest first. Open one to see the full summary." />
+
+@if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else if (sessions.Count == 0)
+{
+    <MudAlert Severity="Severity.Info" Dense="true">No results yet. Have a look at <MudLink Href="/journeys">Courses and apps</MudLink> to take something.</MudAlert>
+}
+else
+{
+    @if (sessions.Select(s => s.PlaybooksID).Distinct().Count() > 1)
+    {
+        <div class="d-flex gap-2 flex-wrap mb-3">
+            <MudChip T="string" Size="Size.Small" Variant="@(W is null ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="@(() => Filter(null))">All</MudChip>
+            @foreach (var g in sessions.GroupBy(s => s.PlaybooksID))
+            {
+                <MudChip T="string" Size="Size.Small" Variant="@(W == g.Key ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="@(() => Filter(g.Key))">@g.First().Workbook (@g.Count())</MudChip>
+            }
+        </div>
+    }
+    <MudGrid Spacing="3">
+        @foreach (var s in sessions.Where(s => W is null || s.PlaybooksID == W))
+        {
+            var mine = bands.Where(b => b.Workbook_SessionsID == s.Workbook_SessionsID).ToList();
+            <MudItem xs="12" md="6">
+                <MudPaper Outlined="true" Class="pa-4 rt-result">
+                    <div class="d-flex align-center gap-2 flex-wrap">
+                        <span class="rt-result-name">@s.Workbook</span>
+                        @if (s.Attempt > 1) { <MudChip T="string" Size="Size.Small" Variant="Variant.Text">attempt @s.Attempt</MudChip> }
+                        <span class="ml-auto ace-muted" style="font-size:13px">@s.SubmittedDate?.ToString("d MMM yyyy HH:mm")</span>
+                    </div>
+                    @if (mine.Count > 0)
+                    {
+                        <div class="d-flex gap-2 flex-wrap my-3">
+                            @foreach (var b in mine.OrderBy(b => b.Seq))
+                            {
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@JourneyText.BandColor(b.Band)">@b.N @b.Band</MudChip>
+                            }
+                        </div>
+                    }
+                    else { <div class="ace-muted my-3" style="font-size:13px">No scores in this one.</div> }
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Insights" Href="@($"/journeys/summary/{s.Workbook_SessionsID}")">View summary</MudButton>
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    /// <summary>One course or form only (its workbook).</summary>
+    [SupplyParameterFromQuery(Name = "w")] public string? W { get; set; }
+
+    private List<SessionRow> sessions = [];
+    private List<BandCount> bands = [];
+
+    private sealed class BandCount
+    {
+        public string Workbook_SessionsID { get; set; } = "";
+        public string? Band { get; set; }
+        public int N { get; set; }
+        public decimal? Seq { get; set; }
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync(async () =>
+    {
+        sessions = await Db.QueryAsync<SessionRow>(
+            "select * from {S}.Portal_Sessions where IsMine = 1 and SessionStatus in ('Submitted', 'Complete') order by SubmittedDate desc");
+        // the bands in order from the lowest scores to the highest (so Emerging, Building, Thriving read left to right)
+        bands = await Db.QueryAsync<BandCount>(
+            @"select r.Workbook_SessionsID, r.Band, N = count(*), Seq = min(r.Score / nullif(r.MaxScore, 0))
+              from {S}.Portal_Session_Results r join {S}.Portal_Sessions s on s.Workbook_SessionsID = r.Workbook_SessionsID
+              where s.IsMine = 1 and r.Band is not null group by r.Workbook_SessionsID, r.Band");
+    });
+
+    private void Filter(string? w) => Nav.NavigateTo(w is null ? "/journeys/results" : $"/journeys/results?w={w}");
+}

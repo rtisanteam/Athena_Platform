@@ -1,4 +1,5 @@
-@* Creates a workbook from a Library playbook (Playbook_Manage CREATEWORKBOOK). Returns the new workbook's PlaybooksID. *@
+@* Creates a workbook from a Library playbook (Playbook_Manage CREATEWORKBOOK), filled with sample answers if asked
+   (Workbook_SampleData, 2 Dec 2026). Returns the new workbook's PlaybooksID. *@
 @inject AceDb Db
 @inject ISnackbar Snackbar
 
@@ -11,10 +12,26 @@
         </MudText>
         <MudForm @ref="form">
             <MudTextField @bind-Value="title" Label="Workbook name" Variant="Variant.Outlined" Required="true" RequiredError="Give the workbook a name."
-                          MaxLength="200" AutoFocus="true" HelperText="For example: AR review Q1 2027" Class="mb-3" />
+                          MaxLength="200" AutoFocus="true" Immediate="true" Validation="@(new Func<string?, string?>(NameProblem))"
+                          HelperText="Each workbook needs its own name, e.g. AR review Q1 2027" Class="mb-3" />
             <MudDatePicker @bind-Date="due" Label="@(live ? "First review" : "Due (optional)")" Variant="Variant.Outlined" DateFormat="d MMM yyyy"
                            Clearable="true" Editable="true" PickerVariant="PickerVariant.Dialog" Class="mb-2" Style="max-width:260px" />
             <MudCheckBox T="bool" @bind-Value="live" Label="A standing workbook: reviewed regularly rather than completed" Dense="true" />
+            @* sample answers (Workbook_SampleData): to see the questions, the reports and the radar in context (Rab, 2 Dec 2026);
+               not for a course or form people take one by one (each person has their own answers) *@
+            @if (!PerPerson) {
+            <div class="rt-confirm @(sample ? "rt-confirm-todo" : null)">
+                <MudCheckBox T="bool" @bind-Value="sample" Dense="true" Color="Color.Warning"
+                             Label="Fill it with sample answers, to see the reports in context" />
+            </div>
+            @if (sample)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-1">
+                    Every question gets a made-up answer (mostly in place, some partly, a few gaps), and the workbook is marked
+                    <strong>Sample data</strong>. Documents and data files are not added. Delete the workbook when you have finished with it.
+                </MudAlert>
+            }
+            }
         </MudForm>
     </DialogContent>
     <DialogActions>
@@ -28,11 +45,36 @@
     [Parameter] public string PlaybookID { get; set; } = "";
     [Parameter] public string? Name { get; set; }
     [Parameter] public string? Version { get; set; }
+    /// <summary>A course or form people take one by one: no sample answers (each person has their own).</summary>
+    [Parameter] public bool PerPerson { get; set; }
 
     private MudForm? form;
     private string? title;
     private DateTime? due;
-    private bool live, saving;
+    private bool live, saving, sample;
+    private sealed class SampleResult { public int Answered { get; set; } public int Questions { get; set; } }
+    private HashSet<string> taken = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Workbook names are unique in the organisation (Rab, 1 Dec 2026): the names in use, and a free one to start from.</summary>
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            taken = new((await Db.QueryAsync<string>("select Title from {S}.Portal_Playbooks where Level = 'Workbook' and IsMine = 1 and Title is not null"))
+                        .Select(t => t.Trim()), StringComparer.OrdinalIgnoreCase);
+        }
+        catch (AceUserException) { }
+        var start = Name?.Trim();
+        if (!string.IsNullOrEmpty(start))
+        {
+            var suggestion = start;
+            for (var n = 2; taken.Contains(suggestion); n++) suggestion = $"{start} ({n})";
+            title = suggestion;
+        }
+    }
+
+    private string? NameProblem(string? value) =>
+        value is not null && taken.Contains(value.Trim()) ? $"There is a workbook called \"{value.Trim()}\" already: give this one another name." : null;
 
     private async Task CreateAsync()
     {
@@ -43,7 +85,17 @@
         try
         {
             var rows = await Db.ProcAsync<PbPlaybook>("Playbook_Manage", new { inCmd = "CREATEWORKBOOK", inPlaybookID = PlaybookID, inTitle = title?.Trim(), inDueDate = due, inIsLive = live });
-            Dialog.Close(DialogResult.Ok(rows.FirstOrDefault()?.PlaybooksID));
+            var id = rows.FirstOrDefault()?.PlaybooksID;
+            if (sample && id is not null)
+            {
+                try
+                {
+                    var filled = await Db.ProcAsync<SampleResult>("Workbook_SampleData", new { inCmd = "FILL", inPlaybookID = id }, 300);
+                    Snackbar.Add($"Sample answers given to {filled.FirstOrDefault()?.Answered ?? 0} question(s): open the Executive summary to see the reports.", Severity.Info);
+                }
+                catch (AceUserException e) { Snackbar.Add($"The workbook was created, but the sample answers stopped: {e.Message}", Severity.Warning); }
+            }
+            Dialog.Close(DialogResult.Ok(id));
         }
         catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
         saving = false;

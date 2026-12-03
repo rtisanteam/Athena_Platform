@@ -1,0 +1,51 @@
+@page "/journeys/responses/{PlaybookId}"
+@* Who has taken a course or form (QwikWins stage 2), for the organisation's administrators: each session, how far it
+   got, and its summary. The cohort charts come with the chart designer (stage 4). Portal_Sessions. *@
+@inherits AcePage
+
+<PageTitle>Responses · @Product.Name</PageTitle>
+<PageHeading Title="@($"Responses{(rows.FirstOrDefault() is { } f ? $": {f.Workbook}" : "")}")" Subtitle="Everyone who has started or submitted it, newest first">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.ArrowBack" Href="/journeys">Courses and apps</MudButton>
+    </Actions>
+</PageHeading>
+
+@if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else if (!IsAdmin) { <MudAlert Severity="Severity.Info" Dense="true">Only an administrator can see everyone's responses.</MudAlert> }
+else if (rows.Count == 0) { <MudAlert Severity="Severity.Info" Dense="true">Nobody has started it yet.</MudAlert> }
+else
+{
+    <div class="d-flex gap-2 flex-wrap mb-3">
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success">@rows.Count(r => r.Done) submitted</MudChip>
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">@rows.Count(r => !r.Done) in progress</MudChip>
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@rows.Select(r => r.Person).Distinct().Count() people</MudChip>
+    </div>
+    <MudPaper Outlined="true" Class="cfg-scroll-x">
+        <MudSimpleTable Dense="true" Hover="true" Class="rt-report-table">
+            <thead><tr><th>Status</th><th>Actions</th><th>Person</th><th class="num">Attempt</th><th>Started</th><th>Submitted</th><th class="num">Answered</th></tr></thead>
+            <tbody>
+                @foreach (var r in rows)
+                {
+                    <tr>
+                        <td><MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@(r.Done ? Color.Success : Color.Info)">@(r.Done ? "Submitted" : "In progress")</MudChip></td>
+                        <td>@if (r.Done) { <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Insights" Href="@($"/journeys/summary/{r.Workbook_SessionsID}")">Summary</MudButton> }</td>
+                        <td>@r.Person @if (r.IsSample) { <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Warning">Sample</MudChip> }</td>
+                        <td class="num">@r.Attempt</td>
+                        <td>@r.StartedDate.ToString("d MMM yyyy HH:mm")</td>
+                        <td>@r.SubmittedDate?.ToString("d MMM yyyy HH:mm")</td>
+                        <td class="num">@r.Answered</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public string PlaybookId { get; set; } = "";
+    private List<SessionRow> rows = [];
+    private bool IsAdmin => Session.Current?.Role is "OrgAdmin" or "PortalAdmin";
+
+    protected override Task OnParametersSetAsync() => LoadAsync(async () =>
+        rows = await Db.QueryAsync<SessionRow>("select * from {S}.Portal_Sessions where PlaybooksID = @PlaybookId order by StartedDate desc", new { PlaybookId }));
+}

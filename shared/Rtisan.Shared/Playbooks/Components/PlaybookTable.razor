@@ -11,7 +11,7 @@
             <th style="width:70px">Version</th>
             @if (Mode == "Store") { <th>Publisher</th><th>Use</th><th class="text-right">Price</th><th>Published</th> }
             @if (Mode == "Library") { <th>From</th><th>Use</th><th class="text-right">Questions</th><th class="text-right">Rules</th><th>Updated</th> }
-            @if (Mode == "Workbook") { <th>Playbook</th><th>Due</th><th>Created</th> }
+            @if (Mode == "Workbook") { <th>Playbook</th><th>Due</th><th style="width:150px">Created</th><th style="width:150px">Last action</th> }
         </tr>
     </thead>
     <tbody>
@@ -22,6 +22,7 @@
                 <td><PlaybookActions P="p" CanEdit="CanEdit" Changed="Changed" /></td>
                 <td>
                     <strong>@(Mode == "Workbook" ? p.DisplayName : p.ShortName)</strong>
+                    @if (p.IsSample) { <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" Class="ml-1">Sample data</MudChip> }
                     @if (Mode == "Store" && !string.IsNullOrEmpty(p.Summary)) { <div class="ace-muted" style="font-size:12px">@p.Summary</div> }
                     @if (p.Status == "Rejected" && !string.IsNullOrEmpty(p.ReviewReason)) { <div class="ace-text-red" style="font-size:12px">Rejected: @p.ReviewReason</div> }
                 </td>
@@ -45,7 +46,9 @@
                 {
                     <td>@p.ShortName</td>
                     <td>@p.DueDate?.ToString("d MMM yyyy")</td>
-                    <td class="ace-muted">@p.Created?.ToString("d MMM yyyy")</td>
+                    @* date and time; who on hover (Rab, 1 Dec 2026), so the column stays narrow *@
+                    <td class="ace-muted text-nowrap" title="@Who("Created by", p.CreatedByName, p.CreatedBy)">@p.Created?.ToString("d MMM yyyy HH:mm")</td>
+                    <td class="ace-muted text-nowrap" title="@Who("Last action by", p.LastActionByName, p.LastActionBy)">@p.LastActionDate?.ToString("d MMM yyyy HH:mm")</td>
                 }
             </tr>
         }
@@ -59,4 +62,9 @@
     [Parameter] public bool CanEdit { get; set; }
     [Parameter] public string Empty { get; set; } = "Nothing here yet.";
     [Parameter] public EventCallback<string?> Changed { get; set; }
+
+    /// <summary>The hover text of a date: "Created by Rab Bassi (rbassi)".</summary>
+    private static string? Who(string label, string? name, string? login) =>
+        name is null && login is null ? null
+        : name is null || login is null || name == login ? $"{label} {name ?? login}" : $"{label} {name} ({login})";
 }

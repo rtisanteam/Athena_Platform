@@ -16,15 +16,39 @@ else
 {
     <PageHeading Title="@p.DisplayName" Crumbs="crumbs"
                  Subtitle="@($"{LevelText} · version {p.Version}{(p.PlaybookType is null ? "" : $" · {p.TypeText}")}{(p.Publisher is null ? "" : $" · published by {p.Publisher}")}")">
-        <Actions><PlaybookActions P="p" CanEdit="CanEdit" Changed="ChangedAsync" ShowSelect="false" /></Actions>
+        <Actions>
+            @if (p.Level == "Workbook" && p.IsPerPerson)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.PlayCircle" Href="@($"/journeys?open={p.PlaybooksID}")">Take it</MudButton>
+            }
+            else if (p.Level == "Workbook")
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Insights" Href="@($"/reports/executive/{p.PlaybooksID}")">Executive summary</MudButton>
+            }
+            <PlaybookActions P="p" CanEdit="CanEdit" Changed="ChangedAsync" ShowSelect="false" />
+        </Actions>
     </PageHeading>
 
     <div class="d-flex gap-2 align-center flex-wrap mb-3">
         <StateChip State="@p.Status" />
+        @if (p.IsSample)
+        {
+            <MudTooltip Text="Filled with generated sample answers to show the reports: not real data. Delete the workbook when finished.">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" Icon="@Icons.Material.Outlined.Science">Sample data</MudChip>
+            </MudTooltip>
+        }
         @if (p.IsReadOnly && p.Level != "Store") { <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Icon="@Icons.Material.Outlined.Lock">Read-only</MudChip> }
         @if (!string.IsNullOrEmpty(p.Description)) { <span>@p.Description</span> }
     </div>
     <ScreenInstructions ScreenKey="@ScreenKey" ScreenName="@($"Playbook: {LevelText}")" />
+    @if (p.IsPerPerson)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3" Icon="@Icons.Material.Outlined.Groups">
+            @(p.PlaybookKind == "Course" ? "A course" : "A form") that people take one by one: each person answers in a session of their own
+            and gets their own summary. @(p.Level == "Workbook" ? "People find it under Courses and apps." : "Make a workbook from it to offer it to people.")
+            The questions below are its design.
+        </MudAlert>
+    }
     @if (p.Status == "Rejected" && !string.IsNullOrEmpty(p.ReviewReason))
     {
         <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
@@ -48,14 +72,53 @@ else
                 @foreach (var q in section)
                 {
                     var first = q.First();
-                    <MudPaper Outlined="true" Class="pa-3 mb-3">
-                        <div class="cfg-subhead cfg-first">
+                    // a workbook question that has its answer: shown in green with the answer, its details folded away
+                    // until asked for (Rab, 1 Dec 2026: "so it does not hog the screen space")
+                    // a proposed answer (from another workbook) is not answered until it is confirmed: shown amber, unfolded
+                    var proposed = p.Level == "Workbook" && first.ProposedFrom is not null;
+                    var answered = p.Level == "Workbook" && first.ChosenAnswerID is not null && !proposed;
+                    var folded = answered && !unfolded.Contains(first.Playbooks_QuestionsID ?? "");
+                    var measured = WorkbookAnswer.IsMeasured(q);
+                    <MudPaper Outlined="true" Class="@($"pa-3 mb-3{(answered ? " cfg-q-answered" : proposed ? " cfg-q-proposed" : "")}")">
+                        <div class="cfg-subhead cfg-first" style="align-items:flex-start">
                             @if (!first.QuestionIncluded) { <MudChip T="string" Size="Size.Small" Variant="Variant.Text">Excluded</MudChip> }
-                            <span>@first.QuestionNumber · @(first.QuestionTitle ?? first.Question ?? first.QuestionFormal)</span>
+                            @if (answered) { <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Small" Class="mr-1" Style="margin-top:2px" /> }
+                            <span class="@(answered ? "cfg-q-done" : null)">@first.QuestionNumber · @(first.QuestionTitle ?? first.Question ?? first.QuestionFormal)</span>
                             <MudSpacer />
-                            @if (first.QuestionChangedIn is { } v) { <span class="ace-muted" style="font-size:12px;font-weight:400">changed in @v</span> }
+                            @* top right: when it last changed in the playbook, and the department tasked with answering it *@
+                            <div class="d-flex flex-column align-end" style="gap:2px">
+                                @if (first.QuestionChangedIn is { } v) { <span class="ace-muted" style="font-size:12px;font-weight:400">changed in @v</span> }
+                                @if (first.ResponsibleGroup is { } dept)
+                                {
+                                    <MudTooltip Text="@($"Responsible for answering it{(first.AccountableGroup is null ? "" : $" · Accountable: {first.AccountableGroup}")}")">
+                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary" Icon="@Icons.Material.Outlined.Groups" Class="ma-0">@dept</MudChip>
+                                    </MudTooltip>
+                                }
+                            </div>
                         </div>
-                        @if (first.QuestionTitle is not null && first.Question is not null) { <MudText Typo="Typo.body1" Class="mb-1">@first.Question</MudText> }
+                        @if (first.QuestionTitle is not null && first.Question is not null) { <MudText Typo="Typo.body1" Class="@($"mb-1{(answered ? " cfg-q-done" : "")}")">@first.Question</MudText> }
+                        @* where the requirement comes from, and what it covers in other standards (linked playbooks, Playbooks_Maps) *@
+                        @if (first.LinkSource is not null || first.MapsTo is not null)
+                        {
+                            <div class="d-flex flex-wrap align-center gap-1 mb-1" style="font-size:12px">
+                                @if (first.LinkSource is not null)
+                                {
+                                    <MudTooltip Text="@($"Copied from {first.LinkSource} version {first.LinkVersion}: updates to it can be taken into a new version of this playbook")">
+                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Outlined.Link" Class="ma-0">
+                                            @first.LinkSource @(first.LinkKey?[(first.LinkKey.IndexOf(':') + 1)..])
+                                        </MudChip>
+                                    </MudTooltip>
+                                }
+                                @if (first.MapsTo is not null) { <span class="ace-muted">Also covers: @first.MapsTo</span> }
+                            </div>
+                        }
+                        @if (answered)
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Text" Class="px-0 mb-1" StartIcon="@(folded ? Icons.Material.Filled.ExpandMore : Icons.Material.Filled.ExpandLess)"
+                                       OnClick="@(() => ToggleFold(first.Playbooks_QuestionsID))">@(folded ? "Show the details" : "Hide the details")</MudButton>
+                        }
+                        @if (!folded)
+                        {
                         <div class="cfg-subhead-caption">@first.QuestionFormal</div>
                         @if (!string.IsNullOrEmpty(first.RequirementText))
                         {
@@ -70,12 +133,18 @@ else
                         {
                             <MudText Typo="Typo.caption" Class="d-block mb-2">Responsible: @first.ResponsibleGroup · Accountable: @first.AccountableGroup@(first.ConsultedGroup is null ? "" : $" · Consulted: {first.ConsultedGroup}")@(first.InformedGroup is null ? "" : $" · Informed: {first.InformedGroup}")</MudText>
                         }
-                        @if (p.Level == "Workbook")
+                        @* a measured question's bands (meets / close / outside the target) are for administrators only *@
+                        @if (p.Level == "Workbook" && (!measured || Session.IsOrgAdmin))
                         {
                             <details class="ace-details mb-1"><summary>Every answer and what it asks for</summary>@AnswersTable(q)</details>
+                        }
+                        }
+                        @if (p.Level == "Workbook")
+                        {
                             @if (first.QuestionIncluded)
                             {
-                                <WorkbookAnswer Rows="q" PlaybookId="@p.PlaybooksID" Started="@(p.StartedDate is not null)" Completed="@(p.CompletedDate is not null)" Changed="AnsweredAsync" />
+                                <WorkbookAnswer Rows="q" PlaybookId="@p.PlaybooksID" Started="@(p.StartedDate is not null)" Completed="@(p.CompletedDate is not null)"
+                                                Compact="folded" Changed="AnsweredAsync" />
                             }
                         }
                         else { @AnswersTable(q) }
@@ -239,6 +308,13 @@ else
     private List<PbSubmission> submissions = [];
     private List<PbUsage> usage = [];
     private int tab;
+    /// <summary>Answered questions whose details are shown (answered ones are folded by default).</summary>
+    private readonly HashSet<string> unfolded = [];
+    private void ToggleFold(string? questionId)
+    {
+        if (questionId is null) return;
+        if (!unfolded.Remove(questionId)) unfolded.Add(questionId);
+    }
     private List<BreadcrumbItem> crumbs = [];
     private bool CanEdit => Session.IsOrgAdmin && Session.CanEdit;
     /// <summary>Which instructions this page shows (Screen_Instructions).</summary>

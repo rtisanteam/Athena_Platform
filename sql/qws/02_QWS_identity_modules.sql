@@ -869,6 +869,9 @@ select      ProductName         =   (select top 1 kDescription from QWS.Keywords
             ActiveUser          =   nullif(concat(au.uFirstName, ' ', au.uLastName), ' '),
             ActiveUserID        =   cast(SESSION_CONTEXT(N'QWS.UserID') as nvarchar(60)),
             ActiveOrganisation  =   ao.oName,
+            ActiveOrganisationType = QWS.KWName(ao.oTypeID),     -- 3 Dec 2026: a Community's members get the shop view (Courses and forms)
+            OwnerOrganisation   =   ow.oName,                    -- 3 Dec 2026: the organisation at the top of the active one's tree (e.g. John Elford
+            OwnerLogoPath       =   ow.oLogoPath,                --   for his community): its logo sits at the foot of the sidebar
             ActiveRole          =   cast(SESSION_CONTEXT(N'QWS.Role') as varchar(50)),
             AccessLevel         =   cast(SESSION_CONTEXT(N'QWS.Level') as varchar(10)),
             SignedInUser        =   nullif(concat(ru.uFirstName, ' ', ru.uLastName), ' '),
@@ -882,6 +885,8 @@ left join   QWS.Organisations ao on ao.OrganisationsID = cast(SESSION_CONTEXT(N'
 left join   QWS.Users         au on au.UsersID         = cast(SESSION_CONTEXT(N'QWS.UsersID')     as nvarchar(20))
 left join   QWS.Users         ru on ru.UsersID         = cast(SESSION_CONTEXT(N'QWS.RealUsersID') as nvarchar(20))
 left join   QWS.Organisations ho on ho.OrganisationsID = cast(SESSION_CONTEXT(N'QWS.RealOrgID')   as nvarchar(20))
+outer apply (select top 1 r.oName, r.oLogoPath from QWS.Organisations r
+             where r.ParentOrganisationsID is null and exists (select 1 from QWS.Org_Descendants(r.OrganisationsID) d where d.OrganisationsID = ao.OrganisationsID)) ow
 GO
 
 ---------------------------------------------------------------------------------------------- Portal_Logins
