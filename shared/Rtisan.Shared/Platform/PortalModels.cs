@@ -50,3 +50,17 @@ public sealed class RecordNotesRow
     public string? Notes { get; set; }
     public string? Notes_History { get; set; }
 }
+
+/// <summary>The signed-in person and the view they see (Portal_Me): Simple (their actions) or Detailed (the whole portal),
+/// their own choice (Users.uViewMode) or by role (Rab, 4 Dec 2026).</summary>
+public sealed class PortalMe
+{
+    public string? UsersID { get; set; }
+    public string? FirstName { get; set; }
+    public string? FullName { get; set; }
+    public string? Role { get; set; }
+    public bool IsAdmin { get; set; }
+    public string ViewMode { get; set; } = "Detailed";
+    public bool ViewChosen { get; set; }
+    public bool IsSimple => ViewMode == "Simple";
+}

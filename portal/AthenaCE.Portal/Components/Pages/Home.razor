@@ -2,8 +2,16 @@
 @* The dashboard: the organisation's playbooks at a glance (the restructured engine: Portal_Playbooks). Answering,
    progress and the reports return with the workbook screens. *@
 @inherits AcePage
+@* The simple view (Rab, 4 Dec 2026): a person on it sees My actions here instead of the dashboard (Portal_Me). *@
 
 <PageTitle>Dashboard · Athena-CE</PageTitle>
+
+@if (me?.IsSimple == true)
+{
+    <MyActions Me="me" LogoPath="@logo" />
+}
+else
+{
 
 <PageHeading Title="Dashboard" Subtitle="@($"Welcome, {firstName}")" />
 
@@ -29,8 +37,18 @@ else
     <PlaybookTable Rows="@rows.Where(r => r.Level == "Workbook")" Mode="Workbook" CanEdit="@(Session.IsOrgAdmin && Session.CanEdit)" Changed="@(_ => TryAsync(ReadAsync))"
                    Empty="No workbooks yet. Open your Library and choose Actions, Create workbook." />
 }
+}
 
 @code {
+    private PortalMe? me;
+    private string? logo;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (me is not null) return;
+        try { me = await Db.FirstAsync<PortalMe>("select * from {S}.Portal_Me"); logo = (await Db.HeaderAsync())?.LogoPath; } catch (SessionExpiredException) { }
+    }
+
     private List<PbPlaybook> rows = [];
     private string? firstName;
 

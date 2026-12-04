@@ -1,0 +1,126 @@
+@* My actions: the simple view (Rab, 4 Dec 2026: "a 'user' who is not an admin ... see the simple, relevant and easy-to-
+   understand actionable items they need to address"). The questions the person's groups are Responsible or Accountable
+   for (as R or A) in the organisation's live workbooks, grouped by workbook, each in plain words with why it matters,
+   its status, their part and when it is due; Answer opens the same answering panel as the workbook page
+   (WorkbookAnswer), so rules, evidence and history work the same. Portal_My_Actions, Portal_Playbook_Content. *@
+@inherits AcePage
+@using Rtisan.Shared.Actions
+
+<PageHeading Title="@($"Welcome{(Me?.FirstName is null ? "" : $", {Me.FirstName}")}")" Subtitle="What your teams need from you. Answer each one here: your answers go straight into the workbook."
+             LogoPath="@LogoPath" LogoAlt="Organisation logo" />
+
+@if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else if (rows.Count == 0)
+{
+    <MudPaper Outlined="true" Class="pa-6 d-flex align-center gap-4 flex-wrap">
+        <MudIcon Icon="@Icons.Material.Outlined.TaskAlt" Color="Color.Success" Style="font-size:3rem" />
+        <div>
+            <div class="rt-shop-title">Nothing for you at the moment</div>
+            <div class="ace-muted">Questions appear here when a workbook gives one to a group you are Responsible or Accountable in. Your administrator sets the groups.</div>
+        </div>
+    </MudPaper>
+}
+else
+{
+    <MudGrid Spacing="3" Class="mb-3">
+        <MudItem xs="12" sm="4"><StatCard Label="To do" Value="@rows.Count(r => r.NeedsAction).ToString()" Icon="@Icons.Material.Outlined.PendingActions" /></MudItem>
+        <MudItem xs="12" sm="4"><StatCard Label="Late" Value="@rows.Count(r => r.Late).ToString()" Icon="@Icons.Material.Outlined.Alarm" /></MudItem>
+        <MudItem xs="12" sm="4"><StatCard Label="Done" Value="@rows.Count(r => !r.NeedsAction).ToString()" Icon="@Icons.Material.Outlined.TaskAlt" /></MudItem>
+    </MudGrid>
+
+    <div class="d-flex gap-2 flex-wrap mb-3">
+        @foreach (var (key, label) in new[] { ("todo", "To do"), ("done", "Done"), ("all", "All") })
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="@(show == key ? Variant.Filled : Variant.Outlined)" OnClick="@(() => show = key)">
+                @label (@(key == "todo" ? rows.Count(r => r.NeedsAction) : key == "done" ? rows.Count(r => !r.NeedsAction) : rows.Count))
+            </MudChip>
+        }
+    </div>
+
+    @if (!Shown.Any())
+    {
+        <MudAlert Severity="Severity.Success" Dense="true">@(show == "todo" ? "All done: nothing waiting for you." : "Nothing here yet.")</MudAlert>
+    }
+    @foreach (var wb in Shown.GroupBy(r => r.PlaybooksID))
+    {
+        var first = wb.First();
+        <SectionHeader Title="@first.Workbook" Caption="@($"{first.StandardName}{(first.WorkbookDue is { } d ? $" · due {d:d MMMM yyyy}" : "")}{(first.IsSample ? " · sample data" : "")}")">
+            <Actions><MudButton Size="Size.Small" Variant="Variant.Text" EndIcon="@Icons.Material.Outlined.OpenInNew" Href="@($"/playbook/{first.PlaybooksID}")">Open the workbook</MudButton></Actions>
+        </SectionHeader>
+        <div class="rt-actions mb-5">
+            @foreach (var r in wb.OrderBy(r => r.DisplayOrder))
+            {
+                <MudPaper Outlined="true" Class="@($"pa-4 rt-action {(r.Late ? "rt-action-late" : "")} {(!r.NeedsAction ? "rt-action-done" : "")}")">
+                    <div class="d-flex align-start gap-3 flex-wrap">
+                        <MudIcon Icon="@(r.NeedsAction ? Icons.Material.Outlined.RadioButtonUnchecked : Icons.Material.Filled.CheckCircle)" Color="@(r.NeedsAction ? Color.Default : Color.Success)" Class="mt-1" />
+                        <div style="flex:1; min-width:240px">
+                            <div class="rt-action-title">@r.QuestionNumber @r.Title</div>
+                            <div class="mb-1">@r.Ask</div>
+                            @if (!string.IsNullOrEmpty(r.WhyItMatters)) { <div class="ace-muted" style="font-size:13px"><strong>Why it matters:</strong> @r.WhyItMatters</div> }
+                            <div class="d-flex gap-2 flex-wrap mt-2 align-center">
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@StatusColor(r)">@r.Status</MudChip>
+                                <span class="ace-muted" style="font-size:12px">You are <strong>@r.MyPart.ToLowerInvariant()</strong> (@(r.MyPart == "Responsible" ? r.ResponsibleGroup : r.AccountableGroup))</span>
+                                @if (r.DueDate is { } due) { <span class="@(r.Late ? "rt-action-due-late" : "ace-muted")" style="font-size:12px">· @(r.Late ? "late: was due" : "due") @due.ToString("d MMM yyyy")</span> }
+                                @if (r.Answer is not null) { <span class="ace-muted" style="font-size:12px">· answered “@r.Answer”@(r.AnsweredBy is null ? "" : $" by {r.AnsweredBy}")</span> }
+                            </div>
+                        </div>
+                        <MudButton Variant="@(r.NeedsAction ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" Size="Size.Small"
+                                   StartIcon="@(open == r.Playbooks_QuestionsID ? Icons.Material.Outlined.ExpandLess : Icons.Material.Outlined.EditNote)"
+                                   OnClick="@(() => OpenAsync(r))">@(open == r.Playbooks_QuestionsID ? "Close" : r.NeedsAction ? "Answer" : "Change")</MudButton>
+                    </div>
+                    @if (open == r.Playbooks_QuestionsID && content.Count > 0)
+                    {
+                        <div class="mt-3">
+                            @if (!string.IsNullOrEmpty(r.Guidance)) { <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">@r.Guidance</MudAlert> }
+                            <WorkbookAnswer Rows="content" PlaybookId="@r.PlaybooksID" Started="true" Completed="false" Compact="true" Changed="ChangedAsync" />
+                        </div>
+                    }
+                </MudPaper>
+            }
+        </div>
+    }
+}
+
+@code {
+    /// <summary>The signed-in person (for the welcome).</summary>
+    [Parameter] public PortalMe? Me { get; set; }
+    /// <summary>The organisation's logo, shown before the welcome.</summary>
+    [Parameter] public string? LogoPath { get; set; }
+
+    private List<MyActionRow> rows = [];
+    private List<PbContent> content = [];
+    private string show = "todo";
+    private string? open;
+
+    private IEnumerable<MyActionRow> Shown => rows.Where(r => show == "all" || (show == "todo" ? r.NeedsAction : !r.NeedsAction))
+                                                  .OrderByDescending(r => r.Late).ThenBy(r => r.DueDate ?? DateTime.MaxValue).ThenBy(r => r.Workbook).ThenBy(r => r.DisplayOrder);
+
+    protected override Task OnInitializedAsync() => LoadAsync(ReadAsync);
+
+    private async Task ReadAsync() =>
+        rows = await Db.QueryAsync<MyActionRow>("select * from {S}.Portal_My_Actions order by Workbook, DisplayOrder");
+
+    private async Task OpenAsync(MyActionRow r)
+    {
+        if (open == r.Playbooks_QuestionsID) { open = null; return; }
+        await TryAsync(async () =>
+        {
+            content = await Db.QueryAsync<PbContent>("select * from {S}.Portal_Playbook_Content where Playbooks_QuestionsID = @Q order by AnswerOrder, DataOrder",
+                                                     new { Q = r.Playbooks_QuestionsID });
+            open = r.Playbooks_QuestionsID;
+        });
+    }
+
+    private async Task ChangedAsync()
+    {
+        var keep = open;
+        await TryAsync(ReadAsync);
+        if (keep is not null && rows.FirstOrDefault(x => x.Playbooks_QuestionsID == keep) is { } again)
+            content = await Db.QueryAsync<PbContent>("select * from {S}.Portal_Playbook_Content where Playbooks_QuestionsID = @Q order by AnswerOrder, DataOrder", new { Q = keep });
+    }
+
+    private static Color StatusColor(MyActionRow r) => r.Status switch
+    {
+        "Done" => Color.Success, "Partly in place" => Color.Warning, "Not in place" => Color.Error, "To confirm" => Color.Info, "Not applicable" => Color.Default, _ => Color.Dark
+    };
+}
