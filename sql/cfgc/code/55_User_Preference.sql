@@ -2,14 +2,14 @@
 CREATE OR ALTER PROCEDURE {[SchemaName]}.User_Preference (
         @inCmd          varchar(10),                -- SET
         @inKey          varchar(40),                -- ViewMode
-        @inValue        nvarchar(200) = null,       -- ViewMode: Simple | Detailed (none = by role again)
+        @inValue        nvarchar(200) = null,       -- ViewMode: Simple | Detailed (none = Simple)
         @inUsersID      nvarchar(20)  = null,       -- outside the portal only (a script): whose
         @inBy           varchar(60)   = 'System'
 )
 as
 --[Purpose : Rab, 4 Dec 2026: people who are not administrators get a simple view of the actions they need to take, and
---[          everyone can choose for themselves (ViewMode Simple | Detailed; by role until they choose: administrators
---[          Detailed, everyone else Simple). Kept on the user record (Users.uViewMode: Rab, "save their preference in one
+--[          everyone can choose for themselves (ViewMode Simple | Detailed; everyone starts Simple, administrators too:
+--[          Rab, 4 Dec 2026). Kept on the user record (Users.uViewMode: Rab, "save their preference in one
 --[          place"). Only the person's own settings; never while viewing as someone else.
 --[1.0              04/12/26    Rab / Claude    Initial release
 set nocount on
@@ -28,6 +28,6 @@ if @SecError is not null BEGIN raiserror('%s', 16, 1, @SecError); return 1; END
 if {[SchemaName]}.Session_IsPortal() = 1 and isnull(cast(SESSION_CONTEXT(N'{[SchemaName]}.Persona') as int), 0) = 1
 BEGIN raiserror('You are viewing as another person: their settings are theirs to change.', 16, 1); return 1; END
 if @inKey = 'ViewMode'
-    update {[SchemaName]}.Users set uViewMode = @inValue, Modified = getdate(), ModifiedBy = left(@inBy, 20) where UsersID = @Me
+    update {[SchemaName]}.Users set uViewMode = isnull(@inValue, 'Simple'), Modified = getdate(), ModifiedBy = left(@inBy, 20) where UsersID = @Me
 select PrefKey = @inKey, PrefValue = @inValue
 return 0
