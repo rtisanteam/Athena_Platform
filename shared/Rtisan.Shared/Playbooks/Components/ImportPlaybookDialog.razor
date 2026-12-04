@@ -1,0 +1,106 @@
+@* A new Library playbook from the Excel playbook template (Rab, 4 Dec 2026): download the template or an example, fill
+   it in, choose it here; it is checked (Playbook_Import CHECK) and every problem shown with its sheet and row; once
+   there are none it is imported as a Draft (IMPORT). Returns the new playbook's ID. *@
+@inject AceDb Db
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent><MudText Typo="Typo.h6">Import a playbook from Excel</MudText></TitleContent>
+    <DialogContent>
+        <MudText Class="mb-2">Write the playbook in Excel (questions, answers and scores; data points, dimensions and checks if you need them), then choose the file here. It is checked first, and arrives in your Library as a Draft.</MudText>
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Download" Href="_content/Rtisan.Shared/templates/playbook-template.xlsx" Target="_blank">The template</MudButton>
+            <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.Download" Href="_content/Rtisan.Shared/templates/playbook-template-minimum.xlsx" Target="_blank">Minimum example</MudButton>
+            <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.Download" Href="_content/Rtisan.Shared/templates/playbook-template-maximum.xlsx" Target="_blank">Maximum example</MudButton>
+        </div>
+
+        <MudFileUpload T="IBrowserFile" FilesChanged="PickedAsync" Accept=".xlsx">
+            <CustomContent Context="upload">
+                <MudButton Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.UploadFile" Disabled="busy"
+                           OnClick="@(() => upload.OpenFilePickerAsync())">@(fileName is null ? "Choose the Excel file" : "Choose another file")</MudButton>
+            </CustomContent>
+            <SelectedTemplate Context="chosen"></SelectedTemplate>
+        </MudFileUpload>
+
+        @if (busy) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mt-3" /> }
+        @if (lines is not null)
+        {
+            <MudText Typo="Typo.subtitle2" Class="mt-4">@fileName</MudText>
+            @if (Errors == 0)
+            {
+                <MudAlert Severity="Severity.Success" Dense="true" Class="my-2">Ready to import@(Warnings > 0 ? $", with {Warnings} warning(s) to look at" : "").</MudAlert>
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Error" Dense="true" Class="my-2">@Errors problem(s) to put right in the file first. Nothing has been imported.</MudAlert>
+            }
+            <div style="max-height: 340px; overflow: auto;">
+                <MudSimpleTable Dense="true" Hover="true" FixedHeader="true">
+                    <thead><tr><th style="width: 90px;"></th><th style="width: 110px;">Sheet</th><th style="width: 60px;">Row</th><th>What</th></tr></thead>
+                    <tbody>
+                        @foreach (var l in lines)
+                        {
+                            <tr>
+                                <td><MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@ChipColour(l.Severity)">@(l.Severity == "Info" ? "Makes" : l.Severity)</MudChip></td>
+                                <td>@l.Sheet</td>
+                                <td>@l.RowNo</td>
+                                <td>@l.Problem</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </div>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()" Disabled="busy">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(busy || json is null || Errors > 0)" OnClick="ImportAsync">@(busy ? "Working…" : "Import into my Library")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    private const long MaxBytes = 10 * 1024 * 1024;
+    private string? fileName, json;
+    private List<PbImportLine>? lines;
+    private bool busy;
+
+    private int Errors => lines?.Count(l => l.Severity == "Error") ?? 0;
+    private int Warnings => lines?.Count(l => l.Severity == "Warning") ?? 0;
+
+    private static Color ChipColour(string? s) => s switch { "Error" => Color.Error, "Warning" => Color.Warning, _ => Color.Info };
+
+    private sealed class Created { public string? PlaybooksID { get; set; } }
+
+    private async Task PickedAsync(IBrowserFile? file)
+    {
+        if (file is null) return;
+        if (!file.Name.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase)) { Snackbar.Add("Choose the Excel template (.xlsx).", Severity.Warning); return; }
+        if (file.Size > MaxBytes) { Snackbar.Add("The file is larger than 10 MB: is it the playbook template?", Severity.Warning); return; }
+        busy = true; json = null; lines = null; fileName = file.Name;
+        try
+        {
+            using var ms = new MemoryStream();
+            await using (var s = file.OpenReadStream(MaxBytes)) await s.CopyToAsync(ms);
+            ms.Position = 0;
+            json = PlaybookTemplate.ToJson(ms);
+            lines = await Db.ProcAsync<PbImportLine>("Playbook_Import", new { inCmd = "CHECK", inJson = json });
+        }
+        catch (AceUserException e) { json = null; Snackbar.Add(e.Message, Severity.Warning); }
+        finally { busy = false; }
+    }
+
+    private async Task ImportAsync()
+    {
+        if (json is null) return;
+        busy = true;
+        try
+        {
+            var r = await Db.ProcAsync<Created>("Playbook_Import", new { inCmd = "IMPORT", inJson = json });
+            Snackbar.Add("Imported into your Library as a Draft.", Severity.Success);
+            Dialog.Close(DialogResult.Ok(r.FirstOrDefault()?.PlaybooksID));
+        }
+        catch (AceUserException e) { Snackbar.Add(e.Message, Severity.Warning); }
+        finally { busy = false; }
+    }
+}

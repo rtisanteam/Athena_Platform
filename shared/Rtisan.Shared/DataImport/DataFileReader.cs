@@ -204,7 +204,7 @@ public static partial class DataFileReader
         return records;
     }
 
-    private static string CellText(object? v, string? format) => v switch
+    internal static string CellText(object? v, string? format) => v switch
     {
         null => "",
         DateTime d when d.TimeOfDay == TimeSpan.Zero => d.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
