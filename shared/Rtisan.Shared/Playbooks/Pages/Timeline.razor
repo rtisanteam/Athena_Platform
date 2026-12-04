@@ -135,12 +135,13 @@ else
         var t = team.ToLowerInvariant();
         if (t.Contains("project board")) return "#00b050";
         if (t.Contains("pmo") || t.Contains("business partner")) return "#00b0f0";
-        if (t.Contains("product manager") || t.Contains("product owner")) return "#ffc000";
+        if (t.Contains("product")) return "#ffc000";
         if (t.Contains("development")) return "#418ab3";
         if (t.Contains("uat") || t.Contains("testing")) return "#c00000";
         if (t.Contains("cab") || t.Contains("release")) return "#7030a0";
         if (t.Contains("sales") || t.Contains("marketing")) return "#f4b183";
-        if (t.Contains("any")) return "#a5a5a5";
+        if (t.Contains("any") || t.Contains("business owner")) return "#a5a5a5";
+        if (t.Contains("sponsor")) return "#2e7d32";
         string[] palette = ["#1F8A8A", "#5B6BBF", "#C9822B", "#8E5BA6", "#3F8F4F", "#B5485D"];
         return palette[team.Sum(c => c) % palette.Length];
     }

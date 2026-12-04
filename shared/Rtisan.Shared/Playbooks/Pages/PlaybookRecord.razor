@@ -1,11 +1,11 @@
-﻿@page "/playbook/{Id}"
+@page "/playbook/{Id}"
 @* One playbook, wherever it is (Store, Library or Workbook): what it is, its actions, its questions with their answers
    and what each answer asks for, the rules of its uploads (as people read them: field names, not keys), and for a Store
    entry its submissions and who uses it. Read-only for now: editing comes with the rule editor. *@
 @inherits AcePage
 @inject IDialogService DialogService
 
-<PageTitle>@(p?.DisplayName ?? "Playbook") Â· @Product.Name</PageTitle>
+<PageTitle>@(p?.DisplayName ?? "Playbook") · @Product.Name</PageTitle>
 
 @if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
 else if (p is null)
@@ -15,7 +15,7 @@ else if (p is null)
 else
 {
     <PageHeading Title="@p.DisplayName" Crumbs="crumbs"
-                 Subtitle="@($"{LevelText} Â· version {p.Version}{(p.PlaybookType is null ? "" : $" Â· {p.TypeText}")}{(p.Publisher is null ? "" : $" Â· published by {p.Publisher}")}")">
+                 Subtitle="@($"{LevelText} · version {p.Version}{(p.PlaybookType is null ? "" : $" · {p.TypeText}")}{(p.Publisher is null ? "" : $" · published by {p.Publisher}")}")">
         <Actions>
             @if (p.Level == "Library" && p.IsPerPerson && p.IsMine)
             {
@@ -92,14 +92,14 @@ else
                         <div class="cfg-subhead cfg-first" style="align-items:flex-start">
                             @if (!first.QuestionIncluded) { <MudChip T="string" Size="Size.Small" Variant="Variant.Text">Excluded</MudChip> }
                             @if (answered) { <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Small" Class="mr-1" Style="margin-top:2px" /> }
-                            <span class="@(answered ? "cfg-q-done" : null)">@first.QuestionNumber Â· @(first.QuestionTitle ?? first.Question ?? first.QuestionFormal)</span>
+                            <span class="@(answered ? "cfg-q-done" : null)">@first.QuestionNumber · @(first.QuestionTitle ?? first.Question ?? first.QuestionFormal)</span>
                             <MudSpacer />
                             @* top right: when it last changed in the playbook, and the department tasked with answering it *@
                             <div class="d-flex flex-column align-end" style="gap:2px">
                                 @if (first.QuestionChangedIn is { } v) { <span class="ace-muted" style="font-size:12px;font-weight:400">changed in @v</span> }
                                 @if (first.ResponsibleGroup is { } dept)
                                 {
-                                    <MudTooltip Text="@($"Responsible for answering it{(first.AccountableGroup is null ? "" : $" Â· Accountable: {first.AccountableGroup}")}")">
+                                    <MudTooltip Text="@($"Responsible for answering it{(first.AccountableGroup is null ? "" : $" · Accountable: {first.AccountableGroup}")}")">
                                         <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary" Icon="@Icons.Material.Outlined.Groups" Class="ma-0">@dept</MudChip>
                                     </MudTooltip>
                                 }
@@ -140,7 +140,7 @@ else
                         @if (!string.IsNullOrEmpty(first.Guidance)) { <MudText Typo="Typo.body2" Class="ace-muted mb-2">@first.Guidance</MudText> }
                         @if (first.ResponsibleGroup is not null || first.AccountableGroup is not null)
                         {
-                            <MudText Typo="Typo.caption" Class="d-block mb-2">Responsible: @first.ResponsibleGroup Â· Accountable: @first.AccountableGroup@(first.ConsultedGroup is null ? "" : $" Â· Consulted: {first.ConsultedGroup}")@(first.InformedGroup is null ? "" : $" Â· Informed: {first.InformedGroup}")</MudText>
+                            <MudText Typo="Typo.caption" Class="d-block mb-2">Responsible: @first.ResponsibleGroup · Accountable: @first.AccountableGroup@(first.ConsultedGroup is null ? "" : $" · Consulted: {first.ConsultedGroup}")@(first.InformedGroup is null ? "" : $" · Informed: {first.InformedGroup}")</MudText>
                         }
                         @* a measured question's bands (meets / close / outside the target) are for administrators only *@
                         @if (p.Level == "Workbook" && (!measured || Session.IsOrgAdmin))
@@ -220,7 +220,7 @@ else
                                         @if (kind is "Check" or "Duplicate")
                                         {
                                             <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@(r.Action == "Reject" ? Color.Error : Color.Warning)">@r.Action</MudChip>
-                                            <div class="ace-muted" style="font-size:11px">@(r.MaxRiskValue is { } rv ? $"risk up to {rv}" : $"score {r.Score:0.##}") Â· @r.RiskLevel</div>
+                                            <div class="ace-muted" style="font-size:11px">@(r.MaxRiskValue is { } rv ? $"risk up to {rv}" : $"score {r.Score:0.##}") · @r.RiskLevel</div>
                                         }
                                         else if (kind == "Field")
                                         {
@@ -266,8 +266,8 @@ else
                             {
                                 <tr>
                                     <td><StateChip State="@s.Decision" /></td><td>@s.Version</td>
-                                    <td>@s.SubmittedDate?.ToString("d MMM yyyy HH:mm") Â· @s.SubmittedBy</td>
-                                    <td>@(s.ReviewedDate is { } rv ? $"{rv:d MMM yyyy HH:mm} Â· {s.ReviewedBy}" : "")</td>
+                                    <td>@s.SubmittedDate?.ToString("d MMM yyyy HH:mm") · @s.SubmittedBy</td>
+                                    <td>@(s.ReviewedDate is { } rv ? $"{rv:d MMM yyyy HH:mm} · {s.ReviewedBy}" : "")</td>
                                     <td>@s.ReviewReason</td>
                                 </tr>
                             }
@@ -366,14 +366,14 @@ else
                                         <tr>
                                             <td><strong>@ans.AnswerFormal</strong></td>
                                             <td>@ans.Answer@if (!string.IsNullOrEmpty(ans.AnswerDescription)) { <div class="ace-muted" style="font-size:12px">@ans.AnswerDescription</div> }</td>
-                                            <td class="text-right">@(ans.AnswerScore?.ToString("0.##") ?? "â€”")</td>
+                                            <td class="text-right">@(ans.AnswerScore?.ToString("0.##") ?? "—")</td>
                                             <td>
                                                 @foreach (var d in a.Where(x => x.Playbooks_AnswerDataID is not null).OrderBy(x => x.DataOrder))
                                                 {
                                                     <div>
                                                         <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@d.ResponseType</MudChip>
                                                         @d.Prompt@(d.IsRequired == true ? " (required)" : "")
-                                                        @if (!string.IsNullOrEmpty(d.Options)) { <div class="ace-muted" style="font-size:11px;margin-left:4px">@string.Join(" Â· ", d.Options.Split('|'))</div> }
+                                                        @if (!string.IsNullOrEmpty(d.Options)) { <div class="ace-muted" style="font-size:11px;margin-left:4px">@string.Join(" · ", d.Options.Split('|'))</div> }
                                                         @if (d.Rules > 0)
                                                         {
                                                             <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => tab = 1)">@d.Rules rules</MudButton>

@@ -15,6 +15,9 @@
     priority, sprints, budget, change requests, warranty end, and base value against value achieved.
 
     $(OrgCode): the organisation whose Library gets it (NuadaAlliance: ACENUAD). Skipped if it is there already.
+    Run with UTF-8 input (it holds £):  sqlcmd ... -f 65001 -v OrgCode=ACENUAD -i 69_ACE_chas_delivery.sql
+    (4 Dec 2026: run without -f 65001 the £ became Â£ in 15 prompts; corrected in the database.) The owners of each step
+    are set by sql/75 (the groups a person can be in).
 */
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
