@@ -1,0 +1,140 @@
+@* A playbook or workbook as spreadsheet-style grids (Rab, 4 Dec 2026: "where has the grid view gone? Some admins need to be
+   given the opportunity to move from their Excel world to Athena"): the questions (one row each: section, number, the
+   question, its owners and, in a workbook, the answer given, score, risk and who answered) and the answer options (one
+   row each: score, risk and what it asks for next). Sortable, filterable, resizable; each downloads for Excel. Read only
+   for now: designing a playbook in the grid comes next (Rab: "I do like design/amend playbook in a grid"). *@
+@using System.Text
+
+<div class="d-flex gap-2 align-center flex-wrap mb-3">
+    <MudToggleGroup T="string" @bind-Value="view" Size="Size.Small" Color="Color.Primary">
+        <MudToggleItem Value="@("questions")" Text="@($"Questions ({Questions.Count})")" />
+        <MudToggleItem Value="@("options")" Text="@($"Answer options ({Options.Count})")" />
+    </MudToggleGroup>
+    <MudSelect T="string" @bind-Value="section" Label="Section" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined" Clearable="true" Style="max-width:320px">
+        @foreach (var s in Questions.Select(q => q.Section).Distinct()) { <MudSelectItem Value="@s">@s</MudSelectItem> }
+    </MudSelect>
+    <MudSpacer />
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.Download" Href="@CsvHref()"
+               download="@($"{Name} - {(view == "options" ? "answer options" : "questions")}.csv")">Download for Excel</MudButton>
+</div>
+
+@if (view == "options")
+{
+    <MudDataGrid T="OptionRow" Items="@Options.Where(o => section is null || o.Section == section)" Dense="true" Hover="true" Striped="true" Filterable="true"
+                 FilterMode="DataGridFilterMode.ColumnFilterRow" SortMode="SortMode.Multiple" ColumnResizeMode="ResizeMode.Column" FixedHeader="true" Height="70vh"
+                 HorizontalScrollbar="true" Class="rt-grid">
+        <Columns>
+            <PropertyColumn Property="x => x.Number" Title="No." />
+            <PropertyColumn Property="x => x.Title" Title="Question" />
+            <PropertyColumn Property="x => x.Order" Title="Order" />
+            <PropertyColumn Property="x => x.Answer" Title="Answer" />
+            <PropertyColumn Property="x => x.Plain" Title="In plain words" />
+            <PropertyColumn Property="x => x.Score" Title="Score" Format="0.##" />
+            <PropertyColumn Property="x => x.Risk" Title="Risk" />
+            <PropertyColumn Property="x => x.AsksFor" Title="Asks for" />
+            @if (IsWorkbook) { <PropertyColumn Property="x => x.ChosenText" Title="Chosen" /> }
+            <PropertyColumn Property="x => x.Section" Title="Section" />
+        </Columns>
+    </MudDataGrid>
+}
+else
+{
+    <MudDataGrid T="QuestionRow" Items="@Questions.Where(q => section is null || q.Section == section)" Dense="true" Hover="true" Striped="true" Filterable="true"
+                 FilterMode="DataGridFilterMode.ColumnFilterRow" SortMode="SortMode.Multiple" ColumnResizeMode="ResizeMode.Column" FixedHeader="true" Height="70vh"
+                 HorizontalScrollbar="true" Class="rt-grid">
+        <Columns>
+            <PropertyColumn Property="x => x.Section" Title="Section" />
+            <PropertyColumn Property="x => x.Number" Title="No." />
+            <PropertyColumn Property="x => x.Title" Title="Title" />
+            <PropertyColumn Property="x => x.Question" Title="Question" />
+            @if (IsWorkbook)
+            {
+                <PropertyColumn Property="x => x.Status" Title="Status" />
+                <PropertyColumn Property="x => x.Answer" Title="Answer" />
+                <PropertyColumn Property="x => x.Score" Title="Score" Format="0.##" />
+                <PropertyColumn Property="x => x.Risk" Title="Risk" />
+                <PropertyColumn Property="x => x.AnsweredBy" Title="Answered by" />
+                <PropertyColumn Property="x => x.AnsweredDate" Title="Answered" Format="d MMM yyyy" />
+            }
+            <PropertyColumn Property="x => x.Responsible" Title="Responsible" />
+            <PropertyColumn Property="x => x.Accountable" Title="Accountable" />
+            <PropertyColumn Property="x => x.Consulted" Title="Consulted" />
+            <PropertyColumn Property="x => x.Informed" Title="Informed" />
+            <PropertyColumn Property="x => x.Basis" Title="Basis" />
+            <PropertyColumn Property="x => x.OptionsCount" Title="Options" />
+            <PropertyColumn Property="x => x.MapsTo" Title="Maps to" />
+            <PropertyColumn Property="x => x.ChangedIn" Title="Changed in" />
+        </Columns>
+    </MudDataGrid>
+}
+
+@code {
+    /// <summary>The playbook's content (Portal_Playbook_Content), by question.</summary>
+    [Parameter, EditorRequired] public List<IGrouping<string, PbContent>> Content { get; set; } = [];
+    [Parameter] public bool IsWorkbook { get; set; }
+    /// <summary>For the downloaded file's name.</summary>
+    [Parameter] public string Name { get; set; } = "Playbook";
+
+    private string view = "questions";
+    private string? section;
+
+    public sealed record QuestionRow(string Section, string? Number, string? Title, string? Question, string? Status, string? Answer, decimal? Score, string? Risk,
+                                     string? AnsweredBy, DateTime? AnsweredDate, string? Responsible, string? Accountable, string? Consulted, string? Informed,
+                                     string? Basis, int OptionsCount, string? MapsTo, string? ChangedIn);
+    public sealed record OptionRow(string Section, string? Number, string? Title, int? Order, string? Answer, string? Plain, decimal? Score, string? Risk,
+                                   string? AsksFor, bool Chosen)
+    {
+        public string ChosenText => Chosen ? "chosen" : "";
+    }
+
+    private List<QuestionRow> Questions => Content.Where(g => g.First().QuestionIncluded).Select(g =>
+    {
+        var q = g.First();
+        var chosen = g.FirstOrDefault(r => r.Playbooks_AnswersID == q.ChosenAnswerID);
+        return new QuestionRow(q.SectionName ?? "", q.QuestionNumber, q.QuestionTitle, q.Question ?? q.QuestionFormal,
+            q.ResponseStatus, chosen?.AnswerFormal, q.QuestionScore, chosen?.AnswerRisk, q.QuestionAnsweredBy, q.QuestionAnsweredDate,
+            q.ResponsibleGroup, q.AccountableGroup, q.ConsultedGroup, q.InformedGroup, q.RequirementBasis,
+            g.Where(r => r.Playbooks_AnswersID is not null).Select(r => r.Playbooks_AnswersID).Distinct().Count(), q.MapsTo, q.QuestionChangedIn);
+    }).ToList();
+
+    private List<OptionRow> Options => Content.Where(g => g.First().QuestionIncluded).SelectMany(g => g.Where(r => r.Playbooks_AnswersID is not null)
+        .GroupBy(r => r.Playbooks_AnswersID).Select(a =>
+        {
+            var r = a.First();
+            var asks = string.Join("; ", a.Where(x => x.Prompt is not null).OrderBy(x => x.DataOrder).Select(x => $"{x.Prompt} ({x.ResponseType}{(x.IsRequired == true ? ", required" : "")})"));
+            return new OptionRow(r.SectionName ?? "", r.QuestionNumber, r.QuestionTitle, r.AnswerOrder, r.AnswerFormal, r.Answer, r.AnswerScore, r.AnswerRisk,
+                                 asks, r.Playbooks_AnswersID == r.ChosenAnswerID);
+        })).ToList();
+
+    /// <summary>The grid as CSV for Excel (UTF-8 with its marker, so £ and accents open correctly).</summary>
+    private string CsvHref()
+    {
+        var sb = new StringBuilder("﻿");
+        static string C(object? v) => v switch
+        {
+            null => "",
+            DateTime d => d.ToString("yyyy-MM-dd"),
+            decimal m => m.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+            _ => "\"" + v.ToString()!.Replace("\"", "\"\"") + "\""
+        };
+        if (view == "options")
+        {
+            sb.AppendLine("Section,No.,Question,Order,Answer,In plain words,Score,Risk,Asks for" + (IsWorkbook ? ",Chosen" : ""));
+            foreach (var o in Options.Where(o => section is null || o.Section == section))
+                sb.AppendLine(string.Join(",", new object?[] { o.Section, o.Number, o.Title, o.Order, o.Answer, o.Plain, o.Score, o.Risk, o.AsksFor }.Select(C))
+                              + (IsWorkbook ? "," + C(o.ChosenText) : ""));
+        }
+        else
+        {
+            sb.AppendLine("Section,No.,Title,Question" + (IsWorkbook ? ",Status,Answer,Score,Risk,Answered by,Answered" : "") + ",Responsible,Accountable,Consulted,Informed,Basis,Options,Maps to,Changed in");
+            foreach (var q in Questions.Where(q => section is null || q.Section == section))
+            {
+                var cells = new List<object?> { q.Section, q.Number, q.Title, q.Question };
+                if (IsWorkbook) cells.AddRange([q.Status, q.Answer, q.Score, q.Risk, q.AnsweredBy, q.AnsweredDate]);
+                cells.AddRange([q.Responsible, q.Accountable, q.Consulted, q.Informed, q.Basis, q.OptionsCount, q.MapsTo, q.ChangedIn]);
+                sb.AppendLine(string.Join(",", cells.Select(C)));
+            }
+        }
+        return "data:text/csv;charset=utf-8," + Uri.EscapeDataString(sb.ToString());
+    }
+}

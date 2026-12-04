@@ -273,3 +273,7 @@ tr.cfg-selected td:first-child { box-shadow: inset 3px 0 0 var(--mud-palette-pri
 .rt-action-late { border-left: 4px solid var(--mud-palette-error) !important; }
 .rt-action-done { opacity: .85; }
 .rt-action-due-late { color: var(--mud-palette-error); font-weight: 600; }
+
+/* ---------------------------------------------------------------- the grid view (4 Dec 2026) */
+.rt-grid .mud-table-cell { font-size: 13px; vertical-align: top; }
+.rt-grid .mud-table-head .mud-table-cell { font-weight: 600; white-space: nowrap; }
