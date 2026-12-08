@@ -1,0 +1,17 @@
+@* The frame of an organisation's public pages (welcome, register, code, sign in): plain server-rendered HTML, so the
+   pages work without a live connection and can set the session cookie. The organisation's own logo and name lead;
+   the product and the version running are named small at the foot (as on the sign-in page). *@
+@inherits LayoutComponentBase
+@inject IOptions<PortalProduct> Product
+
+<div class="pub-shell">
+    @Body
+    <div class="pub-foot">Powered by @Product.Value.Name @Version</div>
+</div>
+
+@code {
+    /// <summary>The portal's version (y.mm.dd.xxx), from the running program, not this shared library.</summary>
+    private static readonly string Version =
+        System.Reflection.Assembly.GetEntryAssembly()?.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "";
+}

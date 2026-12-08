@@ -68,9 +68,14 @@ else
                 <div class="ace-drawer-body">
                     <NavMenu Role="@header.ActiveRole" AccessLevel="@header.AccessLevel" OrgType="@header.ActiveOrganisationType" />
                     @* the product brand, then the version, at the foot of the sidebar (level with the signed-in details in the footer) *@
-                    @* the owning organisation's logo (the top of the active organisation's tree, e.g. John Elford for his community), else QwikWins (Rab, 3 Dec 2026) *@
+                    @* the person's own organisation's logo (Rab, 5 Dec 2026: e.g. the JE-Recovery Learning System for its members),
+                       else the owning organisation's (the top of its tree, e.g. John Elford; Rab, 3 Dec 2026), else QwikWins *@
                     <div class="ace-drawer-brand">
-                        @if (!string.IsNullOrEmpty(header.OwnerLogoPath) && header.OwnerLogoPath != "/images/qwikwins-logo.webp")
+                        @if (!string.IsNullOrEmpty(header.LogoPath) && header.LogoPath != DefaultLogo)
+                        {
+                            <img src="@header.LogoPath" alt="@header.ActiveOrganisation" class="ace-drawer-owner" />
+                        }
+                        else if (!string.IsNullOrEmpty(header.OwnerLogoPath) && header.OwnerLogoPath != DefaultLogo)
                         {
                             <img src="@header.OwnerLogoPath" alt="@header.OwnerOrganisation" class="ace-drawer-owner" />
                         }
@@ -102,6 +107,8 @@ else
 }
 
 @code {
+    /// <summary>The QwikWins logo (Keywords Branding / DefaultLogo): an organisation showing it has no logo of its own.</summary>
+    private const string DefaultLogo = "/images/qwikwins-logo.webp";
     private PortalHeader? header;
     private bool drawerOpen = true;
     private int refreshKey;

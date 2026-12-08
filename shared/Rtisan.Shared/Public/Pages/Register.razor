@@ -1,0 +1,88 @@
+@page "/welcome/{Code}/register"
+@* Registering on a public page (docs/public-offer-design.md, section 3): name, email and consent. The visitor becomes a
+   member of the organisation the page's people join, with no password yet, and goes on to the code that proves the
+   email (Verify), then chooses a password. *@
+@layout PublicLayout
+@attribute [ExcludeFromInteractiveRouting]
+@using System.ComponentModel.DataAnnotations
+@inject PublicService Public
+@inject NavigationManager Nav
+
+<PageTitle>Register · @(pg?.Title ?? "")</PageTitle>
+
+<div class="pub-card pub-narrow">
+    <PublicBrand Page="pg" />
+    @if (pg is null)
+    {
+        <h1 class="pub-title">This page is not available</h1>
+    }
+    else if (!pg.RegisterOn)
+    {
+        <h1 class="pub-title">Registration is closed</h1>
+        <p class="pub-muted">Please <a href="@($"/welcome/{Code}")">contact us</a> instead.</p>
+    }
+    else
+    {
+        <h1 class="pub-title">Register</h1>
+        <p class="pub-muted">Register to hear about new content as it arrives, and to take what is offered. It takes a minute: we will show you a code to confirm it is you, then you choose a password.</p>
+        @if (message is not null)
+        {
+            <div class="pub-error" role="alert">@message
+                @if (message.Contains("sign in")) { <text> </text><a href="@($"/welcome/{Code}/signin")">Sign in</a> }
+            </div>
+        }
+        <EditForm Model="Input" FormName="register" OnValidSubmit="RegisterAsync" method="post" class="pub-form">
+            <DataAnnotationsValidator />
+            <label><span>First name</span><InputText @bind-Value="Input!.First" autocomplete="given-name" maxlength="30" /><ValidationMessage For="() => Input!.First" /></label>
+            <label><span>Last name</span><InputText @bind-Value="Input!.Last" autocomplete="family-name" maxlength="30" /><ValidationMessage For="() => Input!.Last" /></label>
+            <label><span>Email address</span><InputText @bind-Value="Input!.Email" type="email" autocomplete="email" maxlength="60" /><ValidationMessage For="() => Input!.Email" /></label>
+            @* a field people never see: anything typed in it is a robot's *@
+            <label class="pub-hp" aria-hidden="true"><span>Company website</span><InputText @bind-Value="Input!.Website" tabindex="-1" autocomplete="off" /></label>
+            <label class="pub-check">
+                <InputCheckbox @bind-Value="Input!.Consent" />
+                <span>I agree that @pg.JoinOrganisation keeps my details and answers, and may contact me about its courses.</span>
+            </label>
+            <ValidationMessage For="() => Input!.Consent" />
+            <button type="submit" class="pub-button">Register</button>
+        </EditForm>
+        <div class="pub-links"><a href="@($"/welcome/{Code}")">Back</a><a href="@($"/welcome/{Code}/signin")">I have registered: sign in</a></div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+    [SupplyParameterFromForm(FormName = "register")] private RegisterModel? Input { get; set; }
+
+    private PublicPage? pg;
+    private string? message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        try { pg = await Public.PageAsync(Code); } catch (AceUserException) { pg = null; }
+    }
+
+    private async Task RegisterAsync()
+    {
+        if (Input is null || pg is null) return;
+        if (!string.IsNullOrEmpty(Input.Website)) { Nav.NavigateTo($"/welcome/{Code}", forceLoad: true); return; }
+        try
+        {
+            var token = await Public.RegisterAsync(Code, Input.First, Input.Last, Input.Email, Input.Consent,
+                                                   PublicService.Address(HttpContext), PublicService.ClientInfo(HttpContext));
+            Public.WriteCookies(HttpContext, token);
+            Nav.NavigateTo($"/welcome/{Code}/verify", forceLoad: true);
+        }
+        catch (AceUserException e) { message = e.Message; }
+    }
+
+    private sealed class RegisterModel
+    {
+        [Required(ErrorMessage = "Your first name.")] public string First { get; set; } = "";
+        [Required(ErrorMessage = "Your last name.")] public string Last { get; set; } = "";
+        [Required(ErrorMessage = "Your email address.")][EmailAddress(ErrorMessage = "That email address does not look right.")] public string Email { get; set; } = "";
+        public string? Website { get; set; }
+        [Range(typeof(bool), "true", "true", ErrorMessage = "Tick the box to agree, so we can keep your answers.")] public bool Consent { get; set; }
+    }
+}

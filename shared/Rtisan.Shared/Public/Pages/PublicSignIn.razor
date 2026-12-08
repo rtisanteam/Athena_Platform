@@ -1,0 +1,59 @@
+@page "/welcome/{Code}/signin"
+@* Signing in from a public page with an email address and password: the email is looked up among the members of the
+   organisation this page's people join, so a member never needs a company code or user ID. *@
+@layout PublicLayout
+@attribute [ExcludeFromInteractiveRouting]
+@using System.ComponentModel.DataAnnotations
+@inject PublicService Public
+@inject NavigationManager Nav
+
+<PageTitle>Sign in · @(pg?.Title ?? "")</PageTitle>
+
+<div class="pub-card pub-narrow">
+    <PublicBrand Page="pg" />
+    <h1 class="pub-title">Sign in</h1>
+    @if (message is not null) { <div class="pub-error" role="alert">@message</div> }
+    <EditForm Model="Input" FormName="pubsignin" OnValidSubmit="SignInAsync" method="post" class="pub-form">
+        <DataAnnotationsValidator />
+        <label><span>Email address</span><InputText @bind-Value="Input!.Email" type="email" autocomplete="username" /><ValidationMessage For="() => Input!.Email" /></label>
+        <label><span>Password</span><InputText @bind-Value="Input!.Password" type="password" autocomplete="current-password" /><ValidationMessage For="() => Input!.Password" /></label>
+        <button type="submit" class="pub-button">Sign in</button>
+    </EditForm>
+    <div class="pub-links">
+        <a href="@($"/welcome/{Code}")">Back</a>
+        @if (pg?.RegisterOn == true) { <a href="@($"/welcome/{Code}/register")">Not registered yet? Register</a> }
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+    [SupplyParameterFromForm(FormName = "pubsignin")] private SignInModel? Input { get; set; }
+
+    private PublicPage? pg;
+    private string? message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        try { pg = await Public.PageAsync(Code); } catch (AceUserException) { }
+    }
+
+    private async Task SignInAsync()
+    {
+        if (Input is null) return;
+        try
+        {
+            var (token, stage) = await Public.SignInAsync(Code, Input.Email, Input.Password, PublicService.ClientInfo(HttpContext));
+            Public.WriteCookies(HttpContext, token);
+            Nav.NavigateTo(PublicService.PageFor(stage), forceLoad: true);
+        }
+        catch (AceUserException e) { message = e.Message; }
+    }
+
+    private sealed class SignInModel
+    {
+        [Required(ErrorMessage = "Your email address.")] public string Email { get; set; } = "";
+        [Required(ErrorMessage = "Your password.")] public string Password { get; set; } = "";
+    }
+}

@@ -123,7 +123,7 @@ $Sheets = [ordered]@{
   'Rule lines' = @(
     (Col 'Rule key *' 'RuleKey' 14 $null 'The check, band or score rule the line belongs to'),
     (Col 'Order' 'LineOrder' 7 $null 'Lines are tried in order'),
-    (Col 'Field' 'FieldRef' 16 $null 'The field compared: {R:key} or {A:key}'),
+    (Col 'Field' 'FieldRef' 16 $null 'The field compared: {R:key} or {A:key}; a Score rule may use {S:MAXRISK}, the highest risk of the file''s rows'),
     (Col 'Operator *' 'Operator' 10 'Comparison' 'lt le eq ne ge gt between empty notempty in otherwise'),
     (Col 'Value 1' 'Value1' 12 $null 'The value compared with'),
     (Col 'Value 2' 'Value2' 12 $null 'between: the upper value'),

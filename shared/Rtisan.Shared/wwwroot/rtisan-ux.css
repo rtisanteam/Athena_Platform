@@ -180,7 +180,7 @@ tr.cfg-selected td:first-child { box-shadow: inset 3px 0 0 var(--mud-palette-pri
 .rt-shop-price { margin-left: auto; font-weight: 700; background: rgba(255, 255, 255, .18); border-radius: 999px; padding: 2px 12px; font-size: 13px; }
 .rt-shop-body { padding: 14px 18px 4px; flex: 1; }
 .rt-shop-title { font-size: 1.2rem; font-weight: 600; line-height: 1.3; margin-bottom: 4px; }
-.rt-shop-summary { margin-bottom: 6px; }
+.rt-shop-summary { margin-bottom: 6px; white-space: pre-line; }
 .rt-shop-desc { font-size: 13px; color: var(--mud-palette-text-secondary); margin-bottom: 2px; }
 .rt-shop-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .rt-shop-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 13px; color: var(--mud-palette-text-secondary); }
@@ -277,3 +277,103 @@ tr.cfg-selected td:first-child { box-shadow: inset 3px 0 0 var(--mud-palette-pri
 /* ---------------------------------------------------------------- the grid view (4 Dec 2026) */
 .rt-grid .mud-table-cell { font-size: 13px; vertical-align: top; }
 .rt-grid .mud-table-head .mud-table-cell { font-weight: 600; white-space: nowrap; }
+
+/* ---------- public pages (Rtisan.Shared/Public: welcome, register, code, sign in), 5 Dec 2026 ---------- */
+.pub-shell { min-height: 100vh; background: #F3F5F8; padding: 28px 16px 20px; font-family: Inter, Arial, sans-serif; color: #1F2A37; }
+.pub-shell > * { max-width: 1040px; margin-left: auto; margin-right: auto; }
+.pub-foot { text-align: center; font-size: .75rem; color: #6B7280; margin-top: 28px; }
+.pub-hero { display: flex; gap: 24px; align-items: flex-start; background: #fff; border-radius: 12px; padding: 28px; box-shadow: 0 2px 12px rgba(16,24,40,.06); }
+.pub-logo { width: 120px; max-height: 120px; object-fit: contain; flex: none; }
+.pub-title { font-size: 1.6rem; margin: 0 0 10px; color: #1B3A6B; line-height: 1.25; }
+.pub-welcome { margin: 0 0 10px; line-height: 1.55; white-space: pre-line; }
+.pub-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.pub-button { display: inline-block; padding: 10px 18px; border: 0; border-radius: 6px; background: #1B3A6B; color: #fff !important; font-weight: 600;
+              font-size: .95rem; text-decoration: none; cursor: pointer; font-family: inherit; }
+.pub-button:hover { background: #142C52; }
+.pub-button-light { background: #fff; color: #1B3A6B !important; border: 1px solid #1B3A6B; }
+.pub-button-light:hover { background: #EEF2F8; }
+.pub-button-small { padding: 6px 14px; font-size: .85rem; }
+.pub-h2 { font-size: 1.15rem; color: #1B3A6B; margin: 28px auto 12px; }
+.pub-h2-card { margin-top: 0; }
+.pub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.pub-offer { background: #fff; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 6px rgba(16,24,40,.06); }
+.pub-offer-soon { background: #FAFBFC; }
+.pub-offer-top { display: flex; gap: 6px; flex-wrap: wrap; }
+.pub-chip { font-size: .72rem; font-weight: 600; padding: 2px 9px; border-radius: 10px; background: #EEF2F8; color: #1B3A6B; }
+.pub-chip-free { background: #E7F4EA; color: #2E7D32; }
+.pub-chip-soon { background: #FFF3E0; color: #9A5B00; }
+.pub-offer-name { font-weight: 700; font-size: 1.05rem; }
+.pub-offer-text { font-size: .9rem; line-height: 1.5; color: #374151; flex: 1; white-space: pre-line; }
+.pub-offer-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+.pub-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 28px; }
+.pub-card { background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 12px rgba(16,24,40,.06); }
+.pub-card div { margin-bottom: 4px; }
+.pub-narrow { max-width: 440px !important; }
+.pub-muted { color: #6B7280; font-size: .9rem; }
+.pub-form { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.pub-form label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: 600; }
+.pub-form label small { font-weight: 400; color: #6B7280; }
+.pub-form input:not([type=checkbox]), .pub-form textarea { padding: 9px 11px; border: 1px solid #C5CEDA; border-radius: 6px; font-size: 1rem; font-family: inherit; }
+.pub-form input:focus, .pub-form textarea:focus { outline: 2px solid #1F8A8A; border-color: #1F8A8A; }
+.pub-form .validation-message { color: #C62828; font-weight: 400; font-size: .8rem; }
+.pub-form .pub-check { flex-direction: row; align-items: flex-start; gap: 8px; font-weight: 400; }
+.pub-form .pub-check input { margin-top: 3px; }
+.pub-hp { position: absolute !important; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.pub-error { background: #FFF2F2; border: 1px solid #F1C0C0; color: #A61B1B; padding: 10px 12px; border-radius: 6px; margin: 8px 0; font-size: .9rem; }
+.pub-note { background: #EEF7F7; border: 1px solid #BFE0E0; color: #155E5E; padding: 10px 12px; border-radius: 6px; margin: 8px 0; font-size: .9rem; }
+.pub-note code { font-size: 1.15rem; font-weight: 700; letter-spacing: .14em; }
+.pub-links { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; font-size: .88rem; }
+.pub-links a, .pub-linkbutton { color: #1F8A8A; text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+.pub-links a:hover, .pub-linkbutton:hover { text-decoration: underline; }
+.pub-brand { display: flex; align-items: center; gap: 10px; color: #1B3A6B; font-weight: 700; text-decoration: none; margin-bottom: 16px; }
+.pub-brand-logo { height: 40px; max-width: 120px; object-fit: contain; }
+@media (max-width: 640px) { .pub-hero { flex-direction: column; padding: 20px; } .pub-logo { width: 90px; } .pub-title { font-size: 1.35rem; } }
+/* the public page's group picker (one group of offers at a time) */
+.pub-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 28px auto 16px; }
+.pub-pick-text { margin: 0 0 4px; }
+.pub-h2-inline { margin: 0; }
+.pub-select { padding: 9px 12px; border: 1px solid #C5CEDA; border-radius: 6px; font-size: 1rem; font-family: inherit; background: #fff; min-width: 280px; max-width: 100%; }
+.pub-select:focus { outline: 2px solid #1F8A8A; border-color: #1F8A8A; }
+.pub-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pub-quote { margin: 14px 0 4px; padding: 10px 16px; border-left: 4px solid #B8862B; background: #FBF7EE; border-radius: 0 6px 6px 0; }
+.pub-quote blockquote { margin: 0; font-style: italic; font-size: 1.02rem; line-height: 1.5; color: #1F2A37; }
+.pub-quote figcaption { margin-top: 4px; font-size: .85rem; color: #6B7280; }
+.pub-quote figcaption::before { content: "— "; }
+.pub-group-intro { background: #fff; border-radius: 10px; padding: 18px 22px; margin-bottom: 14px; box-shadow: 0 1px 6px rgba(16,24,40,.06); line-height: 1.55; }
+.pub-group-intro p { margin: 0 0 8px; }
+.pub-group-intro p:last-child { margin-bottom: 0; }
+/* the public page in the portal's own structure (6 Dec 2026): the bar, and the Courses and apps cards (rt-shop-*),
+   which read MudBlazor's colour variables: set here, as the public pages have no MudBlazor theme */
+.pub-shell { --mud-palette-lines-default: #E0E4EA; --mud-palette-surface: #fff; --mud-palette-text-secondary: #6B7280; --mud-palette-primary: #1F8A8A; padding-top: 0; }
+.pub-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: #fff; border-bottom: 1px solid #E0E4EA;
+           box-shadow: 0 1px 4px rgba(16,24,40,.06); padding: 10px 20px; margin: 0 -16px 24px !important; max-width: none !important; position: sticky; top: 0; z-index: 5; }
+.pub-bar-brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: #1B3A6B; font-weight: 700; font-size: 1.15rem; }
+.pub-bar-logo { height: 42px; width: 42px; object-fit: contain; border-radius: 50%; }
+.pub-bar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.pub-preview { background: #FFF8E6; border: 1px solid #F0D9A0; color: #7A5600; padding: 8px 14px; border-radius: 6px; margin-bottom: 14px !important; font-size: .9rem; }
+.pub-soon { color: #9A5B00; background: #FFF3E0; border-radius: 999px; padding: 4px 12px; font-size: .88rem; font-weight: 600; }
+.pub-grid .rt-shop-card { height: 100%; }
+.pub-grid .rt-shop-icon { color: #fff; }
+/* card text folded to a few lines on the public page, with Read more (6 Dec 2026) */
+.pub-fold { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.pub-more { background: none; border: 0; padding: 0; margin: 0 0 6px; color: #1F8A8A; font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
+.pub-more:hover { text-decoration: underline; }
+/* All answers on Responses (6 Dec 2026): a box that scrolls both ways, the heading row and the person column fixed */
+.rt-answers { max-height: 70vh; overflow: auto; border: 1px solid var(--mud-palette-lines-default); border-radius: 8px; background: var(--mud-palette-surface); }
+.rt-answers table { border-collapse: separate; border-spacing: 0; font-size: 13px; min-width: 100%; }
+.rt-answers th, .rt-answers td { padding: 6px 10px; border-bottom: 1px solid var(--mud-palette-lines-default); border-right: 1px solid var(--mud-palette-lines-default);
+                                  vertical-align: top; text-align: left; white-space: pre-line; min-width: 140px; max-width: 320px; }
+.rt-answers th { position: sticky; top: 0; z-index: 2; background: #DCE6F1; font-weight: 600; }
+.rt-answers td.num, .rt-answers th.num { min-width: 60px; text-align: right; }
+.rt-answers .rt-answers-person { position: sticky; left: 0; z-index: 1; background: var(--mud-palette-surface); min-width: 170px; font-weight: 600; }
+.rt-answers th.rt-answers-person { z-index: 3; background: #DCE6F1; }
+.rt-answers tbody tr:hover td { background: #F5F8FB; }
+/* Responses: whose results are shown (everyone, or one person), made to stand out (6 Dec 2026) */
+.rt-who-panel { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 4px 0 18px;
+                padding: 14px 18px; background: #EEF4FB; border: 1px solid #BFD3EA; border-left: 5px solid var(--mud-palette-primary); border-radius: 10px; }
+.rt-who-head { display: flex; align-items: center; gap: 12px; }
+.rt-who-title { font-weight: 700; font-size: 1.05rem; color: var(--mud-palette-primary-darken, #1B3A6B); }
+.rt-who { width: 440px; max-width: 100%; }
+.rt-who .mud-input-outlined, .rt-who .mud-input { background: #fff; border-radius: 4px; }
+/* what a person wrote in their own words, after the one-by-one results (6 Dec 2026) */
+.rt-comment-text { white-space: pre-line; line-height: 1.55; font-size: 1rem; border-left: 3px solid #B8862B; padding-left: 12px; }

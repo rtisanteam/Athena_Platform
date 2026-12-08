@@ -1,0 +1,79 @@
+@page "/welcome/{Code}/verify"
+@* The code that proves a new member's email (account set-up: Session_Start2FA / Session_Verify2FA). Until email is set
+   up, the code is shown on this screen (Rab, 5 Dec 2026); then they choose a password (/account/password). *@
+@layout PublicLayout
+@attribute [ExcludeFromInteractiveRouting]
+@using System.ComponentModel.DataAnnotations
+@inject PublicService Public
+@inject NavigationManager Nav
+
+<PageTitle>Your code · @(pg?.Title ?? "")</PageTitle>
+
+<div class="pub-card pub-narrow">
+    <PublicBrand Page="pg" />
+    <h1 class="pub-title">Confirm it is you</h1>
+    @if (sentTo is not null) { <p class="pub-muted">Your code for <strong>@sentTo</strong>. It lasts 10 minutes.</p> }
+    @if (shownCode is not null)
+    {
+        @* TODO (email): send the code to the address instead of showing it *@
+        <div class="pub-note">Your code is <code>@shownCode</code>. Type it below.</div>
+    }
+    @if (message is not null) { <div class="pub-error" role="alert">@message</div> }
+    <EditForm Model="Input" FormName="verify" OnValidSubmit="VerifyAsync" method="post" class="pub-form">
+        <DataAnnotationsValidator />
+        <label><span>Code</span><InputText @bind-Value="Input!.Code" autocomplete="one-time-code" inputmode="numeric" maxlength="6" /><ValidationMessage For="() => Input!.Code" /></label>
+        <button type="submit" class="pub-button">Confirm</button>
+    </EditForm>
+    <form method="post" @formname="newcode" @onsubmit="NewCodeAsync" class="pub-links">
+        <AntiforgeryToken />
+        <button type="submit" class="pub-linkbutton">Show a new code</button>
+        <a href="@($"/welcome/{Code}")">Back</a>
+    </form>
+</div>
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+    [SupplyParameterFromForm(FormName = "verify")] private CodeModel? Input { get; set; }
+
+    private PublicPage? pg;
+    private string? sentTo, shownCode, message, token;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        token = Public.Token(HttpContext);
+        if (token is null) { Nav.NavigateTo($"/welcome/{Code}/register", forceLoad: true); return; }
+        try { pg = await Public.PageAsync(Code); } catch (AceUserException) { }
+        if (HttpMethods.IsGet(HttpContext.Request.Method)) await NewCodeAsync();
+    }
+
+    private async Task NewCodeAsync()
+    {
+        try
+        {
+            var (email, code) = await Public.StartCodeAsync(token!);
+            sentTo = email;
+            shownCode = code;
+        }
+        catch (AceUserException e) { message = e.Message; }
+    }
+
+    private async Task VerifyAsync()
+    {
+        if (Input is null) return;
+        try
+        {
+            var stage = await Public.VerifyCodeAsync(token!, Input.Code);
+            Nav.NavigateTo(PublicService.PageFor(stage), forceLoad: true);
+        }
+        catch (AceUserException e) { message = e.Message; }
+    }
+
+    private sealed class CodeModel
+    {
+        [Required(ErrorMessage = "Type the code.")]
+        [RegularExpression(@"^\s*\d{6}\s*$", ErrorMessage = "The code is 6 digits.")]
+        public string Code { get; set; } = "";
+    }
+}

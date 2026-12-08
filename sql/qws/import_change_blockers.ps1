@@ -9,7 +9,7 @@
                   pattern, tendency, strategy for improvement (column H is the option the form shows, as his XLOOKUPs use)
     CBDomainData  the 32 responses: name, email, work role and each ranking ("first;second;third"), and his scores
   The options on the form are the ones his respondents were shown (the three in each ranking), looked up in the matrix.
-  -Build   writes the playbook in John Elford's Library (QWSJEO) (Draft): Section 1 contact details, Section 2 the 15
+  -Build   writes the playbook in the JE-Recovery Learning System's Library (QWSJERLS; John Elford's until 6 Dec 2026) (Draft): Section 1 contact details, Section 2 the 15
            ranking scenarios (one per blocker, score formula {RANK1} + 0.3 * {RANK2}, as his spreadsheet), Q19 feedback. Skipped if it is there.
   -Check   replays every response through Session_Manage on a test workbook, inside a transaction that is rolled back,
            and compares each blocker's score with his spreadsheet's.
@@ -98,9 +98,9 @@ if ($Build) {
   $sb = New-Object System.Text.StringBuilder
   [void]$sb.AppendLine(@"
 set xact_abort on
-declare @Org nvarchar(20) = (select OrganisationsID from QWS.Organisations where oLoginCode = 'QWSJEO'), @Active nvarchar(20) = QWS.KW('RecordState', 'Active'),
+declare @Org nvarchar(20) = (select OrganisationsID from QWS.Organisations where oLoginCode = 'QWSJERLS'), @Active nvarchar(20) = QWS.KW('RecordState', 'Active'),
         @Now datetime = getdate(), @By varchar(60) = 'Setup', @Name nvarchar(80) = N'Change Blockers diagnostic', @P nvarchar(20), @Lib nvarchar(20) = QWS.KW('PlaybookLevel', 'Library')
-if @Org is null begin raiserror('John Elford (QWSJEO) was not found.', 16, 1); return; end
+if @Org is null begin raiserror('The JE-Recovery Learning System (QWSJERLS) was not found.', 16, 1); return; end
 if exists (select 1 from QWS.Playbooks where OrganisationsID = @Org and ShortName = @Name and LevelID = @Lib) begin print 'BUILD|already there'; return; end
 declare @Q table (K varchar(40), Sec nvarchar(100), Ord int, Num varchar(20), Title nvarchar(200), Formal nvarchar(1000), Plain nvarchar(1000), QType varchar(20), Dim varchar(40), Req bit, PageBreak bit)
 declare @A table (QK varchar(40), K varchar(40), Ord int, Formal nvarchar(500), Score decimal(8,2), Band nvarchar(50), Descr nvarchar(1000), Feedback nvarchar(2000), Advice nvarchar(2000))
@@ -164,7 +164,7 @@ if ($Check) {
   $sb = New-Object System.Text.StringBuilder
   [void]$sb.AppendLine(@"
 set xact_abort on
-declare @Org nvarchar(20) = (select OrganisationsID from QWS.Organisations where oLoginCode = 'QWSJEO')
+declare @Org nvarchar(20) = (select OrganisationsID from QWS.Organisations where oLoginCode = 'QWSJERLS')
 declare @Lib nvarchar(20) = (select top 1 PlaybooksID from QWS.Playbooks where OrganisationsID = @Org and ShortName = N'Change Blockers diagnostic' and QWS.KWName(LevelID) = 'Library' order by ID desc)
 declare @W nvarchar(20), @S nvarchar(20), @Ans nvarchar(max), @Q nvarchar(20)
 declare @x table (a int); declare @sess table (c1 nvarchar(20)); declare @res table (DimensionKey varchar(40), Name nvarchar(150), Score decimal(8,2), Band nvarchar(50), Questions int, Feedback nvarchar(2000), Advice nvarchar(2000))

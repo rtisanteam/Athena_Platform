@@ -42,6 +42,7 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
+app.UseRtisanPublicHosts();                          // JERLS.<Public:HostSuffix>/ -> that organisation's public page (Rtisan.Shared)
 
 app.UseAntiforgery();
 

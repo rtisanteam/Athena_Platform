@@ -1,4 +1,4 @@
--- Code: Procedure  Session_Manage  v1.3  One person's run of a course or form: start it, give answers, submit it and score it per dimension
+-- Code: Procedure  Session_Manage  v1.4  One person's run of a course or form: start it, give answers, submit it and score it per dimension
 CREATE OR ALTER PROCEDURE {[SchemaName]}.Session_Manage (
         @inCmd              varchar(10),                -- START | RESPOND | SUBMIT | RESCORE
         @inPlaybookID       nvarchar(20)   = null,      -- START: the workbook (the active course or form)
@@ -43,6 +43,7 @@ as
 --[1.1              03/12/26    Rab / Claude    scoring by formula (ScoreFormula) in place of ScoreMethod and RankWeights
 --[1.2              03/12/26    Rab / Claude    a persona (viewing as another person) cannot start, answer or submit for them
 --[1.3              03/12/26    Rab / Claude    a session belongs to the person's organisation; the workbook may be in one above it
+--[1.4              05/12/26    Rab / Claude    a workbook offered as Coming soon or Closed (Public_Workbooks) cannot be started
 set nocount on
 set xact_abort on
 declare @Org nvarchar(20), @Workbook nvarchar(20), @Level varchar(20), @RunMode varchar(10), @Status varchar(20), @Owner nvarchar(20), @Now datetime = getdate(),
@@ -65,6 +66,11 @@ if @inCmd = 'START' BEGIN
     set @Org = case when {[SchemaName]}.Session_IsPortal() = 1 then cast(SESSION_CONTEXT(N'{[SchemaName]}.OrgID') as nvarchar(20)) else @WbOrg end
     if @Org is null or not exists (select 1 from {[SchemaName]}.Org_Descendants(@WbOrg) d where d.OrganisationsID = @Org)
     BEGIN raiserror('This course or form is not offered to your organisation.', 16, 1); return 1; END
+    -- 1.4: offered on a public page as Coming soon or Closed (Public_Workbooks): not yet, or no longer, taken
+    if exists (select 1 from {[SchemaName]}.Public_Workbooks where PlaybooksID = @Workbook and StatusID = @Active and Availability = 'ComingSoon')
+    BEGIN raiserror('This is coming soon: it cannot be started yet.', 16, 1); return 1; END
+    if exists (select 1 from {[SchemaName]}.Public_Workbooks where PlaybooksID = @Workbook and StatusID = @Active and Availability = 'Closed')
+    BEGIN raiserror('This is closed: it can no longer be started.', 16, 1); return 1; END
 END
 declare @SecError varchar(400) = {[SchemaName]}.Session_Check('Session_Manage', @inCmd, @Org, null)
 if @SecError is not null BEGIN raiserror('%s', 16, 1, @SecError); return 1; END

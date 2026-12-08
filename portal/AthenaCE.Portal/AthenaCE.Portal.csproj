@@ -8,8 +8,8 @@
     <UserSecretsId>athenace-portal-6c33</UserSecretsId>
 
     <!-- release numbering: year.month.day.release-of-the-day (2026-11-02, release 001) -->
-    <Version>6.12.4.4</Version>
-    <InformationalVersion>6.12.04.004</InformationalVersion>
+    <Version>6.12.7.5</Version>
+    <InformationalVersion>6.12.07.005</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Athena-CE Portal</Product>
     <Company>Rtisan Ltd</Company>

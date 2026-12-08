@@ -1,0 +1,12 @@
+@* The organisation's logo and name at the top of a public form page, linking back to its welcome page. *@
+@if (Page is not null)
+{
+    <a class="pub-brand" href="@($"/welcome/{Page.PublicCode}")">
+        @if (!string.IsNullOrEmpty(Page.LogoPath)) { <img src="@Page.LogoPath" alt="" class="pub-brand-logo" /> }
+        <span>@Page.Organisation</span>
+    </a>
+}
+
+@code {
+    [Parameter] public PublicPage? Page { get; set; }
+}

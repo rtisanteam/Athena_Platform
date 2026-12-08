@@ -32,6 +32,22 @@ public sealed class JourneyRow
     /// <summary>Administrators: how many people have submitted it.</summary>
     public int? Taken { get; set; }
 
+    /// <summary>How it is offered (Public_Workbooks, 5 Dec 2026): Available | ComingSoon | Closed.</summary>
+    public string Availability { get; set; } = "Available";
+    public bool IsPublic { get; set; }
+    public bool IsFree { get; set; } = true;
+    public decimal? PublicPrice { get; set; }
+    public string? CardSummary { get; set; }
+    public int PublicOrder { get; set; }
+
+    /// <summary>Offered by an organisation below the person's (an administrator sees it, with its responses, but does not take it).</summary>
+    public bool ForBelow { get; set; }
+
+    public bool CanStart => Availability == "Available";
+    /// <summary>The price as offered: Free, a price, or Cost TBC (a workbook not offered publicly: its playbook price).</summary>
+    public string PriceText => !IsPublic ? JourneyText.Price(Price, Currency)
+                             : IsFree ? "Free" : PublicPrice is { } p ? JourneyText.Price(p, Currency) : "Cost TBC";
+
     public bool InProgress => SessionStatus == "Started";
     public bool Done => SessionStatus is "Submitted" or "Complete";
 }
@@ -52,6 +68,8 @@ public sealed class SessionRow
     public bool IsSample { get; set; }
     public bool IsMine { get; set; }
     public int Answered { get; set; }
+    /// <summary>The person's email (theirs, or the guest's).</summary>
+    public string? Email { get; set; }
 
     public bool Done => SessionStatus is "Submitted" or "Complete";
 }

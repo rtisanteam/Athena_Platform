@@ -1,0 +1,54 @@
+@* A Library playbook's workbooks on the public page: each one's state, and its settings (PublicOfferPanel) to open.
+   On the Library playbook's record and in the forms builder (Rab, 6 Dec 2026). *@
+@inherits AcePage
+
+@if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else if (rows.Count == 0)
+{
+    <MudAlert Severity="Severity.Info" Dense="true">
+        The public page offers workbooks. Make a workbook from this playbook first (Actions, Create workbook); then show it on the page here.
+    </MudAlert>
+}
+else
+{
+    @foreach (var w in rows)
+    {
+        <div class="d-flex align-center gap-2 flex-wrap mb-2">
+            <MudIcon Icon="@Icons.Material.Outlined.Public" Color="@(w.IsPublic ? Color.Success : Color.Default)" />
+            <MudLink Href="@($"/playbook/{w.PlaybooksID}")"><strong>@(w.CardTitle ?? w.Name)</strong></MudLink>
+            @if (w.IsPublic)
+            {
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Success">Shown</MudChip>
+                <span class="ace-muted">@(w.GroupName ?? "More") · @w.AvailabilityText · @w.PriceText</span>
+            }
+            else { <span class="ace-muted">Not on the public page</span> }
+            <MudSpacer />
+            <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@(open == w.PlaybooksID ? Icons.Material.Outlined.ExpandLess : Icons.Material.Outlined.Tune)"
+                       OnClick="@(() => open = open == w.PlaybooksID ? null : w.PlaybooksID)">@(open == w.PlaybooksID ? "Close" : CanEdit ? "Public page settings" : "Its settings")</MudButton>
+        </div>
+        @if (open == w.PlaybooksID)
+        {
+            <div class="mb-4"><PublicOfferPanel PlaybookID="@w.PlaybooksID" CanEdit="CanEdit" Changed="@(() => TryAsync(ReadAsync))" /></div>
+        }
+    }
+}
+
+@code {
+    /// <summary>The Library playbook.</summary>
+    [Parameter, EditorRequired] public string LibraryID { get; set; } = "";
+    [Parameter] public bool CanEdit { get; set; }
+
+    private List<PublicWorkbookRow> rows = [];
+    private string? open, loadedFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedFor == LibraryID) return;
+        loadedFor = LibraryID;
+        await LoadAsync(ReadAsync);
+        if (rows.Count == 1) open = rows[0].PlaybooksID;
+    }
+
+    private async Task ReadAsync() =>
+        rows = await Db.QueryAsync<PublicWorkbookRow>("select * from {S}.Portal_Public_Workbooks where SourcePlaybooksID = @id and IsMine = 1 order by Name", new { id = LibraryID });
+}

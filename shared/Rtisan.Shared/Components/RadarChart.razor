@@ -5,7 +5,7 @@
     @foreach (var ring in new[] { 25, 50, 75, 100 })
     {
         <polygon points="@Polygon(Enumerable.Repeat((double)ring, N))" class="rt-radar-ring" />
-        @SvgText(Cx + 4, Cy - R * ring / 100.0 + 12, "rt-radar-scale", "start", Show(Max * ring / 100.0))
+        @if (ShowValues) { @SvgText(Cx + 4, Cy - R * ring / 100.0 + 12, "rt-radar-scale", "start", Show(Max * ring / 100.0)) }
     }
     @* axes and labels *@
     @for (var i = 0; i < N; i++)
@@ -14,7 +14,7 @@
         var (lx, ly) = Point(i, 118);
         <line x1="@F(Cx)" y1="@F(Cy)" x2="@F(x)" y2="@F(y)" class="rt-radar-axis" />
         @SvgText(lx, ly - 6, "rt-radar-label", Anchor(lx), Axes[i].Label)
-        @SvgText(lx, ly + 9, "rt-radar-value", Anchor(lx), Show(Axes[i].Value))
+        @if (ShowValues) { @SvgText(lx, ly + 9, "rt-radar-value", Anchor(lx), Show(Axes[i].Value)) }
     }
     @* the achieved shape *@
     @if (N > 2)
@@ -38,6 +38,8 @@
     [Parameter] public string Format { get; set; } = "0";
     /// <summary>A filled shape (default), or only its outline.</summary>
     [Parameter] public bool Filled { get; set; } = true;
+    /// <summary>The values by each label and the scale on the rings (default); off: the shape alone.</summary>
+    [Parameter] public bool ShowValues { get; set; } = true;
 
     // wide enough for long category names either side; R leaves room for the labels at 118%
     private const double W = 720, H = 470, Cx = W / 2, Cy = H / 2 + 4, R = 150;

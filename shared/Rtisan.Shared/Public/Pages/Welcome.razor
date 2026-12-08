@@ -1,0 +1,239 @@
+@page "/welcome/{Code}"
+@page "/{Code}"
+@* An organisation's public page (Rab, 5 Dec 2026, docs/public-offer-design.md): its welcome, what it offers, how to
+   reach it and a comment box. No sign-in. Reached as /welcome/JERLS, the short /JERLS (any address the portal has no page for), or JERLS.<portal domain> (PublicHosts). *@
+@layout PublicLayout
+@attribute [ExcludeFromInteractiveRouting]
+@inject PublicService Public
+@inject NavigationManager Nav
+
+<PageTitle>@(pg?.Title ?? "Welcome")</PageTitle>
+
+@if (notFound)
+{
+    <div class="pub-card pub-narrow">
+        <h1 class="pub-title">This page is not available</h1>
+        <p class="pub-muted">Check the address, or contact the organisation that gave it to you.</p>
+    </div>
+}
+else if (pg is not null)
+{
+    @* the portal's own structure (Rab, 6 Dec 2026: "Can it be the same page structure?"): a bar with the organisation's
+       logo and name, then the welcome, then the catalogue as the same cards as Courses and apps *@
+    <div class="pub-bar">
+        <a class="pub-bar-brand" href="@($"/welcome/{pg.PublicCode}")">
+            @if (!string.IsNullOrEmpty(pg.LogoPath)) { <img src="@pg.LogoPath" alt="" class="pub-bar-logo" /> }
+            <span>@pg.Organisation</span>
+        </a>
+        <div class="pub-bar-actions">
+            @if (signedIn)
+            {
+                <a class="pub-button" href="/journeys">My courses and apps</a>
+            }
+            else
+            {
+                <a class="pub-button pub-button-light" href="@($"/welcome/{pg.PublicCode}/signin")">Sign in</a>
+                @if (pg.RegisterOn) { <a class="pub-button" href="@($"/welcome/{pg.PublicCode}/register")">Register to stay up to date</a> }
+            }
+        </div>
+    </div>
+    @if (Visitor && Public.Token(HttpContext) is not null)
+    {
+        <div class="pub-preview">This is the page as a visitor sees it. You are signed in: <a href="/journeys">go to your courses and apps</a>.</div>
+    }
+
+    <header class="pub-hero">
+        @if (!string.IsNullOrEmpty(pg.LogoPath)) { <img src="@pg.LogoPath" alt="@pg.Organisation" class="pub-logo" /> }
+        <div>
+            <h1 class="pub-title">@pg.Title</h1>
+            @foreach (var para in Paragraphs(pg.Welcome)) { <p class="pub-welcome">@para</p> }
+            @if (!string.IsNullOrWhiteSpace(pg.Quote))
+            {
+                <figure class="pub-quote">
+                    <blockquote>“@pg.Quote”</blockquote>
+                    @if (!string.IsNullOrWhiteSpace(pg.QuoteBy)) { <figcaption>@pg.QuoteBy</figcaption> }
+                </figure>
+            }
+        </div>
+    </header>
+
+    @if (offers.Count > 0)
+    {
+        @* one group at a time (Rab, 5 Dec 2026: "the page looks really busy"): pick it from the list, then its cards show *@
+        <div class="pub-pick">
+            <h2 class="pub-h2 pub-h2-inline">Browse our public catalogue</h2>
+            <p class="pub-muted pub-pick-text">Choose what you would like to develop from the list.</p>
+            <form method="get" action="@($"/welcome/{pg.PublicCode}")" class="pub-pick-form">
+                <label for="pub-group" class="pub-sr">Choose what to see</label>
+                <select id="pub-group" name="group" class="pub-select" onchange="this.form.submit()">
+                    <option value="" selected="@(Chosen is null)">Choose what you are interested in…</option>
+                    @foreach (var g in Groups)
+                    {
+                        <option value="@g" selected="@(g == Chosen)">@g (@offers.Count(o => GroupOf(o) == g))</option>
+                    }
+                </select>
+                @if (Visitor) { <input type="hidden" name="visitor" value="1" /> }
+                <noscript><button type="submit" class="pub-button pub-button-small">Show</button></noscript>
+            </form>
+        </div>
+        @if (Chosen is not null && groups.FirstOrDefault(g => string.Equals(g.GroupName, Chosen, StringComparison.OrdinalIgnoreCase))?.Intro is { } intro)
+        {
+            <div class="pub-group-intro">
+                @foreach (var para in Paragraphs(intro)) { <p>@para</p> }
+            </div>
+        }
+        <div class="pub-grid">
+            @foreach (var o in offers.Where(o => GroupOf(o) == Chosen))
+            {
+                @* the same card as Courses and apps (rt-shop-*) *@
+                <div class="rt-shop-card">
+                    <div class="@($"rt-shop-top rt-shop-{o.PlaybookKind.ToLowerInvariant()}")">
+                        <MudIcon Icon="@KindIcon(o.PlaybookKind)" Class="rt-shop-icon" />
+                        <span class="rt-shop-kind">@KindText(o.PlaybookKind)</span>
+                        <span class="rt-shop-price">@(o.CanStart ? o.PriceText : $"{o.AvailabilityText} · {o.PriceText}")</span>
+                    </div>
+                    <div class="rt-shop-body">
+                        <div class="rt-shop-title">@o.Name</div>
+                        @if (!string.IsNullOrEmpty(o.Summary))
+                        {
+                            @* long text folded to a few lines, with Read more (Rab, 6 Dec 2026: "so it does not overwhelm the user") *@
+                            <div class="@(o.Summary.Length > LongText ? "rt-shop-summary pub-fold" : "rt-shop-summary")">@o.Summary</div>
+                            @if (o.Summary.Length > LongText)
+                            {
+                                <button type="button" class="pub-more" onclick="var t=this.previousElementSibling;t.classList.toggle('pub-fold');this.textContent=t.classList.contains('pub-fold')?'Read more':'Show less';">Read more</button>
+                            }
+                        }
+                        <div class="rt-shop-meta">
+                            @if (o.Questions > 0 && o.CanStart)
+                            {
+                                <span><MudIcon Icon="@Icons.Material.Outlined.Quiz" Size="Size.Small" /> @o.Questions questions</span>
+                                <span><MudIcon Icon="@Icons.Material.Outlined.Schedule" Size="Size.Small" /> @JourneyText.Duration(o.Questions)</span>
+                            }
+                            @if (o.OfferedBy is not null && o.OfferedBy != pg.Organisation) { <span><MudIcon Icon="@Icons.Material.Outlined.Person" Size="Size.Small" /> @o.OfferedBy</span> }
+                        </div>
+                    </div>
+                    <div class="rt-shop-actions">
+                        @if (o.CanStart)
+                        {
+                            <a class="pub-button" href="@(signedIn ? $"/journeys?open={o.PlaybooksID}" : $"/welcome/{pg.PublicCode}/register")">
+                                <MudIcon Icon="@Icons.Material.Outlined.PlayCircle" Size="Size.Small" Style="vertical-align:-4px" /> @(signedIn ? "Open" : "Start")
+                            </a>
+                        }
+                        else
+                        {
+                            <span class="pub-soon"><MudIcon Icon="@Icons.Material.Outlined.HourglassEmpty" Size="Size.Small" Style="vertical-align:-4px" /> @o.AvailabilityText</span>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <div class="pub-two">
+        @if (HasContact)
+        {
+            <div class="pub-card">
+                <h2 class="pub-h2 pub-h2-card">Contact us</h2>
+                @if (!string.IsNullOrEmpty(pg.ContactName)) { <div>@pg.ContactName</div> }
+                @if (!string.IsNullOrEmpty(pg.ContactEmail)) { <div><a href="@($"mailto:{pg.ContactEmail}")">@pg.ContactEmail</a></div> }
+                @if (!string.IsNullOrEmpty(pg.ContactPhone)) { <div>@pg.ContactPhone</div> }
+                @if (SafeWebsite is { } site) { <div><a href="@site" target="_blank" rel="noopener noreferrer">@pg.Website</a></div> }
+            </div>
+        }
+        @if (pg.FeedbackOn)
+        {
+            <div class="pub-card">
+                <h2 class="pub-h2 pub-h2-card">Comments and feedback</h2>
+                @if (thanks)
+                {
+                    <div class="pub-note">Thank you: we have your comment.</div>
+                }
+                else
+                {
+                    @if (fbMessage is not null) { <div class="pub-error" role="alert">@fbMessage</div> }
+                    <EditForm Model="Fb" FormName="feedback" OnValidSubmit="FeedbackAsync" method="post" class="pub-form">
+                        <label><span>Your name <small>(optional)</small></span><InputText @bind-Value="Fb!.Name" autocomplete="name" /></label>
+                        <label><span>Your email <small>(optional, if you would like a reply)</small></span><InputText @bind-Value="Fb!.Email" autocomplete="email" /></label>
+                        <label><span>Your comment</span><InputTextArea @bind-Value="Fb!.Message" rows="4" maxlength="2000" /></label>
+                        <button type="submit" class="pub-button">Send</button>
+                    </EditForm>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+    [SupplyParameterFromForm(FormName = "feedback")] private FeedbackModel? Fb { get; set; }
+
+    private PublicPage? pg;
+    private List<PublicOffer> offers = [];
+    private List<PublicGroup> groups = [];
+    private bool notFound, signedIn, thanks;
+    private string? fbMessage;
+
+    /// <summary>The group chosen in the list (?group=...), when it is one the page has.</summary>
+    [SupplyParameterFromQuery(Name = "group")] private string? Group { get; set; }
+    /// <summary>?visitor=1: shown as a visitor sees it, even when signed in (the Organisation record's Open the page).</summary>
+    [SupplyParameterFromQuery(Name = "visitor")] private int? VisitorFlag { get; set; }
+    private bool Visitor => VisitorFlag == 1;
+
+    private const string Ungrouped = "More";
+    private static string GroupOf(PublicOffer o) => string.IsNullOrWhiteSpace(o.GroupName) ? Ungrouped : o.GroupName.Trim();
+    /// <summary>The groups in the order of their first offer (so the order on the page decides).</summary>
+    private List<string> Groups => offers.Select(GroupOf).Distinct().ToList();
+    private string? Chosen => Groups.FirstOrDefault(g => string.Equals(g, Group?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private bool HasContact => pg is not null && new[] { pg.ContactName, pg.ContactEmail, pg.ContactPhone, pg.Website }.Any(s => !string.IsNullOrWhiteSpace(s));
+
+    /// <summary>The website as a link only when it is a web address (never javascript: and the like).</summary>
+    private string? SafeWebsite => pg?.Website is { Length: > 0 } w
+        ? (w.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || w.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? w : "https://" + w)
+        : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Fb ??= new();
+        signedIn = Public.Token(HttpContext) is not null && !Visitor;
+        try
+        {
+            pg = await Public.PageAsync(Code);
+            if (pg is null) { notFound = true; return; }
+            offers = await Public.OffersAsync(Code);
+            groups = await Public.GroupsAsync(Code);
+        }
+        catch (AceUserException) { notFound = true; }
+    }
+
+    private async Task FeedbackAsync()
+    {
+        if (Fb is null || pg is null) return;
+        try
+        {
+            await Public.FeedbackAsync(Code, Fb.Name, Fb.Email, Fb.Message ?? "", PublicService.Address(HttpContext));
+            thanks = true;
+        }
+        catch (AceUserException e) { fbMessage = e.Message; }
+    }
+
+    private static IEnumerable<string> Paragraphs(string? text) =>
+        string.IsNullOrWhiteSpace(text) ? [] : text.Replace("\r\n", "\n").Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>Card text longer than this is folded to a few lines, with Read more.</summary>
+    private const int LongText = 220;
+
+    private static string KindText(string kind) => JourneyText.Kind(kind);
+    private static string KindIcon(string kind) => kind switch
+    {
+        "Course" => Icons.Material.Outlined.School, "Check" => Icons.Material.Outlined.FactCheck, _ => Icons.Material.Outlined.Psychology
+    };
+
+    private sealed class FeedbackModel
+    {
+        public string? Name { get; set; }
+        public string? Email { get; set; }
+        public string? Message { get; set; }
+    }
+}

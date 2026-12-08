@@ -1,0 +1,211 @@
+@page "/admin/sign-ins"
+@* Sign-ins (Rab, 7 Dec 2026: "who logs in to each portal, time, date and any useful info about the user"): the sign-in
+   audit trail (Portal_Sign_Ins) newest first: who, when, what happened (signed in, failed, locked, code sent, password
+   changed, switched organisation, viewed as someone, timed out, registered), from where (IP address) and on what
+   (browser and device), with the person's organisation, role and email. Organisation administrators see their
+   organisation; Portal Admins can see every organisation. Read-only. *@
+@inherits AcePage
+
+<PageTitle>Sign-ins · @Product.Name</PageTitle>
+<PageHeading Title="Sign-ins" Subtitle="@($"Who has signed in to {Product.Name}, when, and from where: newest first.")" />
+
+@if (!Session.IsOrgAdmin)
+{
+    <MudAlert Severity="Severity.Info" Dense="true">Sign-ins are for organisation administrators.</MudAlert>
+}
+else if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else
+{
+    <div class="d-flex gap-2 flex-wrap mb-3">
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success" Icon="@Icons.Material.Outlined.Login">@all.Count(r => r.Action == "LoginSuccess") sign-ins</MudChip>
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@all.Where(r => r.Action == "LoginSuccess").Select(r => r.Account).Distinct().Count() people</MudChip>
+        @if (all.Count(r => Group(r.Action) == "Failed") is > 0 and var f)
+        {
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" Icon="@Icons.Material.Outlined.Block" OnClick="@(() => GroupChanged("Failed"))">@f failed or refused</MudChip>
+        }
+    </div>
+
+    <SectionHeader Title="The sign-in trail" Class="cfg-first" Caption="@($"{shown.Count:N0} of {all.Count:N0} entries in the period{(all.Count >= Max ? $" (the latest {Max:N0})" : "")}.")">
+        <Actions>
+            @if (Session.IsPortalAdmin)
+            {
+                <MudSwitch T="bool" Value="allOrgs" ValueChanged="AllOrgsChanged" Color="Color.Primary" Label="Every organisation" />
+            }
+        </Actions>
+    </SectionHeader>
+
+    <div class="d-flex gap-3 align-end flex-wrap mb-3">
+        <MudSelect T="int" Value="days" ValueChanged="DaysChanged" Label="Period" Dense="true" Variant="Variant.Outlined" Style="width:160px">
+            <MudSelectItem Value="1">Today</MudSelectItem>
+            <MudSelectItem Value="7">Last 7 days</MudSelectItem>
+            <MudSelectItem Value="30">Last 30 days</MudSelectItem>
+            <MudSelectItem Value="90">Last 90 days</MudSelectItem>
+            <MudSelectItem Value="0">Everything</MudSelectItem>
+        </MudSelect>
+        <MudSelect T="string" Value="group" ValueChanged="GroupChanged" Label="What" Dense="true" Variant="Variant.Outlined" Style="width:200px" Clearable="true">
+            @foreach (var g in Groups) { <MudSelectItem Value="g">@g</MudSelectItem> }
+        </MudSelect>
+        <MudSelect T="string" Value="person" ValueChanged="PersonChanged" Label="Person" Dense="true" Variant="Variant.Outlined" Style="width:220px" Clearable="true">
+            @foreach (var p in people) { <MudSelectItem Value="p">@p</MudSelectItem> }
+        </MudSelect>
+        <MudTextField T="string" Value="search" ValueChanged="SearchChanged" Label="Search" Placeholder="name, email, IP, organisation" Margin="Margin.Dense"
+                      Variant="Variant.Outlined" Immediate="true" DebounceInterval="300" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Style="width:260px" />
+    </div>
+
+    <div class="cfg-scroll-x"><MudSimpleTable Dense="true" Bordered="true" Hover="true">
+        <thead>
+            <tr>
+                <th style="width:150px">What</th>
+                <th style="width:150px">When</th>
+                <th>Who</th>
+                @if (allOrgs) { <th>Organisation</th> }
+                <th>Role</th>
+                <th>From (IP address)</th>
+                <th>Browser and device</th>
+                <th>Detail</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var r in shown)
+            {
+                var info = ClientInfo.Parse(r.Detail);
+                <tr>
+                    <td><MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@GroupColor(Group(r.Action))">@Describe(r.Action)</MudChip></td>
+                    <td style="white-space:nowrap">@r.EventDate.ToString("d MMM yyyy HH:mm:ss")</td>
+                    <td>
+                        <strong>@(r.Person ?? r.Account)</strong>
+                        <div class="ace-muted" style="font-size:12px">@r.Account@(string.IsNullOrEmpty(r.Email) ? "" : $" · {r.Email}")</div>
+                    </td>
+                    @if (allOrgs) { <td>@r.Organisation<div class="ace-muted" style="font-size:12px">@r.CompanyCode</div></td> }
+                    <td>@RoleName(r.Role)</td>
+                    <td style="white-space:nowrap">@info.Ip</td>
+                    <td>@info.Browser</td>
+                    <td class="ace-muted" style="font-size:12px">@info.Rest</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable></div>
+    @if (shown.Count == 0) { <div class="ace-muted mt-2">Nothing in this period.</div> }
+}
+
+@code {
+    private const int Max = 3000;
+    private static readonly string[] Groups = ["Signed in", "Failed", "Codes and passwords", "Organisations and viewing as", "Signed out", "New accounts"];
+    private List<SignInRow> all = [], shown = [];
+    private List<string> people = [];
+    private int days = 7;
+    private bool allOrgs;
+    private string? person, group, search;
+
+    protected override Task OnInitializedAsync() => Session.IsOrgAdmin ? LoadAsync(ReadAsync) : Task.CompletedTask;
+
+    private async Task ReadAsync()
+    {
+        all = await Db.QueryAsync<SignInRow>(
+            $"select top ({Max}) * from {{S}}.Portal_Sign_Ins where (@from is null or EventDate >= @from) and (@all = 1 or IsOtherOrg = 0) order by EventDate desc, ID desc",
+            new { from = days == 0 ? (DateTime?)null : DateTime.Today.AddDays(1 - days), all = allOrgs });
+        people = all.Select(a => a.Person ?? a.Account ?? "").Where(p => p != "").Distinct().Order().ToList();
+        if (person is not null && !people.Contains(person)) person = null;
+        Filter();
+    }
+
+    private void Filter()
+    {
+        IEnumerable<SignInRow> q = all;
+        if (person is not null) q = q.Where(a => (a.Person ?? a.Account) == person);
+        if (group is not null) q = q.Where(a => Group(a.Action) == group);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.Trim();
+            q = q.Where(a => new[] { a.Person, a.Account, a.Email, a.Organisation, a.CompanyCode, a.Detail, a.Action, a.Role }
+                              .Any(t => t?.Contains(s, StringComparison.OrdinalIgnoreCase) == true));
+        }
+        shown = q.ToList();
+    }
+
+    private Task DaysChanged(int d) { days = d; return TryAsync(ReadAsync); }
+    private Task AllOrgsChanged(bool on) { allOrgs = on; return TryAsync(ReadAsync); }
+    private void PersonChanged(string? p) { person = p; Filter(); }
+    private void GroupChanged(string? g) { group = g; Filter(); }
+    private void SearchChanged(string? s) { search = s; Filter(); }
+
+    private static string Group(string? action) => action switch
+    {
+        "LoginSuccess" => "Signed in",
+        "LoginFailed" or "LoginFailedLocked" or "LoginRefused" or "2FAFailed" or "PasswordChangeRefused" => "Failed",
+        "2FASent" or "2FAVerified" or "PasswordChanged" or "PasswordReset" or "SetupStarted" => "Codes and passwords",
+        "SwitchOrganisation" or "PersonaStarted" or "PersonaEnded" => "Organisations and viewing as",
+        "SignedOut" or "SessionTimedOut" => "Signed out",
+        "Created" or "PublicRegister" => "New accounts",
+        _ => "Other"
+    };
+
+    private static string Describe(string? action) => action switch
+    {
+        "LoginSuccess" => "Signed in", "LoginFailed" => "Wrong password", "LoginFailedLocked" => "Locked out", "LoginRefused" => "Refused (locked or inactive)",
+        "2FASent" => "Code sent", "2FAVerified" => "Code confirmed", "2FAFailed" => "Wrong code",
+        "PasswordChanged" => "Password changed", "PasswordReset" => "Password reset", "PasswordChangeRefused" => "Password change refused",
+        "SetupStarted" => "Account set-up", "SwitchOrganisation" => "Switched organisation",
+        "PersonaStarted" => "Viewing as someone", "PersonaEnded" => "Stopped viewing as",
+        "SignedOut" => "Signed out", "SessionTimedOut" => "Timed out", "Created" => "Login created", "PublicRegister" => "Registered (public page)",
+        _ => action ?? ""
+    };
+
+    private static Color GroupColor(string g) => g switch
+    {
+        "Signed in" => Color.Success, "Failed" => Color.Error, "Codes and passwords" => Color.Info, "Organisations and viewing as" => Color.Primary,
+        "New accounts" => Color.Secondary, _ => Color.Default
+    };
+
+    private static string RoleName(string? role) => role switch
+    {
+        "PortalAdmin" => "Portal Admin", "OrgAdmin" => "Org Admin", null => "", _ => role
+    };
+
+    private sealed class SignInRow
+    {
+        public long ID { get; set; }
+        public DateTime EventDate { get; set; }
+        public string? Action { get; set; }
+        public string? Account { get; set; }
+        public string? Detail { get; set; }
+        public string? Person { get; set; }
+        public string? Email { get; set; }
+        public string? Role { get; set; }
+        public string? Organisation { get; set; }
+        public string? CompanyCode { get; set; }
+        public bool IsOtherOrg { get; set; }
+    }
+
+    /// <summary>What the trail recorded with an entry, split up: "Next: Active; ::ffff:192.168.5.81; Mozilla/5.0 (Windows NT
+    /// 10.0 ...) ... Edg/158" gives the IP address 192.168.5.81, "Edge on Windows", and the rest ("Next: Active").</summary>
+    private sealed record ClientInfo(string Ip, string Browser, string Rest)
+    {
+        public static ClientInfo Parse(string? detail)
+        {
+            if (string.IsNullOrWhiteSpace(detail)) return new("", "", "");
+            var parts = detail.Split(';').Select(p => p.Trim()).ToList();
+            var ua = parts.FindIndex(p => p.StartsWith("Mozilla/", StringComparison.Ordinal));
+            var uaText = ua >= 0 ? string.Join("; ", parts.Skip(ua)) : "";
+            var before = ua >= 0 ? parts.Take(ua).ToList() : parts;
+            var ipAt = before.FindLastIndex(LooksLikeIp);
+            var ip = ipAt >= 0 ? before[ipAt].Replace("::ffff:", "") : "";
+            if (ip == "::1") ip = "this computer";
+            var rest = string.Join("; ", before.Where((_, i) => i != ipAt && before[i] != ""));
+            return new(ip, BrowserOf(uaText), rest);
+        }
+
+        private static bool LooksLikeIp(string s) =>
+            System.Net.IPAddress.TryParse(s, out _);
+
+        private static string BrowserOf(string ua)
+        {
+            if (ua == "") return "";
+            var b = ua.Contains("Edg/") ? "Edge" : ua.Contains("OPR/") ? "Opera" : ua.Contains("Firefox/") ? "Firefox"
+                  : ua.Contains("Chrome/") ? "Chrome" : ua.Contains("Safari/") ? "Safari" : "A browser";
+            var d = ua.Contains("iPhone") ? "iPhone" : ua.Contains("iPad") ? "iPad" : ua.Contains("Android") ? "Android"
+                  : ua.Contains("Windows") ? "Windows" : ua.Contains("Mac OS X") ? "Mac" : ua.Contains("Linux") ? "Linux" : "";
+            return d == "" ? b : $"{b} on {d}";
+        }
+    }
+}

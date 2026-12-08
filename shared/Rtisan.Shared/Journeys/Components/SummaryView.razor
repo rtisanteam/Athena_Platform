@@ -36,9 +36,9 @@
                                 break;
                             case "Glance":
                                 <div class="rt-glance-head">@(Data.Cohort ? "Strongest on average" : "Where you are strongest")</div>
-                                @foreach (var d in dims.OrderByDescending(d => d.Pct).Take(item.Top ?? 3)) { @GlanceLine(d) }
+                                @foreach (var d in dims.OrderByDescending(d => d.Pct).Take(item.Top ?? 3)) { @GlanceLine(d, !item.HideScores) }
                                 <div class="rt-glance-head mt-4">@(Data.Cohort ? "Weakest on average" : "Where to focus first")</div>
-                                @foreach (var d in dims.OrderBy(d => d.Pct).Take(item.Top ?? 3)) { @GlanceLine(d) }
+                                @foreach (var d in dims.OrderBy(d => d.Pct).Take(item.Top ?? 3)) { @GlanceLine(d, !item.HideScores) }
                                 break;
                             case "Results":
                                 <div class="rt-sum-cards">
@@ -48,13 +48,13 @@
                                             <div class="d-flex align-center gap-2 flex-wrap mb-1">
                                                 <span class="rt-result-name">@d.Name</span>
                                                 @if (!Data.Cohort && d.Band is not null) { <span class="rt-sum-band" style="@($"background:{Data.BandColour(d.Band)}")">@d.Band</span> }
-                                                <span class="ml-auto rt-result-score">@Show(d.Score)<span class="ace-muted"> / @(d.Max?.ToString("0.#") ?? "")</span></span>
+                                                @if (!item.HideScores) { <span class="ml-auto rt-result-score">@Show(d.Score)<span class="ace-muted"> / @(d.Max?.ToString("0.#") ?? "")</span></span> }
                                             </div>
                                             <div class="rt-sum-meter"><div style="@($"width:{d.Pct:0}%; background:{(Data.Cohort ? "var(--mud-palette-primary)" : Data.BandColour(d.Band))}")"></div></div>
                                             @if (Data.Cohort)
                                             {
                                                 <div class="ace-muted mt-2" style="font-size:13px">
-                                                    @d.People @(d.People == 1 ? "person" : "people"); from @Show(d.Low) to @Show(d.High).
+                                                    @d.People @(d.People == 1 ? "person" : "people")@(item.HideScores ? "." : $"; from {Show(d.Low)} to {Show(d.High)}.")
                                                     @string.Join(", ", d.Bands.Where(b => b.Band != "").Select(b => $"{b.People} {b.Band}"))
                                                 </div>
                                             }
@@ -77,17 +77,20 @@
                                 <div class="cfg-scroll-x">
                                     <MudSimpleTable Dense="true" Class="rt-report-table">
                                         <thead>
-                                            <tr><th>Name</th><th class="num">@(Data.Cohort ? "Average" : "Score")</th><th class="num">Out of</th>
-                                                @if (Data.Cohort) { <th class="num">Lowest</th><th class="num">Highest</th><th>Bands</th> } else { <th>Band</th> }</tr>
+                                            <tr><th>Name</th>
+                                                @if (!item.HideScores) { <th class="num">@(Data.Cohort ? "Average" : "Score")</th><th class="num">Out of</th> }
+                                                @if (Data.Cohort && !item.HideScores) { <th class="num">Lowest</th><th class="num">Highest</th> }
+                                                @if (Data.Cohort) { <th>Bands</th> } else { <th>Band</th> }</tr>
                                         </thead>
                                         <tbody>
                                             @foreach (var d in dims)
                                             {
                                                 <tr>
-                                                    <td>@d.Name</td><td class="num">@Show(d.Score)</td><td class="num">@d.Max?.ToString("0.#")</td>
+                                                    <td>@d.Name</td>
+                                                    @if (!item.HideScores) { <td class="num">@Show(d.Score)</td><td class="num">@d.Max?.ToString("0.#")</td> }
                                                     @if (Data.Cohort)
                                                     {
-                                                        <td class="num">@Show(d.Low)</td><td class="num">@Show(d.High)</td>
+                                                        @if (!item.HideScores) { <td class="num">@Show(d.Low)</td><td class="num">@Show(d.High)</td> }
                                                         <td>@foreach (var b in d.Bands.Where(b => b.Band != "")) { <span class="rt-sum-band mr-1" style="@($"background:{Data.BandColour(b.Band)}")">@b.People @b.Band</span> }</td>
                                                     }
                                                     else
@@ -130,7 +133,7 @@
             case "Bar":
             case "Column":
                 <BarChart Rows="@dims.Select(d => (d.Short, (double)(d.Score ?? 0), Data.Cohort ? null : (string?)Data.BandColour(d.Band))).ToList()"
-                          Max="max" Horizontal="@(item.ChartType == "Bar")" Zones="@Zones(dims)" />
+                          Max="max" Horizontal="@(item.ChartType == "Bar")" Zones="@Zones(dims)" ShowValues="!item.HideScores" />
                 break;
             case "StackedBar":
                 var order = Data.BandOrder();
@@ -153,11 +156,11 @@
             default:
                 if (dims.Count >= 3)
                 {
-                    <RadarChart Axes="@dims.Select(d => (d.Short, (double)(d.Score ?? 0))).ToList()" Max="max" Unit="" Format="0.#" Filled="@(item.ChartType != "RadarLine")" />
+                    <RadarChart Axes="@dims.Select(d => (d.Short, (double)(d.Score ?? 0))).ToList()" Max="max" Unit="" Format="0.#" Filled="@(item.ChartType != "RadarLine")" ShowValues="!item.HideScores" />
                 }
                 else
                 {
-                    <BarChart Rows="@dims.Select(d => (d.Short, (double)(d.Score ?? 0), (string?)null)).ToList()" Max="max" />
+                    <BarChart Rows="@dims.Select(d => (d.Short, (double)(d.Score ?? 0), (string?)null)).ToList()" Max="max" ShowValues="!item.HideScores" />
                 }
                 break;
         }
@@ -167,11 +170,11 @@
     /// its band instead, which is what Change Blockers needs: its bands come from the answers).</summary>
     private List<(double From, double To, string Colour)> Zones(List<SummaryDim> dims) => [];
 
-    private RenderFragment GlanceLine(SummaryDim d) => __builder =>
+    private RenderFragment GlanceLine(SummaryDim d, bool score) => __builder =>
     {
         <div class="rt-glance">
             <span class="rt-glance-name">@d.Name</span>
-            <span class="rt-glance-score">@Show(d.Score)</span>
+            @if (score) { <span class="rt-glance-score">@Show(d.Score)</span> }
             @if (!Data.Cohort && d.Band is not null) { <span class="rt-sum-band" style="@($"background:{Data.BandColour(d.Band)}")">@d.Band</span> }
         </div>
     };
@@ -202,6 +205,8 @@
         var dims = Data.For(i);
         return i.Measure switch
         {
+            "Strongest" when i.HideScores => null,
+            "Weakest" when i.HideScores => null,
             "Strongest" => dims.OrderByDescending(d => d.Pct).FirstOrDefault() is { } d ? $"{Show(d.Score)} out of {d.Max:0.#}" : null,
             "Weakest" => dims.OrderBy(d => d.Pct).FirstOrDefault() is { } d ? $"{Show(d.Score)} out of {d.Max:0.#}" : null,
             "Band" => Data.Cohort ? "results across everyone" : $"of {dims.Count}",

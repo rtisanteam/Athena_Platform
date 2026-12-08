@@ -136,6 +136,10 @@ else
 
             }
         </MudTabPanel>
+
+        <MudTabPanel Text="Public page" Icon="@Icons.Material.Outlined.Public">
+            @if (tabIndex == Array.IndexOf(Tabs, "public") && org.OrganisationsID is { } pubOrg) { <PublicPageTab OrganisationsID="@pubOrg" CanEdit="canAdmin" /> }
+        </MudTabPanel>
     </MudTabs>
 }
 
@@ -143,7 +147,7 @@ else
     [Parameter] public string? Code { get; set; }
     [Parameter] public string? Tab { get; set; }
 
-    private static readonly string[] Tabs = ["users", "logins", "groups", "library", "workbooks", "partners", "below"];
+    private static readonly string[] Tabs = ["users", "logins", "groups", "library", "workbooks", "partners", "below", "public"];
 
     private OrganisationRow? org;
     private OrgTreeRow? tree;

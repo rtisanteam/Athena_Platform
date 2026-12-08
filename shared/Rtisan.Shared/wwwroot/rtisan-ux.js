@@ -46,3 +46,12 @@
     }).observe(document.documentElement, { childList: true, subtree: true });
     document.addEventListener("DOMContentLoaded", scan);
 })();
+
+// a file made by the portal (e.g. the Excel download of everyone's answers), handed to the browser to save
+window.rtisanDownload = function (name, base64, type) {
+    const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: type || 'application/octet-stream' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+};

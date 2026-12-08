@@ -57,19 +57,22 @@ else
                     <div class="@($"rt-shop-top rt-shop-{j.PlaybookKind.ToLowerInvariant()}")">
                         <MudIcon Icon="@KindIcon(j.PlaybookKind)" Class="rt-shop-icon" />
                         <span class="rt-shop-kind">@JourneyText.Kind(j.PlaybookKind)</span>
-                        <span class="rt-shop-price">@JourneyText.Price(j.Price, j.Currency)</span>
+                        <span class="rt-shop-price">@(j.CanStart ? j.PriceText : $"{(j.Availability == "Closed" ? "Closed" : "Coming soon")} · {j.PriceText}")</span>
                     </div>
                     <div class="rt-shop-body">
                         <div class="rt-shop-title">@j.Name</div>
-                        @if (!string.IsNullOrEmpty(j.Summary)) { <div class="rt-shop-summary">@j.Summary</div> }
+                        @if (!string.IsNullOrEmpty(j.CardSummary ?? j.Summary)) { <div class="rt-shop-summary">@(j.CardSummary ?? j.Summary)</div> }
                         @if (!string.IsNullOrEmpty(j.Description))
                         {
                             <div class="@(expanded.Contains(j.PlaybooksID) ? "rt-shop-desc" : "rt-shop-desc rt-shop-clamp")">@j.Description</div>
                             <MudLink Typo="Typo.caption" OnClick="@(() => Toggle(j.PlaybooksID))">@(expanded.Contains(j.PlaybooksID) ? "Less" : "More about it")</MudLink>
                         }
                         <div class="rt-shop-meta">
-                            <span><MudIcon Icon="@Icons.Material.Outlined.Quiz" Size="Size.Small" /> @j.Questions questions</span>
-                            <span><MudIcon Icon="@Icons.Material.Outlined.Schedule" Size="Size.Small" /> @JourneyText.Duration(j.Questions)</span>
+                            @if (j.Questions > 0)
+                            {
+                                <span><MudIcon Icon="@Icons.Material.Outlined.Quiz" Size="Size.Small" /> @j.Questions questions</span>
+                                <span><MudIcon Icon="@Icons.Material.Outlined.Schedule" Size="Size.Small" /> @JourneyText.Duration(j.Questions)</span>
+                            }
                             @if (!j.IsOwn && j.OfferedBy is not null) { <span><MudIcon Icon="@Icons.Material.Outlined.Person" Size="Size.Small" /> @j.OfferedBy</span> }
                         </div>
                         @if (j.Done)
@@ -94,6 +97,15 @@ else
                         else if (j.InProgress)
                         {
                             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.PlayArrow" Href="@($"/journeys/run/{j.Workbook_SessionsID}")">Carry on</MudButton>
+                        }
+                        else if (j.ForBelow)
+                        {
+                            @* an administrator looking at what an organisation below theirs offers (Rab, 7 Dec 2026) *@
+                            <MudChip T="string" Variant="Variant.Text" Color="Color.Info" Icon="@Icons.Material.Outlined.AccountTree">Offered to @j.OfferedBy</MudChip>
+                        }
+                        else if (!j.CanStart)
+                        {
+                            <MudChip T="string" Variant="Variant.Text" Color="Color.Warning" Icon="@Icons.Material.Outlined.HourglassEmpty">@(j.Availability == "Closed" ? "Closed" : "Coming soon")</MudChip>
                         }
                         else
                         {
@@ -129,7 +141,8 @@ else
     private bool consent, busy, member;
 
     private bool IsAdmin => Session.Current?.Role is "OrgAdmin" or "PortalAdmin";
-    private IEnumerable<JourneyRow> Ordered => rows.OrderByDescending(r => r.PlaybooksID == Open).ThenBy(r => r.Done).ThenBy(r => r.Name);
+    private IEnumerable<JourneyRow> Ordered => rows.OrderByDescending(r => r.PlaybooksID == Open).ThenByDescending(r => r.CanStart).ThenBy(r => r.Done)
+                                                   .ThenBy(r => r.PublicOrder).ThenBy(r => r.Name);
 
     protected override Task OnInitializedAsync() => LoadAsync(async () =>
     {

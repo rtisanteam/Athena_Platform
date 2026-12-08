@@ -117,6 +117,10 @@ else
                 <MudText Typo="Typo.caption" Class="ace-muted mt-2 d-block">Select an organisation to switch to it.</MudText>
             }
         </MudTabPanel>
+
+        <MudTabPanel Text="Public page" Icon="@Icons.Material.Outlined.Public">
+            @if (tabIndex == Array.IndexOf(Tabs, "public") && org.OrganisationsID is { } pubOrg) { <PublicPageTab OrganisationsID="@pubOrg" CanEdit="canAdmin" /> }
+        </MudTabPanel>
     </MudTabs>
 }
 
@@ -124,7 +128,7 @@ else
     [Parameter] public string? Code { get; set; }
     [Parameter] public string? Tab { get; set; }
 
-    private static readonly string[] Tabs = ["users", "logins", "groups", "below"];
+    private static readonly string[] Tabs = ["users", "logins", "groups", "below", "public"];
 
     private OrganisationRow? org;
     private OrgTreeRow? tree;

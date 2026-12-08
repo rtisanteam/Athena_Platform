@@ -1,0 +1,39 @@
+@* What a person wrote in their own words (free-text questions, e.g. the Change Blockers "Your feedback"), shown after
+   the one-by-one results on their summary and on Responses (Rab, 6 Dec 2026). Short typed answers such as a name or
+   email are left out: only LongText questions. Who may see it is Portal_Session_Answers' rule (the person, or an
+   administrator). *@
+@inherits AcePage
+
+@if (!Loading && comments.Count > 0)
+{
+    <SectionHeader Title="@(Own ? "Your comments" : "Their comments")" Caption="@(Own ? "What you wrote." : "What they wrote, in their own words.")" />
+    <div class="rt-comments">
+        @foreach (var c in comments)
+        {
+            <MudPaper Outlined="true" Class="pa-4 mb-3">
+                <div class="rt-result-label">@(string.Join(" ", new[] { c.QuestionNumber, c.Title ?? c.Question }.Where(s => !string.IsNullOrWhiteSpace(s))))</div>
+                @if (!string.IsNullOrWhiteSpace(c.Question) && c.Question != c.Title) { <div class="ace-muted mb-2" style="font-size:13px">@c.Question</div> }
+                <div class="rt-comment-text">@c.ValueText</div>
+            </MudPaper>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string SessionID { get; set; } = "";
+    /// <summary>The person's own summary ("Your comments"), else an administrator's view ("Their comments").</summary>
+    [Parameter] public bool Own { get; set; }
+
+    private List<SessionAnswer> comments = [];
+    private string? loadedFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedFor == SessionID) return;
+        loadedFor = SessionID;
+        await LoadAsync(async () =>
+            comments = (await Db.QueryAsync<SessionAnswer>(
+                "select * from {S}.Portal_Session_Answers where Workbook_SessionsID = @id and QuestionType = 'LongText' and nullif(ltrim(rtrim(ValueText)), '') is not null order by QuestionOrder",
+                new { id = SessionID })).ToList());
+    }
+}

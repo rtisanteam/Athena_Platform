@@ -1,4 +1,4 @@
--- Code: View  Portal_Sessions  v1.1  The sessions the signed-in person may see: their own, or (an administrator) everyone's in the organisation and below it
+-- Code: View  Portal_Sessions  v1.2  The sessions the signed-in person may see: their own, or (an administrator) everyone's in the organisation and below it
 CREATE OR ALTER VIEW {[SchemaName]}.Portal_Sessions AS
 -- QwikWins stage 2: one row per session (a person's run through a course or form). A person sees their own sessions;
 -- an organisation's administrator sees every session in it and in the organisations below it (1.1: John Elford sees his
@@ -8,7 +8,8 @@ SELECT w.Workbook_SessionsID, w.PlaybooksID, w.OrganisationsID, Organisation = w
        PlaybookKind = ISNULL(p.PlaybookKind, 'Form'), w.UsersID, Person = COALESCE(u.uFullName, w.GuestName, w.GuestEmail), w.GuestEmail,
        w.Attempt, w.SessionStatus, w.CurrentStepKey, w.StartedDate, w.SubmittedDate, w.CompletedDate, w.IsSample,
        IsMine = CAST(CASE WHEN w.UsersID = s.Me THEN 1 ELSE 0 END AS bit),
-       Answered = (SELECT COUNT(DISTINCT r.Playbooks_QuestionsID) FROM {[SchemaName]}.Workbook_Responses r WHERE r.Workbook_SessionsID = w.Workbook_SessionsID)
+       Answered = (SELECT COUNT(DISTINCT r.Playbooks_QuestionsID) FROM {[SchemaName]}.Workbook_Responses r WHERE r.Workbook_SessionsID = w.Workbook_SessionsID),
+       Email = COALESCE(u.uEmailAddress, w.GuestEmail)   -- 1.2: for the administrators' Excel download of everyone's answers
 FROM   {[SchemaName]}.Workbook_Sessions w
 JOIN   {[SchemaName]}.Playbooks p ON p.PlaybooksID = w.PlaybooksID
 JOIN   {[SchemaName]}.Organisations wo ON wo.OrganisationsID = w.OrganisationsID

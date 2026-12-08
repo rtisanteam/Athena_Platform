@@ -1,0 +1,228 @@
+@* The Organisation record's "Public page" tab (Rab, 5 Dec 2026, docs/public-offer-design.md): the page's settings, the
+   workbooks it offers, and visitors' comments. The record has already switched the session to this organisation. *@
+@inherits AcePage
+
+@if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else if (pg is not null)
+{
+    <SectionHeader Title="Public page" Class="cfg-first"
+                   Caption="A page anyone can open without signing in: your welcome, what you offer, how to reach you. Visitors can register themselves and take what you offer for free.">
+        <Actions>
+            @if (pg.HasPage && pg.IsOn && !string.IsNullOrEmpty(pg.PublicCode))
+            {
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.OpenInNew" Href="@($"/welcome/{pg.PublicCode}?visitor=1")" Target="_blank">Open the page</MudButton>
+            }
+        </Actions>
+    </SectionHeader>
+
+    <MudGrid Spacing="2">
+        <MudItem xs="12" md="7">
+            <MudPaper Outlined="true" Class="pa-4">
+                <MudSwitch T="bool" @bind-Value="edit.IsOn" Color="Color.Success" Disabled="!CanEdit"
+                           Label="@(edit.IsOn ? "The page is on: anyone with the address can open it" : "The page is off")" />
+                <MudTextField T="string" @bind-Value="edit.PublicCode" Label="Address code" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!CanEdit"
+                              MaxLength="20" Immediate="true" OnBlur="CheckCodeAsync" Class="mt-2"
+                              HelperText="@CodeHelp" Error="@(codeProblem is not null)" ErrorText="@codeProblem" />
+                <MudTextField T="string" @bind-Value="edit.Title" Label="Title (empty: the organisation's name)" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!CanEdit" MaxLength="120" Class="mt-2" />
+                <MudTextField T="string" @bind-Value="edit.Welcome" Label="Welcome message" Variant="Variant.Outlined" Lines="6" Disabled="!CanEdit" Class="mt-2"
+                              HelperText="A blank line starts a new paragraph." />
+                <MudTextField T="string" @bind-Value="edit.Quote" Label="A quote under the welcome (optional)" Variant="Variant.Outlined" Lines="2" Disabled="!CanEdit" MaxLength="400" Class="mt-2" />
+                <MudTextField T="string" @bind-Value="edit.QuoteBy" Label="Who said it, and where" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!CanEdit" MaxLength="150" Class="mt-2" />
+                <MudGrid Spacing="1" Class="mt-1">
+                    <MudItem xs="12" sm="6"><MudTextField T="string" @bind-Value="edit.ContactName" Label="Contact name" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!CanEdit" /></MudItem>
+                    <MudItem xs="12" sm="6"><MudTextField T="string" @bind-Value="edit.ContactEmail" Label="Contact email" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!CanEdit" /></MudItem>
+                    <MudItem xs="12" sm="6"><MudTextField T="string" @bind-Value="edit.ContactPhone" Label="Phone" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!CanEdit" /></MudItem>
+                    <MudItem xs="12" sm="6"><MudTextField T="string" @bind-Value="edit.Website" Label="Website" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!CanEdit" /></MudItem>
+                </MudGrid>
+                <div class="ace-muted mt-1" style="font-size:12px">Empty contact details fall back to the organisation's own email, phone and website.</div>
+                <MudSwitch T="bool" @bind-Value="edit.RegisterOn" Color="Color.Primary" Disabled="!CanEdit" Class="mt-3" Label="Visitors can register themselves" />
+                <MudSwitch T="bool" @bind-Value="edit.FeedbackOn" Color="Color.Primary" Disabled="!CanEdit" Label="Visitors can leave comments" />
+                <MudSelect T="string" @bind-Value="edit.JoinOrganisationsID" Label="People who register join" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!CanEdit" Class="mt-2">
+                    @foreach (var o in tree) { <MudSelectItem Value="@o.OrganisationsID">@o.Organisation@(o.OrganisationsID == OrganisationsID ? " (this organisation)" : "")</MudSelectItem> }
+                </MudSelect>
+                @if (CanEdit)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Save" Class="mt-3" Disabled="busy" OnClick="SavePageAsync">Save the page</MudButton>
+                }
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="5">
+            <MudPaper Outlined="true" Class="pa-4">
+                <div class="rt-glance-head">The address</div>
+                @if (string.IsNullOrEmpty(pg.PublicCode))
+                {
+                    <div class="ace-muted">Give the page an address code and save it.</div>
+                }
+                else
+                {
+                    <div><code>/welcome/@pg.PublicCode</code> on this portal</div>
+                    <div class="ace-muted mt-1" style="font-size:13px">With its own web address set up on the server, <code>@(pg.PublicCode).<em>portal address</em></code> opens it too.</div>
+                }
+                <div class="rt-glance-head mt-4">Registered from the page</div>
+                <div>@pg.Members @(pg.Members == 1 ? "person" : "people") in @(pg.JoinOrganisation ?? pg.Organisation)</div>
+                <div class="ace-muted mt-1" style="font-size:13px">They sign in on the page with their email address and password, and see what is offered under Courses and apps.</div>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <SectionHeader Title="Groups on the page" Caption="Visitors pick a group from the list on the page; its introduction shows above its cards. A group is named on each workbook (its Public page tab)." />
+    @foreach (var g in groupRows)
+    {
+        <MudPaper Outlined="true" Class="pa-3 mb-2">
+            <div class="rt-fb-head">@g.GroupName</div>
+            <MudTextField T="string" @bind-Value="g.Intro" Label="Its introduction" Variant="Variant.Outlined" Lines="4" Disabled="!CanEdit" HelperText="A blank line starts a new paragraph." />
+            @if (CanEdit) { <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Save" Class="mt-2" Disabled="busy" OnClick="@(() => SaveGroupAsync(g))">Save</MudButton> }
+        </MudPaper>
+    }
+    @if (CanEdit)
+    {
+        <MudPaper Outlined="true" Class="pa-3 mb-2">
+            <div class="rt-fb-head">An introduction for another group</div>
+            <MudTextField T="string" @bind-Value="newGroup.GroupName" Label="Group (as named on its workbooks)" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="60" Immediate="true" />
+            <MudTextField T="string" @bind-Value="newGroup.Intro" Label="Its introduction" Variant="Variant.Outlined" Lines="3" Class="mt-2" />
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Add" Class="mt-2" Disabled="@(busy || string.IsNullOrWhiteSpace(newGroup.GroupName))" OnClick="@(() => SaveGroupAsync(newGroup))">Add</MudButton>
+        </MudPaper>
+    }
+
+    <SectionHeader Title="What the page offers"
+                   Caption="Whether a workbook shows is set on the workbook itself (its Public page tab, or the forms builder's Workbooks tab). Workbooks of the organisations above this one that they show appear on this page too." />
+    @if (workbooks.Count == 0)
+    {
+        <div class="ace-muted">No workbooks in this organisation yet.</div>
+    }
+    else
+    {
+        <div class="cfg-scroll-x">
+            <MudSimpleTable Dense="true" Hover="true">
+                <thead><tr><th>On the page</th><th>Workbook</th><th>Group</th><th>Kind</th><th>Availability</th><th>Price</th><th class="num">Order</th></tr></thead>
+                <tbody>
+                    @foreach (var w in workbooks)
+                    {
+                        <tr>
+                            <td>@if (w.IsPublic) { <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Text">Shown</MudChip> } else { <span class="ace-muted">Not shown</span> }</td>
+                            <td><MudLink Href="@($"/playbook/{w.PlaybooksID}")">@(w.CardTitle ?? w.Name)</MudLink></td>
+                            <td>@(w.GroupName ?? "More")</td>
+                            <td>@JourneyText.Kind(w.PlaybookKind)</td>
+                            <td>@w.AvailabilityText</td>
+                            <td>@w.PriceText</td>
+                            <td class="num">@w.DisplayOrder</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </div>
+    }
+
+    <SectionHeader Title="@($"Comments from visitors{(pg.Unread > 0 ? $" ({pg.Unread} new)" : "")}")" />
+    @if (feedback.Count == 0)
+    {
+        <div class="ace-muted">No comments yet.</div>
+    }
+    else
+    {
+        <div class="cfg-scroll-x">
+            <MudSimpleTable Dense="true" Hover="true">
+                <thead><tr><th style="width:90px"></th><th style="width:130px">When</th><th>From</th><th>Comment</th></tr></thead>
+                <tbody>
+                    @foreach (var f in feedback)
+                    {
+                        <tr>
+                            <td>@if (f.IsRead) { <span class="ace-muted">Read</span> } else if (CanEdit) { <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => MarkReadAsync(f))">Mark read</MudButton> } else { <span>New</span> }</td>
+                            <td>@f.Created.ToString("d MMM yyyy HH:mm")</td>
+                            <td>@(f.Name ?? "Anonymous")@if (!string.IsNullOrEmpty(f.Email)) { <br /><a href="@($"mailto:{f.Email}")">@f.Email</a> }</td>
+                            <td style="white-space:pre-line">@f.Message</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </div>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public string OrganisationsID { get; set; } = "";
+    [Parameter] public bool CanEdit { get; set; }
+
+    private PublicPageRow? pg;
+    private PublicPageRow edit = new();
+    private List<PublicPageRow> tree = [];
+    private List<PublicWorkbookRow> workbooks = [];
+    private List<PublicFeedbackRow> feedback = [];
+    private List<PublicGroupRow> groupRows = [];
+    private PublicGroupRow newGroup = new();
+    private string? codeProblem;
+    private bool busy;
+
+    private string CodeHelp => string.IsNullOrEmpty(edit.PublicCode) ? "3 to 20 letters, digits or hyphens, e.g. JERLS" : $"The page: /welcome/{edit.PublicCode.Trim().ToUpperInvariant()}";
+
+    private string? loadedFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedFor == OrganisationsID) return;
+        loadedFor = OrganisationsID;
+        await LoadAsync(ReadAsync);
+    }
+
+    private async Task ReadAsync()
+    {
+        tree = await Db.QueryAsync<PublicPageRow>("select * from {S}.Portal_Public_Pages order by Organisation");
+        pg = tree.FirstOrDefault(t => t.OrganisationsID == OrganisationsID);
+        if (pg is null) return;
+        edit = new PublicPageRow
+        {
+            OrganisationsID = pg.OrganisationsID, PublicCode = pg.PublicCode ?? SuggestCode(pg.CompanyCode), IsOn = pg.IsOn, Title = pg.Title,
+            Welcome = pg.Welcome, ContactName = pg.ContactName, ContactEmail = pg.ContactEmail, ContactPhone = pg.ContactPhone,
+            Website = pg.Website, Quote = pg.Quote, QuoteBy = pg.QuoteBy, FeedbackOn = pg.FeedbackOn, RegisterOn = pg.RegisterOn, JoinOrganisationsID = pg.JoinOrganisationsID ?? pg.OrganisationsID
+        };
+        // tree: this organisation and those below it (the session is on this organisation), any of which people who register can join
+        workbooks = await Db.QueryAsync<PublicWorkbookRow>("select * from {S}.Portal_Public_Workbooks where OrganisationsID = @o order by IsPublic desc, DisplayOrder, Name", new { o = OrganisationsID });
+        groupRows = await Db.QueryAsync<PublicGroupRow>("select * from {S}.Portal_Public_Groups where OrganisationsID = @o order by GroupName", new { o = OrganisationsID });
+        feedback = await Db.QueryAsync<PublicFeedbackRow>("select * from {S}.Portal_Public_Feedback where OrganisationsID = @o order by Created desc", new { o = OrganisationsID });
+    }
+
+    /// <summary>A first suggestion from the company code: QWSJERLS gives JERLS (the product prefix dropped).</summary>
+    private static string? SuggestCode(string? company) =>
+        company is null ? null : company.Length > 6 && company[..3] is "QWS" or "ACE" or "CFG" ? company[3..] : company;
+
+    private async Task CheckCodeAsync()
+    {
+        if (!CanEdit || string.IsNullOrWhiteSpace(edit.PublicCode)) { codeProblem = null; return; }
+        await TryAsync(async () =>
+        {
+            var r = await Db.ProcAsync<CodeCheck>("Public_Manage", new { inCmd = "CODECHECK", inOrgID = OrganisationsID, inValues = Json(new { edit.PublicCode }) });
+            codeProblem = r.FirstOrDefault()?.Problem;
+        });
+    }
+
+    private async Task SavePageAsync()
+    {
+        busy = true;
+        var ok = await TryAsync(() => Db.ProcAsync("Public_Manage", new
+        {
+            inCmd = "PAGESAVE", inOrgID = OrganisationsID,
+            inValues = Json(new { edit.PublicCode, edit.IsOn, edit.Title, edit.Welcome, edit.ContactName, edit.ContactEmail, edit.ContactPhone, edit.Website,
+                                  edit.FeedbackOn, edit.RegisterOn, edit.JoinOrganisationsID, edit.Quote, edit.QuoteBy })
+        }), "The public page is saved.");
+        busy = false;
+        if (ok) { codeProblem = null; await TryAsync(ReadAsync); }
+    }
+
+    private async Task SaveGroupAsync(PublicGroupRow g)
+    {
+        busy = true;
+        var ok = await TryAsync(() => Db.ProcAsync("Public_Manage", new { inCmd = "GROUPSAVE", inOrgID = OrganisationsID, inValues = Json(new { g.GroupName, g.Intro }) }), "Saved.");
+        busy = false;
+        if (ok) { newGroup = new(); await TryAsync(ReadAsync); }
+    }
+
+    private async Task MarkReadAsync(PublicFeedbackRow f)
+    {
+        if (await TryAsync(() => Db.ProcAsync("Public_Manage", new { inCmd = "FEEDBACKREAD", inID = f.Public_FeedbackID })))
+            await TryAsync(ReadAsync);
+    }
+
+    private static string Json(object o) => System.Text.Json.JsonSerializer.Serialize(o);
+
+    private sealed class CodeCheck { public string? Problem { get; set; } }
+}

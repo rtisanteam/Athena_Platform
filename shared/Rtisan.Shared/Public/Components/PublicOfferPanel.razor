@@ -1,0 +1,141 @@
+@* One workbook on the public page (Rab, 6 Dec 2026: "move the modules public page to each playbook/workbook ... enable it
+   to appear on the public page with the toggle once you have completed all the required information"). On the
+   workbook's record and, for each of its workbooks, on its Library playbook and in the forms builder. The switch to
+   show it opens once it has what a visitor reads: what its card says, and its group (Public_Manage OFFERSAVE checks
+   the same). *@
+@inherits AcePage
+
+@if (Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+else if (o is not null)
+{
+    <MudPaper Outlined="true" Class="pa-4">
+        @if (ShowName) { <div class="rt-fb-head">@o.Name</div> }
+        <div class="d-flex flex-wrap gap-4 mb-3">
+            <div>
+                <div class="rt-glance-head">Needed to show it</div>
+                <div>@Tick(HasCard) What its card says</div>
+                <div>@Tick(HasGroup) Its group on the page</div>
+            </div>
+            <div>
+                <div class="rt-glance-head">Where it shows</div>
+                @if (pages.Count == 0)
+                {
+                    <div class="ace-muted" style="max-width:420px">No public page is switched on here yet: set one up on the Organisation record, Public page tab.</div>
+                }
+                else
+                {
+                    @foreach (var pg in pages) { <div><MudLink Href="@($"/welcome/{pg.PublicCode}")" Target="_blank">/welcome/@pg.PublicCode</MudLink> <span class="ace-muted">(@pg.Organisation)</span></div> }
+                }
+            </div>
+        </div>
+
+        <MudSwitch T="bool" Value="edit.IsPublic" ValueChanged="@(v => edit.IsPublic = v)" Color="Color.Success" Disabled="@(!Editable || !edit.IsPublic && !Complete)"
+                   Label="@(edit.IsPublic ? "Shown on the public page" : Complete ? "Show it on the public page" : "Show it on the public page (fill in what is needed first)")" />
+
+        <MudGrid Spacing="1" Class="mt-1">
+            <MudItem xs="12" sm="6">
+                @* a plain box that counts as you type (Rab, 7 Dec 2026: a dropdown with nothing in it looked stuck); the groups
+                   already in use are offered as buttons under it *@
+                <MudTextField T="string" @bind-Value="edit.GroupName" Label="Group on the page *" Variant="Variant.Outlined" Margin="Margin.Dense"
+                              MaxLength="60" Disabled="!Editable" Immediate="true" Clearable="true"
+                              HelperText="Type a name, e.g. Cyber Leadership: visitors pick a group from a list, then see what is in it" />
+                @if (Editable && groups.Count > 0)
+                {
+                    <div class="d-flex flex-wrap align-center gap-1 mt-1">
+                        <span class="ace-muted" style="font-size:12px">In use:</span>
+                        @foreach (var g in groups) { <MudChip T="string" Size="Size.Small" Variant="@(g == edit.GroupName ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="@(() => edit.GroupName = g)">@g</MudChip> }
+                    </div>
+                }
+            </MudItem>
+            <MudItem xs="12" sm="6"><MudTextField T="string" @bind-Value="edit.CardTitle" Label="Title on the card (empty: its name)" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!Editable" /></MudItem>
+            <MudItem xs="12">
+                <MudTextField T="string" @bind-Value="edit.CardSummary" Label="What its card says *" Variant="Variant.Outlined" Lines="5" Disabled="!Editable" Immediate="true" MaxLength="2000"
+                              HelperText="@(string.IsNullOrWhiteSpace(o.Summary) ? "A blank line starts a new paragraph." : "A blank line starts a new paragraph. Empty: the playbook's summary.")" />
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudSelect T="string" @bind-Value="edit.Availability" Label="Availability" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!Editable">
+                    <MudSelectItem Value="@("Available")">Available</MudSelectItem>
+                    <MudSelectItem Value="@("ComingSoon")">Coming soon</MudSelectItem>
+                    <MudSelectItem Value="@("Closed")">Closed</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="6" sm="2"><MudSwitch T="bool" @bind-Value="edit.IsFree" Color="Color.Primary" Label="Free" Class="mt-2" Disabled="!Editable" /></MudItem>
+            <MudItem xs="6" sm="3">
+                @if (!edit.IsFree)
+                {
+                    <MudNumericField T="decimal?" @bind-Value="edit.Price" Label="Price (£; empty: Cost TBC)" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" Min="0" Disabled="!Editable" />
+                }
+            </MudItem>
+            <MudItem xs="12" sm="3"><MudNumericField T="int" @bind-Value="edit.DisplayOrder" Label="Order on the page" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="!Editable" /></MudItem>
+        </MudGrid>
+        <div class="ace-muted mt-1" style="font-size:12px">Payment is not built yet: a priced one shows its price. Coming soon or Closed cannot be started.</div>
+        @if (Editable)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Save" Class="mt-3" Disabled="busy" OnClick="SaveAsync">Save</MudButton>
+        }
+    </MudPaper>
+}
+
+@code {
+    /// <summary>The workbook.</summary>
+    [Parameter, EditorRequired] public string PlaybookID { get; set; } = "";
+    [Parameter] public bool CanEdit { get; set; }
+    /// <summary>Show the workbook's name at the top (in a list of several).</summary>
+    [Parameter] public bool ShowName { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private PublicWorkbookRow? o;
+    private PublicWorkbookRow edit = new();
+    private List<PublicPageRow> pages = [];
+    private List<string> groups = [];
+    private bool busy;
+    private string? loadedFor;
+
+    private bool HasCard => !string.IsNullOrWhiteSpace(edit.CardSummary) || !string.IsNullOrWhiteSpace(o?.Summary);
+    private bool HasGroup => !string.IsNullOrWhiteSpace(edit.GroupName);
+    private bool Complete => HasCard && HasGroup;
+    /// <summary>Only its own organisation's administrators change it.</summary>
+    private bool Editable => CanEdit && o?.IsMine == true;
+
+    private static RenderFragment Tick(bool done) => __builder =>
+    {
+        <MudIcon Icon="@(done ? Icons.Material.Filled.CheckCircle : Icons.Material.Outlined.RadioButtonUnchecked)" Size="Size.Small"
+                 Color="@(done ? Color.Success : Color.Default)" Style="vertical-align:middle" />
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedFor == PlaybookID) return;
+        loadedFor = PlaybookID;
+        await LoadAsync(ReadAsync);
+    }
+
+    private async Task ReadAsync()
+    {
+        o = await Db.FirstAsync<PublicWorkbookRow>("select * from {S}.Portal_Public_Workbooks where PlaybooksID = @id", new { id = PlaybookID });
+        if (o is null) return;
+        edit = o.Copy();
+        pages = await Db.QueryAsync<PublicPageRow>("select * from {S}.Portal_Public_Pages where HasPage = 1 and IsOn = 1 order by Organisation");
+        groups = (await Db.QueryAsync<string>("select distinct GroupName from {S}.Portal_Public_Workbooks where GroupName is not null")).ToList();
+    }
+
+    private Task<IEnumerable<string>> SearchGroups(string? text, CancellationToken _) =>
+        Task.FromResult(groups.Where(g => string.IsNullOrWhiteSpace(text) || g.Contains(text, StringComparison.OrdinalIgnoreCase)));
+
+    private async Task SaveAsync()
+    {
+        busy = true;
+        var ok = await TryAsync(() => Db.ProcAsync("Public_Manage", new
+        {
+            inCmd = "OFFERSAVE", inPlaybookID = PlaybookID,
+            inValues = System.Text.Json.JsonSerializer.Serialize(new { edit.IsPublic, edit.Availability, edit.IsFree, edit.Price, edit.CardTitle, edit.CardSummary, edit.DisplayOrder, edit.GroupName })
+        }), edit.IsPublic ? "Saved: it shows on the public page." : "Saved.");
+        busy = false;
+        if (ok)
+        {
+            loadedFor = null;
+            await TryAsync(ReadAsync);
+            await Changed.InvokeAsync();
+        }
+    }
+}

@@ -1,4 +1,4 @@
--- Code: Procedure  Playbook_Import  v1.0  A new Library playbook from the Excel playbook template (checked first, then written in one go)
+-- Code: Procedure  Playbook_Import  v1.1  A new Library playbook from the Excel playbook template (checked first, then written in one go)
 CREATE OR ALTER PROCEDURE {[SchemaName]}.Playbook_Import (
         @inCmd          varchar(10),                -- CHECK (what is wrong, and what it would make) | IMPORT (check, then write it)
         @inJson         nvarchar(max),              -- the workbook as read by the portal (PlaybookTemplate.cs): see Purpose
@@ -34,6 +34,7 @@ as
 --[            returned. Score formulas, show-when and rule expressions are checked for the keys they use; their arithmetic
 --[            is checked when they are first worked out (or with the forms builder's FORMULACHECK).
 --[1.0              04/12/26    Rab / Claude    Initial release
+--[1.1              05/12/26    Rab / Claude    Rule lines may compare {S:MAXRISK} (a score rule), as the Cyber Essentials playbooks do
 set nocount on
 set xact_abort on
 declare @Org nvarchar(20), @Now datetime = getdate(), @Active nvarchar(20) = {[SchemaName]}.KW('RecordState', 'Active'),
@@ -313,8 +314,8 @@ from   @L l
 cross  apply (select Tok = substring(s.value, 1, iif(charindex('}', s.value) > 1, charindex('}', s.value) - 1, 0)), Kind = upper(left(s.value, 1)), Ref = upper(substring(s.value, 3, iif(charindex('}', s.value) > 3, charindex('}', s.value) - 3, 0)))
               from string_split(concat(l.FieldRef, ' ', l.ValueRef), '{') s where (s.value like 'R:%}%' or s.value like 'A:%}%')) t
 where  (t.Kind = 'R' and not exists (select 1 from @R x where x.K = t.Ref)) or (t.Kind = 'A' and not exists (select 1 from @D d where d.K = t.Ref))
-insert @P select 'RuleLines', RowNo, N'The field is written {R:key} (a rule) or {A:key} (an item).', 'Error'
-from   @L where FieldRef is not null and FieldRef not like '{[RA]:%}'
+insert @P select 'RuleLines', RowNo, N'The field is written {R:key} (a rule), {A:key} (an item) or {S:MAXRISK} (a score rule: the highest risk of the file''s rows).', 'Error'
+from   @L where FieldRef is not null and FieldRef not like '{[RA]:%}' and upper(FieldRef) not in ('{S:MAXRISK}', '{S:PASSEDPCT}')
 
 ---------------------------------------------------------------------------------------------- CHECK: the problems, then what it would make
 if @inCmd = 'CHECK' or exists (select 1 from @P where Severity = 'Error') BEGIN

@@ -12,7 +12,8 @@
           "ConnectionStrings__Worker": "Server=localhost\\SQLEXPRESS;Database=Rtisan_Live;Integrated Security=True;TrustServerCertificate=True;Application Name=QwikWins Worker",
           "Portal__DirectorySchema": "QWS",
           "Portal__ShowTwoFactorCodeOnScreen": "true",
-          "Worker__Enabled": "false"
+          "Worker__Enabled": "false",
+          "Public__HostSuffix": "localhost"
         }
       }
     }

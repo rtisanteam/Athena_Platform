@@ -55,7 +55,35 @@ public static class RtisanShared
         services.AddScoped<LayoutState>();
         services.AddScoped<AceDb>();
         services.AddSingleton<SupportFiles>();
+        services.AddScoped<Public.PublicService>();
         return services;
+    }
+
+    /// <summary>An organisation's public page by its own web address (Rab, 5 Dec 2026): with the setting
+    /// <c>Public:HostSuffix</c> (e.g. <c>portal.qwikwins.co.uk</c>), a visitor to <c>JERLS.portal.qwikwins.co.uk/</c> who
+    /// is not signed in is sent to <c>/welcome/JERLS</c>. It needs a wildcard DNS entry and certificate for the suffix.
+    /// Without the setting it does nothing. <code>app.UseRtisanPublicHosts();</code> (before the endpoints).</summary>
+    public static WebApplication UseRtisanPublicHosts(this WebApplication app)
+    {
+        var suffix = app.Configuration["Public:HostSuffix"]?.Trim().TrimStart('.').ToLowerInvariant();
+        if (string.IsNullOrEmpty(suffix)) return app;
+        var product = app.Services.GetRequiredService<IOptions<PortalProduct>>().Value;
+        app.Use(async (http, next) =>
+        {
+            var host = http.Request.Host.Host.ToLowerInvariant();
+            if (http.Request.Path == "/" && host.EndsWith("." + suffix, StringComparison.Ordinal)
+                && http.Request.Cookies[product.TokenCookie] is null)
+            {
+                var label = host[..^(suffix.Length + 1)];
+                if (label.Length is >= 3 and <= 20 && !label.Contains('.') && label.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'))
+                {
+                    http.Response.Redirect("/welcome/" + label.ToUpperInvariant());
+                    return;
+                }
+            }
+            await next();
+        });
+        return app;
     }
 
     /// <summary>The shared endpoints that are not pages: the pictures in support messages (/support-file/{name}).

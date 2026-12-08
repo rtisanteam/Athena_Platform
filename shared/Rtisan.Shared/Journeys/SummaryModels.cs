@@ -45,6 +45,9 @@ public sealed class SummaryItem
     public string? Text { get; set; }
     /// <summary>Only the first n (after sorting).</summary>
     public int? Top { get; set; }
+    /// <summary>Leave the numbers off (Rab, 5 Dec 2026, Change Blockers): bands, names and wording only; a chart keeps its
+    /// shape but drops its values and scale.</summary>
+    public bool HideScores { get; set; }
 
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
 

@@ -25,7 +25,7 @@ else if (member)
             <StatCard Label="Completed" Value="@done.Count.ToString()" Icon="@Icons.Material.Outlined.TaskAlt" Href="/journeys/results" />
         </MudItem>
         <MudItem xs="12" sm="4">
-            <StatCard Label="Courses and apps available" Value="@apps.Count.ToString()" Icon="@Icons.Material.Outlined.Apps" Href="/journeys" />
+            <StatCard Label="Courses and apps available" Value="@apps.Count(a => a.CanStart).ToString()" Icon="@Icons.Material.Outlined.Apps" Href="/journeys" />
         </MudItem>
     </MudGrid>
 
@@ -80,15 +80,19 @@ else if (member)
         </div>
     }
 
-    @if (apps.Any(a => a.MySessions == 0))
+    @if (apps.Any(a => a.MySessions == 0 && a.CanStart))
     {
         <SectionHeader Title="Not tried yet" Caption="More you can take." />
         <div class="d-flex gap-2 flex-wrap mb-4">
-            @foreach (var a in apps.Where(a => a.MySessions == 0))
+            @foreach (var a in apps.Where(a => a.MySessions == 0 && a.CanStart))
             {
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Apps" Href="@($"/journeys?open={a.PlaybooksID}")">@a.Name</MudButton>
             }
         </div>
+    }
+    @if (apps.Count(a => !a.CanStart) is > 0 and var soon)
+    {
+        <div class="ace-muted mb-4"><MudIcon Icon="@Icons.Material.Outlined.HourglassEmpty" Size="Size.Small" /> @soon more @(soon == 1 ? "is" : "are") coming soon: <MudLink Href="/journeys">see them</MudLink>.</div>
     }
 }
 else

@@ -3,12 +3,17 @@
     @* the simple view (Rab, 4 Dec 2026): the person's own actions only *@
     <MudNavMenu Class="ace-nav" Color="Color.Primary" Bordered="true">
         <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.TaskAlt">My actions</MudNavLink>
+        @* the shop (Rab, 7 Dec 2026): courses, apps and diagnostics to take, and their results, as in QwikWins *@
+        <MudNavLink Href="/journeys" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Apps">Courses and apps</MudNavLink>
+        <MudNavLink Href="/journeys/results" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Insights">My results</MudNavLink>
     </MudNavMenu>
 }
 else
 {
 <MudNavMenu Class="ace-nav" Color="Color.Primary" Bordered="true">
     <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Dashboard">Dashboard</MudNavLink>
+    <MudNavLink Href="/journeys" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Apps">Courses and apps</MudNavLink>
+    <MudNavLink Href="/journeys/results" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Insights">My results</MudNavLink>
     <MudNavLink Href="/library" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.LocalLibrary">Library</MudNavLink>
     <MudNavLink Href="/workbooks" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.MenuBook">Workbooks</MudNavLink>
 
@@ -21,6 +26,7 @@ else
         <MudNavGroup Title="Admin" Icon="@Icons.Material.Outlined.AdminPanelSettings" Expanded="false">
             <MudNavLink Href="/organisations" Icon="@Icons.Material.Outlined.Domain">Organisations</MudNavLink>
             <MudNavLink Href="/admin/activity" Icon="@Icons.Material.Outlined.ManageHistory">Activity log</MudNavLink>
+            <MudNavLink Href="/admin/sign-ins" Icon="@Icons.Material.Outlined.Login">Sign-ins</MudNavLink>
             @if (Role == "PortalAdmin")
             {
                 <MudNavLink Href="/admin/tasks" Icon="@Icons.Material.Outlined.Schedule">Task queue</MudNavLink>

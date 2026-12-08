@@ -3,6 +3,7 @@
    got, and its summary; above them the group summary (stage 4: the workbook's group summary as designed in the chart
    designer, else the standard one) over each person's latest submitted session. Portal_Sessions, Portal_Cohort_Results. *@
 @inherits AcePage
+@inject IJSRuntime JS
 
 <PageTitle>Responses · @Product.Name</PageTitle>
 <PageHeading Title="@($"Responses{(rows.FirstOrDefault() is { } f ? $": {f.Workbook}" : "")}")" Subtitle="Everyone who has started or submitted it, newest first">
@@ -23,8 +24,45 @@ else
     </div>
     @if (cohort.Count > 0)
     {
-        <SectionHeader Title="@(groupName ?? "Group summary")" Caption="Everyone's latest submitted answers." Class="cfg-first" />
-        <div class="mb-5"><SummaryView Items="groupItems" Data="@SummaryData.FromCohort(rows.FirstOrDefault()?.Workbook, cohort)" /></div>
+        @* whose chart (Rab, 6 Dec 2026): everyone's average by default, or one person's own summary; searchable for when
+           there are many *@
+        @* made to stand out (Rab, 6 Dec 2026): a shaded panel with a heading *@
+        <div class="rt-who-panel">
+            <div class="rt-who-head">
+                <MudIcon Icon="@(picked is null ? Icons.Material.Outlined.Groups : Icons.Material.Outlined.Person)" Color="Color.Primary" />
+                <div>
+                    <div class="rt-who-title">Whose results are shown</div>
+                    <div class="ace-muted" style="font-size:13px">@(picked is null ? "Everyone's average. Pick a person, or type a name, to see their own chart." : $"{picked.Person} only. Clear the box to go back to everyone.")</div>
+                </div>
+            </div>
+            <div class="d-flex align-center gap-2 flex-wrap">
+                <MudAutocomplete T="SessionRow" Value="picked" ValueChanged="PickAsync" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                 SearchFunc="SearchPeople" ToStringFunc="@(s => s is null ? "" : PersonLabel(s))" Clearable="true" ResetValueOnEmptyText="true"
+                                 Placeholder="Everyone (average)" MaxItems="null" AdornmentIcon="@Icons.Material.Outlined.Search" Class="rt-who" />
+                @* the list's order (Rab, 7 Dec 2026): newest submissions first, or by name to find someone *@
+                <MudButtonGroup Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="rt-who-order">
+                    <MudButton StartIcon="@Icons.Material.Outlined.Schedule" Variant="@(byName ? Variant.Outlined : Variant.Filled)" OnClick="@(() => byName = false)">Latest first</MudButton>
+                    <MudButton StartIcon="@Icons.Material.Outlined.SortByAlpha" Variant="@(byName ? Variant.Filled : Variant.Outlined)" OnClick="@(() => byName = true)">A to Z</MudButton>
+                </MudButtonGroup>
+                @if (picked is not null)
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Groups" OnClick="@(() => PickAsync(null))">Back to everyone</MudButton>
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.OpenInNew" Href="@($"/journeys/summary/{picked.Workbook_SessionsID}")">Their full summary</MudButton>
+                }
+            </div>
+        </div>
+        @if (picked is null)
+        {
+            <SectionHeader Title="@(groupName ?? "Group summary")" Caption="Everyone's latest submitted answers." Class="cfg-first" />
+            <div class="mb-5"><SummaryView Items="groupItems" Data="@SummaryData.FromCohort(rows.FirstOrDefault()?.Workbook, cohort)" /></div>
+        }
+        else
+        {
+            <SectionHeader Title="@($"{picked.Person}'s summary")" Caption="@($"Attempt {picked.Attempt}, submitted {picked.SubmittedDate:d MMM yyyy HH:mm}: what they see.")" Class="cfg-first" />
+            @if (pickedResults.Count == 0) { <MudAlert Severity="Severity.Info" Dense="true" Class="mb-5">No results were worked out for this one.</MudAlert> }
+            else { <div class="mb-5"><SummaryView Items="personItems" Data="@SummaryData.FromSession(picked, pickedResults)" /></div> }
+            <div class="mb-5"><SessionComments SessionID="@picked.Workbook_SessionsID" /></div>
+        }
         <SectionHeader Title="Each person" />
     }
     <MudPaper Outlined="true" Class="cfg-scroll-x">
@@ -46,6 +84,37 @@ else
             </tbody>
         </MudSimpleTable>
     </MudPaper>
+
+    @* every answer, a row per session and a column per question, and the Excel download (Rab, 6 Dec 2026) *@
+    @if (all is not null && all.Columns.Count > 0)
+    {
+        <SectionHeader Title="All answers" Caption="Every answer given: a row per person (each attempt), a column per question. Rankings show in order, first choice first. Hover over a heading for the whole question.">
+            <Actions>
+                <MudSwitch T="bool" @bind-Value="latestOnly" Color="Color.Primary" Size="Size.Small" Disabled="@(EarlierAttempts == 0)"
+                           Label="@(EarlierAttempts == 0 ? "Latest attempt only (nobody has taken it twice yet)" : $"Latest attempt only ({EarlierAttempts} earlier {(EarlierAttempts == 1 ? "attempt" : "attempts")})")" />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Outlined.FileDownload" Disabled="busy" OnClick="DownloadAsync">Download to Excel</MudButton>
+            </Actions>
+        </SectionHeader>
+        <div class="rt-answers">
+            <table>
+                <thead>
+                    <tr><th class="rt-answers-person">Person</th><th class="num">Attempt</th><th>Submitted</th>
+                        @foreach (var c in all.Columns) { <th title="@c.Question">@c.Heading</th> }</tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in AnswerRows)
+                    {
+                        <tr>
+                            <td class="rt-answers-person">@r.Person@if (!string.IsNullOrEmpty(r.Email)) { <div class="ace-muted" style="font-size:11px">@r.Email</div> }</td>
+                            <td class="num">@r.Attempt</td>
+                            <td style="white-space:nowrap">@(r.SubmittedDate?.ToString("d MMM yyyy HH:mm") ?? "In progress")</td>
+                            @foreach (var c in all.Columns) { <td>@all.Cell(r.Workbook_SessionsID, c.QuestionID)</td> }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 }
 
 @code {
@@ -56,6 +125,53 @@ else
     private List<CohortRow> cohort = [];
     private List<SummaryItem> groupItems = SummaryItem.Standard("Cohort");
     private string? groupName;
+    private AllAnswers? all;
+    private bool latestOnly, busy;
+
+    /// <summary>The sessions in the All answers table: each person's latest attempt only, or every attempt.</summary>
+    /// <remarks>Newest first, by when it was submitted (one in progress: when it was started) (Rab, 6 Dec 2026).</remarks>
+    private IEnumerable<SessionRow> AnswerRows => (latestOnly
+        ? rows.GroupBy(Who).Select(g => g.OrderByDescending(r => r.Attempt).First())
+        : rows).OrderByDescending(r => r.SubmittedDate ?? r.StartedDate);
+
+    /// <summary>How many sessions are earlier attempts of someone who took it again (what Latest attempt only hides).</summary>
+    private int EarlierAttempts => rows.Count - rows.Select(Who).Distinct().Count();
+    private static string Who(SessionRow r) => r.Email ?? r.Person ?? r.Workbook_SessionsID;
+
+    // one person's chart (the Show list): their submitted session, its results, and the workbook's personal summary layout
+    private SessionRow? picked;
+    private List<SessionResult> pickedResults = [];
+    private List<SummaryItem> personItems = SummaryItem.Standard("Personal");
+
+    /// <summary>The Show list by name (A to Z), else newest submissions first.</summary>
+    private bool byName;
+
+    private static string PersonLabel(SessionRow s) => $"{s.Person} · {s.SubmittedDate:d MMM yyyy HH:mm}{(s.Attempt > 1 ? $" · attempt {s.Attempt}" : "")}";
+
+    /// <summary>The submitted sessions matching what is typed (name or email): newest first, or by name (byName).</summary>
+    private Task<IEnumerable<SessionRow>> SearchPeople(string? text, CancellationToken _)
+    {
+        var found = rows.Where(r => r.Done)
+            .Where(r => string.IsNullOrWhiteSpace(text) || (r.Person ?? "").Contains(text, StringComparison.OrdinalIgnoreCase)
+                        || (r.Email ?? "").Contains(text, StringComparison.OrdinalIgnoreCase));
+        return Task.FromResult(byName ? found.OrderBy(r => r.Person).ThenByDescending(r => r.SubmittedDate).AsEnumerable()
+                                      : found.OrderByDescending(r => r.SubmittedDate).AsEnumerable());
+    }
+
+    private async Task PickAsync(SessionRow? s)
+    {
+        picked = s;
+        pickedResults = [];
+        if (s is null) return;
+        await TryAsync(async () =>
+        {
+            pickedResults = await Db.QueryAsync<SessionResult>("select * from {S}.Portal_Session_Results where Workbook_SessionsID = @id order by DisplayOrder",
+                                                               new { id = s.Workbook_SessionsID });
+            var designed = await Db.FirstAsync<SummaryRow>(
+                "select top 1 * from {S}.Portal_Journey_Summaries where PlaybooksID = @PlaybookId and Audience = 'Personal' order by IsDefault desc, DisplayOrder", new { PlaybookId });
+            personItems = designed?.Items() is { Count: > 0 } list ? list : SummaryItem.Standard("Personal");
+        });
+    }
 
     protected override Task OnParametersSetAsync() => LoadAsync(async () =>
     {
@@ -66,5 +182,25 @@ else
             "select top 1 * from {S}.Portal_Journey_Summaries where PlaybooksID = @PlaybookId and Audience = 'Cohort' order by IsDefault desc, DisplayOrder", new { PlaybookId });
         groupItems = designed?.Items() is { Count: > 0 } list ? list : SummaryItem.Standard("Cohort");
         groupName = designed?.Name;
+        all = new AllAnswers(await Db.QueryAsync<SessionAnswer>("select * from {S}.Portal_Session_Answers where PlaybooksID = @PlaybookId", new { PlaybookId }));
     });
+
+    /// <summary>The Excel workbook of the sessions in the table (Answers, Results, Questions), saved by the browser.</summary>
+    private async Task DownloadAsync()
+    {
+        if (all is null) return;
+        busy = true;
+        await TryAsync(async () =>
+        {
+            var results = await Db.QueryAsync<SessionResultRow>(
+                "select r.Workbook_SessionsID, r.DimensionKey, r.Name, r.DisplayOrder, r.Score, r.MaxScore, r.Band from {S}.Portal_Session_Results r " +
+                "join {S}.Portal_Sessions s on s.Workbook_SessionsID = r.Workbook_SessionsID where s.PlaybooksID = @PlaybookId", new { PlaybookId });
+            var bytes = all.ToExcel(AnswerRows, results);
+            var name = $"{Safe(rows.FirstOrDefault()?.Workbook ?? "Answers")} - answers {DateTime.Now:yyyy-MM-dd}.xlsx";
+            await JS.InvokeVoidAsync("rtisanDownload", name, Convert.ToBase64String(bytes), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        });
+        busy = false;
+    }
+
+    private static string Safe(string s) => new(s.Where(c => !Path.GetInvalidFileNameChars().Contains(c)).ToArray());
 }
